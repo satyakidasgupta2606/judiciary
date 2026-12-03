@@ -1,0 +1,5952 @@
+{
+  "components": {
+    "schemas": {
+      "AmountRangeRead": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "number"
+          },
+          "max": {
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          }
+        },
+        "required": [
+          "min",
+          "max",
+          "default"
+        ],
+        "title": "AmountRangeRead",
+        "type": "object"
+      },
+      "AnalysisCreate": {
+        "properties": {
+          "judgement_filename": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Judgement Filename",
+            "type": "string"
+          },
+          "max_output_tokens": {
+            "default": 2048,
+            "description": "Longest critique; capped by the model's own output limit",
+            "maximum": 20000.0,
+            "minimum": 1000.0,
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "model_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "rerank_model_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Rank model that reorders the related case material; empty: similarity order",
+            "title": "Rerank Model Id"
+          },
+          "thinking_level": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A level name of the model; empty: the model's own default",
+            "title": "Thinking Level"
+          }
+        },
+        "required": [
+          "judgement_filename",
+          "model_id"
+        ],
+        "title": "AnalysisCreate",
+        "type": "object"
+      },
+      "AnalysisRead": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_cut_off": {
+            "default": false,
+            "title": "Is Cut Off",
+            "type": "boolean"
+          },
+          "judgement_filename": {
+            "title": "Judgement Filename",
+            "type": "string"
+          },
+          "model_label": {
+            "title": "Model Label",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "judgement_filename",
+          "model_label",
+          "created_at",
+          "text",
+          "is_cut_off",
+          "warnings"
+        ],
+        "title": "AnalysisRead",
+        "type": "object"
+      },
+      "Body_create_transcription_api_v1_cases__case_id__transcriptions_post": {
+        "properties": {
+          "audio": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Audio",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audio"
+        ],
+        "title": "Body_create_transcription_api_v1_cases__case_id__transcriptions_post",
+        "type": "object"
+      },
+      "Body_upload_document_api_v1_cases__case_id__documents_post": {
+        "properties": {
+          "category": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "chunk_overlap_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Overlap Chars"
+          },
+          "chunk_size_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Size Chars"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "file"
+        ],
+        "title": "Body_upload_document_api_v1_cases__case_id__documents_post",
+        "type": "object"
+      },
+      "CaseCreate": {
+        "properties": {
+          "case_description": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Case Description",
+            "type": "string"
+          },
+          "case_name": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Case Name",
+            "type": "string"
+          },
+          "case_number": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Case Number",
+            "type": "string"
+          },
+          "court": {
+            "enum": [
+              "Supreme Court",
+              "High Court",
+              "District Court"
+            ],
+            "title": "Court",
+            "type": "string"
+          },
+          "key_issues": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Key Issues",
+            "type": "array"
+          },
+          "petitioner_lawyers": {
+            "items": {
+              "$ref": "#/components/schemas/CaseLawyer"
+            },
+            "maxItems": 100,
+            "title": "Petitioner Lawyers",
+            "type": "array"
+          },
+          "petitioners": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Petitioners",
+            "type": "string"
+          },
+          "respondent_lawyers": {
+            "items": {
+              "$ref": "#/components/schemas/CaseLawyer"
+            },
+            "maxItems": 100,
+            "title": "Respondent Lawyers",
+            "type": "array"
+          },
+          "respondents": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Respondents",
+            "type": "string"
+          },
+          "short_case_name": {
+            "maxLength": 15,
+            "minLength": 1,
+            "title": "Short Case Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "court",
+          "short_case_name",
+          "case_number"
+        ],
+        "title": "CaseCreate",
+        "type": "object"
+      },
+      "CaseLawyer": {
+        "description": "One lawyer on one side of a case. Inactive: no longer appearing for that side;\nkept for the record but not sent to the assistant.",
+        "properties": {
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CaseLawyer",
+        "type": "object"
+      },
+      "CaseRead": {
+        "description": "Lawyers come back as rows, cases saved before rows included (see to_case_lawyers).",
+        "properties": {
+          "case_description": {
+            "default": "",
+            "title": "Case Description",
+            "type": "string"
+          },
+          "case_name": {
+            "default": "",
+            "title": "Case Name",
+            "type": "string"
+          },
+          "case_number": {
+            "title": "Case Number",
+            "type": "string"
+          },
+          "court": {
+            "default": "",
+            "title": "Court",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key_issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Key Issues",
+            "type": "array"
+          },
+          "petitioner_lawyers": {
+            "items": {
+              "$ref": "#/components/schemas/CaseLawyer"
+            },
+            "title": "Petitioner Lawyers",
+            "type": "array"
+          },
+          "petitioners": {
+            "default": "",
+            "title": "Petitioners",
+            "type": "string"
+          },
+          "respondent_lawyers": {
+            "items": {
+              "$ref": "#/components/schemas/CaseLawyer"
+            },
+            "title": "Respondent Lawyers",
+            "type": "array"
+          },
+          "respondents": {
+            "default": "",
+            "title": "Respondents",
+            "type": "string"
+          },
+          "short_case_name": {
+            "default": "",
+            "title": "Short Case Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "case_number",
+          "court",
+          "case_name",
+          "short_case_name",
+          "petitioners",
+          "petitioner_lawyers",
+          "respondents",
+          "respondent_lawyers",
+          "key_issues",
+          "case_description",
+          "updated_at"
+        ],
+        "title": "CaseRead",
+        "type": "object"
+      },
+      "CaseUpdate": {
+        "description": "Editable fields. The case number identifies the case and is set only on create.",
+        "properties": {
+          "case_description": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Case Description",
+            "type": "string"
+          },
+          "case_name": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Case Name",
+            "type": "string"
+          },
+          "court": {
+            "enum": [
+              "Supreme Court",
+              "High Court",
+              "District Court"
+            ],
+            "title": "Court",
+            "type": "string"
+          },
+          "key_issues": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Key Issues",
+            "type": "array"
+          },
+          "petitioner_lawyers": {
+            "items": {
+              "$ref": "#/components/schemas/CaseLawyer"
+            },
+            "maxItems": 100,
+            "title": "Petitioner Lawyers",
+            "type": "array"
+          },
+          "petitioners": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Petitioners",
+            "type": "string"
+          },
+          "respondent_lawyers": {
+            "items": {
+              "$ref": "#/components/schemas/CaseLawyer"
+            },
+            "maxItems": 100,
+            "title": "Respondent Lawyers",
+            "type": "array"
+          },
+          "respondents": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Respondents",
+            "type": "string"
+          },
+          "short_case_name": {
+            "maxLength": 15,
+            "minLength": 1,
+            "title": "Short Case Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "court",
+          "short_case_name"
+        ],
+        "title": "CaseUpdate",
+        "type": "object"
+      },
+      "ChargeRateItem": {
+        "properties": {
+          "effective_date": {
+            "format": "date",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "gst_percent": {
+            "description": "On the top-up plus the service charge",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Gst Percent",
+            "type": "number"
+          },
+          "service_charge_percent": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Service Charge Percent",
+            "type": "number"
+          },
+          "usd_to_inr_rate": {
+            "description": "Rupees per US$",
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000.0,
+            "title": "Usd To Inr Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "service_charge_percent",
+          "gst_percent",
+          "usd_to_inr_rate",
+          "effective_date"
+        ],
+        "title": "ChargeRateItem",
+        "type": "object"
+      },
+      "ChargeRateRead": {
+        "properties": {
+          "effective_date": {
+            "format": "date",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "gst_percent": {
+            "title": "Gst Percent",
+            "type": "number"
+          },
+          "is_in_effect": {
+            "description": "The row used for payments today",
+            "title": "Is In Effect",
+            "type": "boolean"
+          },
+          "is_locked": {
+            "description": "Its date has come: it may have priced payments, so it can't change",
+            "title": "Is Locked",
+            "type": "boolean"
+          },
+          "service_charge_percent": {
+            "title": "Service Charge Percent",
+            "type": "number"
+          },
+          "usd_to_inr_rate": {
+            "title": "Usd To Inr Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "service_charge_percent",
+          "gst_percent",
+          "usd_to_inr_rate",
+          "effective_date",
+          "is_locked",
+          "is_in_effect"
+        ],
+        "title": "ChargeRateRead",
+        "type": "object"
+      },
+      "ChargesRead": {
+        "properties": {
+          "in_effect_example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopUpExample"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "description": "Oldest first",
+            "items": {
+              "$ref": "#/components/schemas/ChargeRateRead"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "today": {
+            "description": "Today in the app's timezone: new or changed rows start on it or later",
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "rows",
+          "today",
+          "in_effect_example",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "ChargesRead",
+        "type": "object"
+      },
+      "ChargesUpdate": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeRateItem"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "ChargesUpdate",
+        "type": "object"
+      },
+      "ChunkingCreate": {
+        "description": "How a document is split before embedding (Documents -> Chunking settings).",
+        "properties": {
+          "chunk_overlap_chars": {
+            "description": "Characters shared by neighbouring chunks; must be less than chunk_size_chars",
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Chunk Overlap Chars",
+            "type": "integer"
+          },
+          "chunk_size_chars": {
+            "description": "Characters per chunk",
+            "maximum": 6000.0,
+            "minimum": 50.0,
+            "title": "Chunk Size Chars",
+            "type": "integer"
+          }
+        },
+        "title": "ChunkingCreate",
+        "type": "object"
+      },
+      "CostRead": {
+        "description": "One enabled model's actual price, deducted from the balance as it is used.",
+        "properties": {
+          "billing": {
+            "enum": [
+              "per_token",
+              "per_search"
+            ],
+            "title": "Billing",
+            "type": "string"
+          },
+          "choosable_in": {
+            "description": "model_picker / rank_passages_with: the user picks it; fixed: always used (the embedding the documents were indexed with); not_used: an Embed model the documents were not indexed with",
+            "enum": [
+              "model_picker",
+              "rank_passages_with",
+              "fixed",
+              "not_used"
+            ],
+            "title": "Choosable In",
+            "type": "string"
+          },
+          "input_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Usd Per Million Tokens"
+          },
+          "is_free": {
+            "title": "Is Free",
+            "type": "boolean"
+          },
+          "is_in_use": {
+            "description": "Fixed models in use now; picked models are marked by the app",
+            "title": "Is In Use",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "model_type": {
+            "enum": [
+              "chat",
+              "embed",
+              "rerank"
+            ],
+            "title": "Model Type",
+            "type": "string"
+          },
+          "output_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Usd Per Million Tokens"
+          },
+          "price_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per-search billing: US$ for search_count searches",
+            "title": "Price Usd"
+          },
+          "search_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Count"
+          }
+        },
+        "required": [
+          "model_id",
+          "label",
+          "model_type",
+          "billing",
+          "input_usd_per_million_tokens",
+          "output_usd_per_million_tokens",
+          "price_usd",
+          "search_count",
+          "is_free",
+          "choosable_in",
+          "is_in_use"
+        ],
+        "title": "CostRead",
+        "type": "object"
+      },
+      "DocumentEmbeddingRead": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "chunk_count": {
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "embedded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedded At"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "embedded",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "filename",
+          "status",
+          "chunk_count",
+          "embedded_at"
+        ],
+        "title": "DocumentEmbeddingRead",
+        "type": "object"
+      },
+      "DocumentEmbeddingsRead": {
+        "properties": {
+          "embedded_count": {
+            "title": "Embedded Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentEmbeddingRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pending_count": {
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_count",
+          "embedded_count",
+          "pending_count"
+        ],
+        "title": "DocumentEmbeddingsRead",
+        "type": "object"
+      },
+      "DocumentRead": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "chunk_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Count"
+          },
+          "embedding_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Error"
+          },
+          "embedding_status": {
+            "enum": [
+              "pending",
+              "queued",
+              "embedding",
+              "embedded",
+              "outdated",
+              "failed"
+            ],
+            "title": "Embedding Status",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header"
+          },
+          "hearing_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As written in the proceeding, e.g. '10th Jul 2025'",
+            "title": "Hearing Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "judges": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Judges",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "uploaded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded At"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "filename",
+          "uploaded_at",
+          "embedding_status",
+          "chunk_count",
+          "embedding_error",
+          "source",
+          "header",
+          "judges",
+          "hearing_date"
+        ],
+        "title": "DocumentRead",
+        "type": "object"
+      },
+      "DocumentUploadRead": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentRead"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobRead"
+          }
+        },
+        "required": [
+          "document",
+          "job"
+        ],
+        "title": "DocumentUploadRead",
+        "type": "object"
+      },
+      "EmbeddingJobCreate": {
+        "properties": {
+          "chunk_overlap_chars": {
+            "description": "Characters shared by neighbouring chunks; must be less than chunk_size_chars",
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Chunk Overlap Chars",
+            "type": "integer"
+          },
+          "chunk_size_chars": {
+            "description": "Characters per chunk",
+            "maximum": 6000.0,
+            "minimum": 50.0,
+            "title": "Chunk Size Chars",
+            "type": "integer"
+          },
+          "is_confirmed": {
+            "default": false,
+            "description": "Required for mode='all' (clears every index first)",
+            "title": "Is Confirmed",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "pending",
+              "all"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "EmbeddingJobCreate",
+        "type": "object"
+      },
+      "FolderCreate": {
+        "properties": {
+          "name": {
+            "description": "Any text; saved as a kebab-case folder name",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "FolderCreate",
+        "type": "object"
+      },
+      "FolderRead": {
+        "properties": {
+          "is_built_in": {
+            "title": "Is Built In",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "description": "Kebab-case folder name; also the category id",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "is_built_in"
+        ],
+        "title": "FolderRead",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "JobError": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "JobError",
+        "type": "object"
+      },
+      "JobProgress": {
+        "properties": {
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "step": {
+            "default": 0,
+            "title": "Step",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step",
+          "total",
+          "label"
+        ],
+        "title": "JobProgress",
+        "type": "object"
+      },
+      "JobRead": {
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/JobProgress",
+            "default": {
+              "label": "",
+              "step": 0,
+              "total": 0
+            }
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "error",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "embed_document",
+              "embed_pending",
+              "reembed_all",
+              "analyze_judgement"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "case_id",
+          "status",
+          "progress",
+          "result",
+          "error",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "JobRead",
+        "type": "object"
+      },
+      "JudgementRead": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename"
+        ],
+        "title": "JudgementRead",
+        "type": "object"
+      },
+      "LawyerCreate": {
+        "description": "Only the name is required; the other fields are checked when filled in.",
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Address",
+            "type": "string"
+          },
+          "aor_code": {
+            "default": "",
+            "description": "Advocate-on-Record code",
+            "maxLength": 20,
+            "title": "Aor Code",
+            "type": "string"
+          },
+          "email": {
+            "default": "",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "mobile": {
+            "default": "",
+            "description": "10 digits starting 6-9, optionally with +91",
+            "title": "Mobile",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pin": {
+            "default": "",
+            "description": "6-digit PIN code",
+            "title": "Pin",
+            "type": "string"
+          },
+          "state": {
+            "default": "",
+            "description": "From Master -> States",
+            "maxLength": 100,
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LawyerCreate",
+        "type": "object"
+      },
+      "LawyerRead": {
+        "properties": {
+          "address": {
+            "default": "",
+            "title": "Address",
+            "type": "string"
+          },
+          "aor_code": {
+            "default": "",
+            "title": "Aor Code",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "email": {
+            "default": "",
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mobile": {
+            "default": "",
+            "title": "Mobile",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pin": {
+            "default": "",
+            "title": "Pin",
+            "type": "string"
+          },
+          "state": {
+            "default": "",
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "aor_code",
+          "mobile",
+          "email",
+          "address",
+          "state",
+          "pin",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "LawyerRead",
+        "type": "object"
+      },
+      "LawyerUpdate": {
+        "description": "Editing an advocate; cases that already list them keep the name they were saved with.",
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Address",
+            "type": "string"
+          },
+          "aor_code": {
+            "default": "",
+            "description": "Advocate-on-Record code",
+            "maxLength": 20,
+            "title": "Aor Code",
+            "type": "string"
+          },
+          "email": {
+            "default": "",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "mobile": {
+            "default": "",
+            "description": "10 digits starting 6-9, optionally with +91",
+            "title": "Mobile",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pin": {
+            "default": "",
+            "description": "6-digit PIN code",
+            "title": "Pin",
+            "type": "string"
+          },
+          "state": {
+            "default": "",
+            "description": "From Master -> States",
+            "maxLength": 100,
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LawyerUpdate",
+        "type": "object"
+      },
+      "MetaRead": {
+        "properties": {
+          "audio_max_bytes": {
+            "title": "Audio Max Bytes",
+            "type": "integer"
+          },
+          "chunk_count": {
+            "$ref": "#/components/schemas/RangeRead"
+          },
+          "chunk_overlap_chars": {
+            "$ref": "#/components/schemas/RangeRead",
+            "description": "Chunking settings: overlap; must be below the size"
+          },
+          "chunk_size_chars": {
+            "$ref": "#/components/schemas/RangeRead",
+            "description": "Chunking settings: characters per chunk"
+          },
+          "court_proceedings_category": {
+            "title": "Court Proceedings Category",
+            "type": "string"
+          },
+          "courts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Courts",
+            "type": "array"
+          },
+          "default_model_id": {
+            "title": "Default Model Id",
+            "type": "string"
+          },
+          "judgement_category": {
+            "title": "Judgement Category",
+            "type": "string"
+          },
+          "max_output_tokens": {
+            "$ref": "#/components/schemas/RangeRead"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelRead"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "rerank_models": {
+            "description": "Enabled Rank models for 'Rank passages with'",
+            "items": {
+              "$ref": "#/components/schemas/ModelRead"
+            },
+            "title": "Rerank Models",
+            "type": "array"
+          },
+          "short_case_name_max_chars": {
+            "title": "Short Case Name Max Chars",
+            "type": "integer"
+          },
+          "upload_max_bytes": {
+            "title": "Upload Max Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "court_proceedings_category",
+          "judgement_category",
+          "courts",
+          "short_case_name_max_chars",
+          "models",
+          "default_model_id",
+          "rerank_models",
+          "chunk_count",
+          "chunk_size_chars",
+          "chunk_overlap_chars",
+          "max_output_tokens",
+          "upload_max_bytes",
+          "audio_max_bytes"
+        ],
+        "title": "MetaRead",
+        "type": "object"
+      },
+      "ModelCreate": {
+        "properties": {
+          "billing": {
+            "default": "per_token",
+            "description": "per_search only for Rank models billed per search (Cohere Rerank)",
+            "enum": [
+              "per_token",
+              "per_search"
+            ],
+            "title": "Billing",
+            "type": "string"
+          },
+          "is_enabled": {
+            "default": true,
+            "title": "Is Enabled",
+            "type": "boolean"
+          },
+          "is_reasoning_model": {
+            "description": "Thinks before answering: users' Thinking Level applies",
+            "title": "Is Reasoning Model",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "Display name",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "model_type": {
+            "description": "chat: the model picker; rerank (shown as Rank): Retrieval settings -> Rank passages with",
+            "enum": [
+              "chat",
+              "embed",
+              "rerank"
+            ],
+            "title": "Model Type",
+            "type": "string"
+          },
+          "pricing": {
+            "default": [],
+            "description": "Per-token lines (billing per_token)",
+            "items": {
+              "$ref": "#/components/schemas/PriceRate"
+            },
+            "maxItems": 20,
+            "title": "Pricing",
+            "type": "array"
+          },
+          "provider_model_id": {
+            "description": "Exactly what is passed to init_chat_model: '<provider>:<model-name>'",
+            "maxLength": 120,
+            "minLength": 3,
+            "pattern": "^[a-z_]+:\\S.*$",
+            "title": "Provider Model Id",
+            "type": "string"
+          },
+          "search_pricing": {
+            "default": [],
+            "description": "Per-search lines (billing per_search)",
+            "items": {
+              "$ref": "#/components/schemas/SearchPriceRate"
+            },
+            "maxItems": 20,
+            "title": "Search Pricing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_type",
+          "is_reasoning_model",
+          "provider_model_id",
+          "label"
+        ],
+        "title": "ModelCreate",
+        "type": "object"
+      },
+      "ModelDetailRead": {
+        "properties": {
+          "billing": {
+            "enum": [
+              "per_token",
+              "per_search"
+            ],
+            "title": "Billing",
+            "type": "string"
+          },
+          "current_rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceRateRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest line whose effective date has arrived"
+          },
+          "current_search_rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchPriceRateRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_available": {
+            "description": "The provider's API key is configured on the server",
+            "title": "Is Available",
+            "type": "boolean"
+          },
+          "is_enabled": {
+            "title": "Is Enabled",
+            "type": "boolean"
+          },
+          "is_reasoning_model": {
+            "title": "Is Reasoning Model",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model_type": {
+            "enum": [
+              "chat",
+              "embed",
+              "rerank"
+            ],
+            "title": "Model Type",
+            "type": "string"
+          },
+          "pricing": {
+            "description": "Per-token lines, oldest first (billing per_token)",
+            "items": {
+              "$ref": "#/components/schemas/PriceRateRead"
+            },
+            "title": "Pricing",
+            "type": "array"
+          },
+          "provider": {
+            "enum": [
+              "google_genai",
+              "openai",
+              "groq",
+              "cohere"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_model_id": {
+            "title": "Provider Model Id",
+            "type": "string"
+          },
+          "search_pricing": {
+            "description": "Per-search lines, oldest first (billing per_search)",
+            "items": {
+              "$ref": "#/components/schemas/SearchPriceRateRead"
+            },
+            "title": "Search Pricing",
+            "type": "array"
+          },
+          "thinking": {
+            "$ref": "#/components/schemas/ThinkingLevelsRead"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "model_type",
+          "is_reasoning_model",
+          "provider_model_id",
+          "provider",
+          "is_enabled",
+          "is_available",
+          "billing",
+          "pricing",
+          "current_rate",
+          "search_pricing",
+          "current_search_rate",
+          "thinking",
+          "updated_at"
+        ],
+        "title": "ModelDetailRead",
+        "type": "object"
+      },
+      "ModelRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_available": {
+            "title": "Is Available",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "missing_setting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The server setting its provider key is missing from, e.g. COHERE_API_KEY",
+            "title": "Missing Setting"
+          },
+          "provider": {
+            "description": "e.g. google_genai, openai, groq, cohere",
+            "title": "Provider",
+            "type": "string"
+          },
+          "thinking_levels": {
+            "default": [],
+            "description": "Level names for the Thinking dropdown, in order; empty: the model's own default",
+            "items": {
+              "type": "string"
+            },
+            "title": "Thinking Levels",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "provider",
+          "is_available",
+          "missing_setting",
+          "thinking_levels"
+        ],
+        "title": "ModelRead",
+        "type": "object"
+      },
+      "ModelUpdate": {
+        "description": "An admin's model; the registry id is set when the model is added and never changes.",
+        "properties": {
+          "billing": {
+            "default": "per_token",
+            "description": "per_search only for Rank models billed per search (Cohere Rerank)",
+            "enum": [
+              "per_token",
+              "per_search"
+            ],
+            "title": "Billing",
+            "type": "string"
+          },
+          "is_enabled": {
+            "default": true,
+            "title": "Is Enabled",
+            "type": "boolean"
+          },
+          "is_reasoning_model": {
+            "description": "Thinks before answering: users' Thinking Level applies",
+            "title": "Is Reasoning Model",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "Display name",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "model_type": {
+            "description": "chat: the model picker; rerank (shown as Rank): Retrieval settings -> Rank passages with",
+            "enum": [
+              "chat",
+              "embed",
+              "rerank"
+            ],
+            "title": "Model Type",
+            "type": "string"
+          },
+          "pricing": {
+            "default": [],
+            "description": "Per-token lines (billing per_token)",
+            "items": {
+              "$ref": "#/components/schemas/PriceRate"
+            },
+            "maxItems": 20,
+            "title": "Pricing",
+            "type": "array"
+          },
+          "provider_model_id": {
+            "description": "Exactly what is passed to init_chat_model: '<provider>:<model-name>'",
+            "maxLength": 120,
+            "minLength": 3,
+            "pattern": "^[a-z_]+:\\S.*$",
+            "title": "Provider Model Id",
+            "type": "string"
+          },
+          "search_pricing": {
+            "default": [],
+            "description": "Per-search lines (billing per_search)",
+            "items": {
+              "$ref": "#/components/schemas/SearchPriceRate"
+            },
+            "maxItems": 20,
+            "title": "Search Pricing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_type",
+          "is_reasoning_model",
+          "provider_model_id",
+          "label"
+        ],
+        "title": "ModelUpdate",
+        "type": "object"
+      },
+      "Page_CaseRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CaseRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[CaseRead]",
+        "type": "object"
+      },
+      "Page_DocumentRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[DocumentRead]",
+        "type": "object"
+      },
+      "Page_PaymentRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[PaymentRead]",
+        "type": "object"
+      },
+      "Page_TurnRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TurnRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[TurnRead]",
+        "type": "object"
+      },
+      "PaymentFailure": {
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "PaymentFailure",
+        "type": "object"
+      },
+      "PaymentOrderRead": {
+        "description": "What Razorpay Checkout needs to open for this top-up.",
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "string"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/PaymentRead"
+          },
+          "prefill_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefill Email"
+          }
+        },
+        "required": [
+          "payment",
+          "key_id",
+          "order_id",
+          "amount_paise",
+          "currency",
+          "name",
+          "description",
+          "prefill_email"
+        ],
+        "title": "PaymentOrderRead",
+        "type": "object"
+      },
+      "PaymentRead": {
+        "properties": {
+          "amount_usd": {
+            "description": "Added to the balance",
+            "title": "Amount Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "gst_usd": {
+            "title": "Gst Usd",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "razorpay_order_id": {
+            "title": "Razorpay Order Id",
+            "type": "string"
+          },
+          "razorpay_payment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Razorpay Payment Id"
+          },
+          "service_charge_usd": {
+            "title": "Service Charge Usd",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "created",
+              "paid",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_inr": {
+            "title": "Total Inr",
+            "type": "number"
+          },
+          "total_usd": {
+            "title": "Total Usd",
+            "type": "number"
+          },
+          "usd_to_inr_rate": {
+            "title": "Usd To Inr Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "amount_usd",
+          "service_charge_usd",
+          "gst_usd",
+          "total_usd",
+          "total_inr",
+          "usd_to_inr_rate",
+          "razorpay_order_id",
+          "razorpay_payment_id",
+          "failure_reason",
+          "created_at",
+          "paid_at"
+        ],
+        "title": "PaymentRead",
+        "type": "object"
+      },
+      "PaymentSummaryRead": {
+        "properties": {
+          "balance_usd": {
+            "title": "Balance Usd",
+            "type": "number"
+          },
+          "costs": {
+            "items": {
+              "$ref": "#/components/schemas/CostRead"
+            },
+            "title": "Costs",
+            "type": "array"
+          },
+          "is_blocked": {
+            "description": "AI work is refused until a top-up",
+            "title": "Is Blocked",
+            "type": "boolean"
+          },
+          "is_configured": {
+            "description": "Razorpay keys are set on the server",
+            "title": "Is Configured",
+            "type": "boolean"
+          },
+          "top_up": {
+            "$ref": "#/components/schemas/AmountRangeRead"
+          }
+        },
+        "required": [
+          "balance_usd",
+          "is_blocked",
+          "is_configured",
+          "top_up",
+          "costs"
+        ],
+        "title": "PaymentSummaryRead",
+        "type": "object"
+      },
+      "PaymentVerify": {
+        "description": "Razorpay Checkout's success handler fields.",
+        "properties": {
+          "razorpay_order_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Razorpay Order Id",
+            "type": "string"
+          },
+          "razorpay_payment_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Razorpay Payment Id",
+            "type": "string"
+          },
+          "razorpay_signature": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Razorpay Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "razorpay_order_id",
+          "razorpay_payment_id",
+          "razorpay_signature"
+        ],
+        "title": "PaymentVerify",
+        "type": "object"
+      },
+      "PriceRate": {
+        "description": "One dated line of a model's pricing schedule.",
+        "properties": {
+          "effective_date": {
+            "description": "From this date on, this line is the current rate",
+            "format": "date",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "input_token_limit": {
+            "description": "Most input (context) tokens per call",
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Input Token Limit",
+            "type": "integer"
+          },
+          "input_usd_per_million_tokens": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Input Usd Per Million Tokens",
+            "type": "number"
+          },
+          "output_token_limit": {
+            "description": "Most output tokens per call; 0 only for Embed models",
+            "maximum": 100000000.0,
+            "minimum": 0.0,
+            "title": "Output Token Limit",
+            "type": "integer"
+          },
+          "output_usd_per_million_tokens": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Output Usd Per Million Tokens",
+            "type": "number"
+          }
+        },
+        "required": [
+          "input_usd_per_million_tokens",
+          "input_token_limit",
+          "output_usd_per_million_tokens",
+          "output_token_limit",
+          "effective_date"
+        ],
+        "title": "PriceRate",
+        "type": "object"
+      },
+      "PriceRateRead": {
+        "properties": {
+          "effective_date": {
+            "description": "YYYY-MM-DD",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "input_token_limit": {
+            "title": "Input Token Limit",
+            "type": "integer"
+          },
+          "input_usd_per_million_tokens": {
+            "title": "Input Usd Per Million Tokens",
+            "type": "number"
+          },
+          "output_token_limit": {
+            "title": "Output Token Limit",
+            "type": "integer"
+          },
+          "output_usd_per_million_tokens": {
+            "title": "Output Usd Per Million Tokens",
+            "type": "number"
+          }
+        },
+        "required": [
+          "input_usd_per_million_tokens",
+          "input_token_limit",
+          "output_usd_per_million_tokens",
+          "output_token_limit",
+          "effective_date"
+        ],
+        "title": "PriceRateRead",
+        "type": "object"
+      },
+      "ProfileUpdate": {
+        "properties": {
+          "full_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Full Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "ProfileUpdate",
+        "type": "object"
+      },
+      "RangeRead": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "integer"
+          },
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "min": {
+            "title": "Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min",
+          "max",
+          "default"
+        ],
+        "title": "RangeRead",
+        "type": "object"
+      },
+      "SearchPriceRate": {
+        "description": "One dated line of a per-search pricing schedule: `price_usd` for every `search_count` searches.",
+        "properties": {
+          "effective_date": {
+            "description": "From this date on, this line is the current rate",
+            "format": "date",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "price_usd": {
+            "description": "US$ for search_count searches",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Price Usd",
+            "type": "number"
+          },
+          "search_count": {
+            "description": "Searches the price covers, e.g. 1000",
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Search Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "price_usd",
+          "search_count",
+          "effective_date"
+        ],
+        "title": "SearchPriceRate",
+        "type": "object"
+      },
+      "SearchPriceRateRead": {
+        "properties": {
+          "effective_date": {
+            "description": "YYYY-MM-DD",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "price_usd": {
+            "title": "Price Usd",
+            "type": "number"
+          },
+          "search_count": {
+            "title": "Search Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "price_usd",
+          "search_count",
+          "effective_date"
+        ],
+        "title": "SearchPriceRateRead",
+        "type": "object"
+      },
+      "SourceRead": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "citation_number": {
+            "title": "Citation Number",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "citation_number",
+          "category",
+          "filename",
+          "score"
+        ],
+        "title": "SourceRead",
+        "type": "object"
+      },
+      "StateCreate": {
+        "description": "Master -> States: a state or union territory offered for an advocate's address.",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "StateCreate",
+        "type": "object"
+      },
+      "StateRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "StateRead",
+        "type": "object"
+      },
+      "ThinkingLevelItem": {
+        "properties": {
+          "name": {
+            "description": "Shown in the Thinking dropdown",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "description": "Sent to the provider; only digits (or -digits) go as a number",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "ThinkingLevelItem",
+        "type": "object"
+      },
+      "ThinkingLevelsRead": {
+        "properties": {
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/ThinkingLevelItem"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "parameter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "parameter",
+          "levels",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "ThinkingLevelsRead",
+        "type": "object"
+      },
+      "ThinkingLevelsUpdate": {
+        "description": "A reasoning model's thinking levels, in display order. No levels: no thinking setting is sent.",
+        "properties": {
+          "levels": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ThinkingLevelItem"
+            },
+            "maxItems": 12,
+            "title": "Levels",
+            "type": "array"
+          },
+          "parameter": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "pattern": "^[a-z_][a-z0-9_]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The init_chat_model parameter, e.g. thinking_level, thinking_budget, reasoning_effort",
+            "title": "Parameter"
+          }
+        },
+        "title": "ThinkingLevelsUpdate",
+        "type": "object"
+      },
+      "TopUpCreate": {
+        "properties": {
+          "amount_usd": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Amount Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "amount_usd"
+        ],
+        "title": "TopUpCreate",
+        "type": "object"
+      },
+      "TopUpExample": {
+        "description": "What one top-up costs under a row; amounts rounded to the cent / paisa at each step.",
+        "properties": {
+          "effective_date": {
+            "format": "date",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "gst_base_usd": {
+            "description": "The top-up plus the service charge: what GST is charged on",
+            "title": "Gst Base Usd",
+            "type": "number"
+          },
+          "gst_percent": {
+            "title": "Gst Percent",
+            "type": "number"
+          },
+          "gst_usd": {
+            "title": "Gst Usd",
+            "type": "number"
+          },
+          "service_charge_percent": {
+            "title": "Service Charge Percent",
+            "type": "number"
+          },
+          "service_charge_usd": {
+            "title": "Service Charge Usd",
+            "type": "number"
+          },
+          "top_up_usd": {
+            "title": "Top Up Usd",
+            "type": "number"
+          },
+          "total_inr": {
+            "title": "Total Inr",
+            "type": "number"
+          },
+          "total_usd": {
+            "title": "Total Usd",
+            "type": "number"
+          },
+          "usd_to_inr_rate": {
+            "title": "Usd To Inr Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "top_up_usd",
+          "service_charge_percent",
+          "service_charge_usd",
+          "gst_percent",
+          "gst_base_usd",
+          "gst_usd",
+          "total_usd",
+          "total_inr",
+          "usd_to_inr_rate",
+          "effective_date"
+        ],
+        "title": "TopUpExample",
+        "type": "object"
+      },
+      "TranscriptCreate": {
+        "properties": {
+          "chunk_overlap_chars": {
+            "description": "Characters shared by neighbouring chunks; must be less than chunk_size_chars",
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Chunk Overlap Chars",
+            "type": "integer"
+          },
+          "chunk_size_chars": {
+            "description": "Characters per chunk",
+            "maximum": 6000.0,
+            "minimum": 50.0,
+            "title": "Chunk Size Chars",
+            "type": "integer"
+          },
+          "label": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 500000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "TranscriptCreate",
+        "type": "object"
+      },
+      "TranscriptionRead": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TranscriptionRead",
+        "type": "object"
+      },
+      "TurnCreate": {
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Categories",
+            "type": "array"
+          },
+          "chunk_count": {
+            "default": 8,
+            "description": "Passages sent to the model (Chunks pulled per Query)",
+            "maximum": 200.0,
+            "minimum": 4.0,
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "max_output_tokens": {
+            "default": 2048,
+            "description": "Longest answer; capped by the model's own output limit",
+            "maximum": 20000.0,
+            "minimum": 1000.0,
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "model_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "rerank_model_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Rank model that reorders the passages; empty: similarity order",
+            "title": "Rerank Model Id"
+          },
+          "thinking_level": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A level name of the model; empty: the model's own default",
+            "title": "Thinking Level"
+          },
+          "turn_id": {
+            "description": "Generated by the client per send and reused on retry (idempotency)",
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "question",
+          "model_id",
+          "categories"
+        ],
+        "title": "TurnCreate",
+        "type": "object"
+      },
+      "TurnRead": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_cut_off": {
+            "default": false,
+            "title": "Is Cut Off",
+            "type": "boolean"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "model_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Label"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRead"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "answer",
+          "model_id",
+          "model_label",
+          "created_at",
+          "answered_at",
+          "is_cut_off",
+          "sources"
+        ],
+        "title": "TurnRead",
+        "type": "object"
+      },
+      "UsageCallRead": {
+        "properties": {
+          "cost_usd": {
+            "default": 0.0,
+            "description": "Taken off the balance (0: unpriced or free)",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long the step took",
+            "title": "Duration Seconds"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "is_cut_off": {
+            "default": false,
+            "title": "Is Cut Off",
+            "type": "boolean"
+          },
+          "is_estimated": {
+            "title": "Is Estimated",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "chat, analysis, rerank, query_embedding or document_embedding (older calls: embedding)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "model_label": {
+            "title": "Model Label",
+            "type": "string"
+          },
+          "output_tokens": {
+            "description": "Includes thinking tokens",
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "search_count": {
+            "default": 0,
+            "description": "Searches billed (per-search rerankers)",
+            "title": "Search Count",
+            "type": "integer"
+          },
+          "thinking_tokens": {
+            "default": 0,
+            "description": "Part of output_tokens spent thinking",
+            "title": "Thinking Tokens",
+            "type": "integer"
+          },
+          "total_tokens": {
+            "title": "Total Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "model_label",
+          "kind",
+          "input_tokens",
+          "output_tokens",
+          "thinking_tokens",
+          "total_tokens",
+          "is_estimated",
+          "is_cut_off",
+          "search_count",
+          "cost_usd",
+          "duration_seconds",
+          "created_at"
+        ],
+        "title": "UsageCallRead",
+        "type": "object"
+      },
+      "UsageSummaryRead": {
+        "properties": {
+          "balance_usd": {
+            "description": "What is left to spend (Payment)",
+            "title": "Balance Usd",
+            "type": "number"
+          },
+          "call_count": {
+            "title": "Call Count",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "default": 0.0,
+            "description": "Total taken off the balance",
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "description": "Includes thinking tokens",
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "recent_calls": {
+            "items": {
+              "$ref": "#/components/schemas/UsageCallRead"
+            },
+            "title": "Recent Calls",
+            "type": "array"
+          },
+          "search_count": {
+            "default": 0,
+            "description": "Searches billed by per-search rerankers",
+            "title": "Search Count",
+            "type": "integer"
+          },
+          "thinking_tokens": {
+            "default": 0,
+            "description": "Part of output_tokens spent thinking",
+            "title": "Thinking Tokens",
+            "type": "integer"
+          },
+          "total_tokens": {
+            "title": "Total Tokens",
+            "type": "integer"
+          },
+          "usd_to_inr_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rupees per US$ in effect today (Master -> Charges); null if none is set",
+            "title": "Usd To Inr Rate"
+          }
+        },
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "thinking_tokens",
+          "total_tokens",
+          "call_count",
+          "search_count",
+          "cost_usd",
+          "balance_usd",
+          "usd_to_inr_rate",
+          "recent_calls"
+        ],
+        "title": "UsageSummaryRead",
+        "type": "object"
+      },
+      "UserRead": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_admin": {
+            "default": false,
+            "description": "May add and update models",
+            "title": "Is Admin",
+            "type": "boolean"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "full_name",
+          "role",
+          "is_admin"
+        ],
+        "title": "UserRead",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "Assistance to Judges/Lawyers API",
+    "version": "2.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/cases": {
+      "get": {
+        "operationId": "list_cases_api_v1_cases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Query",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 400,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_CaseRead_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List / search cases",
+        "tags": [
+          "cases"
+        ]
+      },
+      "post": {
+        "operationId": "create_case_api_v1_cases_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create a case",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}": {
+      "get": {
+        "operationId": "get_case_api_v1_cases__case_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get a case",
+        "tags": [
+          "cases"
+        ]
+      },
+      "put": {
+        "operationId": "update_case_api_v1_cases__case_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update a case (not its case number)",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/analyses": {
+      "get": {
+        "operationId": "list_analyses_api_v1_cases__case_id__analyses_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "judgement_filename",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Judgement Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AnalysisRead"
+                  },
+                  "title": "Response List Analyses Api V1 Cases  Case Id  Analyses Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your saved analyses of one judgement",
+        "tags": [
+          "analyses"
+        ]
+      },
+      "post": {
+        "operationId": "create_analysis_api_v1_cases__case_id__analyses_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9._:-]{8,100}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start analysing a judgement (poll the returned job)",
+        "tags": [
+          "analyses"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/analyses/{analysis_id}": {
+      "delete": {
+        "operationId": "delete_analysis_api_v1_cases__case_id__analyses__analysis_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analysis_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Analysis Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete one analysis",
+        "tags": [
+          "analyses"
+        ]
+      },
+      "get": {
+        "operationId": "get_analysis_api_v1_cases__case_id__analyses__analysis_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analysis_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Analysis Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get one analysis",
+        "tags": [
+          "analyses"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/analyses/{analysis_id}/pdf": {
+      "get": {
+        "operationId": "get_analysis_pdf_api_v1_cases__case_id__analyses__analysis_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analysis_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Analysis Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download one analysis as a PDF",
+        "tags": [
+          "analyses"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/document-embeddings": {
+      "get": {
+        "operationId": "list_document_embeddings_api_v1_cases__case_id__document_embeddings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentEmbeddingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stored documents and whether each is embedded (Embed / Manage)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/documents": {
+      "get": {
+        "operationId": "list_documents_api_v1_cases__case_id__documents_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "maxLength": 50,
+              "minLength": 1,
+              "title": "Category",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DocumentRead_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Documents of one category in this case",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "operationId": "upload_document_api_v1_cases__case_id__documents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9._:-]{8,100}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document_api_v1_cases__case_id__documents_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentUploadRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload a PDF; it is embedded in a background job",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/documents/{category}/{filename}": {
+      "delete": {
+        "operationId": "delete_document_api_v1_cases__case_id__documents__category___filename__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "title": "Category",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "title": "Filename",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete a document everywhere",
+        "tags": [
+          "documents"
+        ]
+      },
+      "get": {
+        "operationId": "download_document_api_v1_cases__case_id__documents__category___filename__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "title": "Category",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "title": "Filename",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download a stored document (streamed)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/documents/{category}/{filename}/embedding": {
+      "post": {
+        "operationId": "embed_document_api_v1_cases__case_id__documents__category___filename__embedding_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "title": "Category",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "title": "Filename",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9._:-]{8,100}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ChunkingCreate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Embed (or re-embed) one document in a background job",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/embedding-jobs": {
+      "post": {
+        "operationId": "create_embedding_job_api_v1_cases__case_id__embedding_jobs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9._:-]{8,100}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbeddingJobCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Embed pending documents, or re-embed all",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/folders": {
+      "get": {
+        "operationId": "list_folders_api_v1_cases__case_id__folders_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FolderRead"
+                  },
+                  "title": "Response List Folders Api V1 Cases  Case Id  Folders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The case's folders: built-in first, then its own",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "operationId": "create_folder_api_v1_cases__case_id__folders_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create a folder in this case",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/jobs": {
+      "get": {
+        "operationId": "list_case_jobs_api_v1_cases__case_id__jobs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_active",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Is Active",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobRead"
+                  },
+                  "title": "Response List Case Jobs Api V1 Cases  Case Id  Jobs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your recent jobs for this case",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/judgements": {
+      "get": {
+        "operationId": "list_judgements_api_v1_cases__case_id__judgements_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JudgementRead"
+                  },
+                  "title": "Response List Judgements Api V1 Cases  Case Id  Judgements Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Judgement PDFs available to analyse",
+        "tags": [
+          "analyses"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/transcriptions": {
+      "post": {
+        "operationId": "create_transcription_api_v1_cases__case_id__transcriptions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_transcription_api_v1_cases__case_id__transcriptions_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Transcribe a recorded hearing (not saved until it is saved as a transcript)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/transcripts": {
+      "post": {
+        "operationId": "create_transcript_api_v1_cases__case_id__transcripts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9._:-]{8,100}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscriptCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentUploadRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save a transcript as a court proceeding",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/turns": {
+      "delete": {
+        "operationId": "delete_turns_api_v1_cases__case_id__turns_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clear this conversation",
+        "tags": [
+          "turns"
+        ]
+      },
+      "get": {
+        "operationId": "list_turns_api_v1_cases__case_id__turns_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_TurnRead_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The conversation for this case, newest first",
+        "tags": [
+          "turns"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/turns/stream": {
+      "post": {
+        "operationId": "stream_turn_api_v1_cases__case_id__turns_stream_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ask the assistant (SSE: status, sources, token, done | error events)",
+        "tags": [
+          "turns"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/turns/{turn_id}": {
+      "delete": {
+        "operationId": "delete_turn_api_v1_cases__case_id__turns__turn_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Turn Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete one question and answer",
+        "tags": [
+          "turns"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/turns/{turn_id}/pdf": {
+      "get": {
+        "operationId": "get_turn_pdf_api_v1_cases__case_id__turns__turn_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Turn Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download one question and answer as a PDF",
+        "tags": [
+          "turns"
+        ]
+      }
+    },
+    "/api/v1/charges": {
+      "get": {
+        "operationId": "get_charges_api_v1_charges_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChargesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Charges added to balance top-ups (admins)",
+        "tags": [
+          "charges"
+        ]
+      },
+      "put": {
+        "operationId": "update_charges_api_v1_charges_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChargesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChargesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replace the charges schedule (admins)",
+        "tags": [
+          "charges"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "get_health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Get Health Api V1 Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Liveness probe",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_job_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Job status / progress / result",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/cancel": {
+      "post": {
+        "operationId": "cancel_job_api_v1_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ask a running job to stop",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/lawyers": {
+      "get": {
+        "operationId": "list_lawyers_api_v1_lawyers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LawyerRead"
+                  },
+                  "title": "Response List Lawyers Api V1 Lawyers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Advocates to pick on a case (Master -> Advocates)",
+        "tags": [
+          "lawyers"
+        ]
+      },
+      "post": {
+        "operationId": "add_lawyer_api_v1_lawyers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LawyerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LawyerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add an advocate (admins)",
+        "tags": [
+          "lawyers"
+        ]
+      }
+    },
+    "/api/v1/lawyers/{lawyer_id}": {
+      "delete": {
+        "operationId": "delete_lawyer_api_v1_lawyers__lawyer_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lawyer_id",
+            "required": true,
+            "schema": {
+              "title": "Lawyer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove an advocate from the list (admins); cases that list them keep them",
+        "tags": [
+          "lawyers"
+        ]
+      },
+      "put": {
+        "operationId": "update_lawyer_api_v1_lawyers__lawyer_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lawyer_id",
+            "required": true,
+            "schema": {
+              "title": "Lawyer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LawyerUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LawyerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit an advocate (admins)",
+        "tags": [
+          "lawyers"
+        ]
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "get_me_api_v1_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The signed-in user",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/me/profile": {
+      "put": {
+        "operationId": "update_profile_api_v1_me_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save the signed-in user's profile (after sign-up)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/me/usage": {
+      "delete": {
+        "operationId": "delete_usage_api_v1_me_usage_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clear the usage log",
+        "tags": [
+          "users"
+        ]
+      },
+      "get": {
+        "operationId": "get_usage_api_v1_me_usage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSummaryRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Token usage totals and recent calls",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/meta": {
+      "get": {
+        "operationId": "get_meta_api_v1_meta_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Categories, courts, models and limits for the UI",
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/api/v1/models": {
+      "get": {
+        "operationId": "list_models_api_v1_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModelDetailRead"
+                  },
+                  "title": "Response List Models Api V1 Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Every model, enabled or not (admins)",
+        "tags": [
+          "models"
+        ]
+      },
+      "post": {
+        "operationId": "create_model_api_v1_models_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelDetailRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add a model (admins)",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}": {
+      "delete": {
+        "operationId": "delete_model_api_v1_models__model_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete a model (admins)",
+        "tags": [
+          "models"
+        ]
+      },
+      "put": {
+        "operationId": "update_model_api_v1_models__model_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelDetailRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update a model (admins)",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/thinking-levels": {
+      "put": {
+        "operationId": "update_thinking_levels_api_v1_models__model_id__thinking_levels_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThinkingLevelsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelDetailRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set a reasoning model's thinking levels (admins)",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/payments": {
+      "get": {
+        "operationId": "list_payments_api_v1_payments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PaymentRead_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My top-ups, newest first",
+        "tags": [
+          "payments"
+        ]
+      },
+      "post": {
+        "operationId": "create_payment_api_v1_payments_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9._:-]{8,100}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOrderRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start a top-up (a Razorpay order)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/quote": {
+      "get": {
+        "operationId": "get_top_up_quote_api_v1_payments_quote_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "amount_usd",
+            "required": true,
+            "schema": {
+              "maximum": 1000.0,
+              "minimum": 1.0,
+              "title": "Amount Usd",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpExample"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Service charge, GST and rupee total for a top-up",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/razorpay-webhook": {
+      "post": {
+        "operationId": "receive_razorpay_webhook_api_v1_payments_razorpay_webhook_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Razorpay-Signature",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Razorpay-Signature",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Razorpay-Event-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Razorpay-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Razorpay webhook (signed; no user token)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/summary": {
+      "get": {
+        "operationId": "get_payment_summary_api_v1_payments_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSummaryRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My balance and what each AI step costs",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/{payment_id}/fail": {
+      "post": {
+        "operationId": "fail_payment_api_v1_payments__payment_id__fail_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Payment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentFailure"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record a failed Checkout payment",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/{payment_id}/verify": {
+      "post": {
+        "operationId": "verify_payment_api_v1_payments__payment_id__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Payment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm a Checkout payment",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/states": {
+      "get": {
+        "operationId": "list_states_api_v1_states_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StateRead"
+                  },
+                  "title": "Response List States Api V1 States Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "States and union territories (Master -> States)",
+        "tags": [
+          "states"
+        ]
+      },
+      "post": {
+        "operationId": "add_state_api_v1_states_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StateCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add a state (admins)",
+        "tags": [
+          "states"
+        ]
+      }
+    },
+    "/api/v1/states/{state_id}": {
+      "delete": {
+        "operationId": "delete_state_api_v1_states__state_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "state_id",
+            "required": true,
+            "schema": {
+              "title": "State Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove a state (admins); advocates that name it keep it",
+        "tags": [
+          "states"
+        ]
+      }
+    }
+  }
+}

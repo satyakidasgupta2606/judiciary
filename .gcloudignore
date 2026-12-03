@@ -1,0 +1,24 @@
+# Never uploaded by gcloud (builds and deploys): secrets, local state, case files.
+**/.env
+**/.env.*
+!**/.env.example
+*service-account*.json
+.git
+.github
+docs
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+backend/tests
+backend/scripts
+/supreme-court
+/high-court
+/district-court
+
+# Firestore exports hold users' and cases' data (backend/scripts/export_firestore.py)
+firestore-export/

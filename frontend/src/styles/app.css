@@ -1,0 +1,357 @@
+/* The ONLY global stylesheet; imported once in main.tsx.
+   Design language: Material Design 3 on Tailwind v4 (standard §3.10). */
+@import "tailwindcss";
+
+/* ---- Colour scheme (M3 roles, light + dark) -------------------------------- */
+/* GENERATED: npm run gen:theme (seed #e8590c, SchemeContent). Do not hand-edit. */
+:root {
+  color-scheme: light;
+  --md-primary: #a23a00;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #cb4a00;
+  --md-on-primary-container: #fffbff;
+  --md-secondary: #964827;
+  --md-on-secondary: #ffffff;
+  --md-secondary-container: #fd9a72;
+  --md-on-secondary-container: #763010;
+  --md-tertiary: #6d5e00;
+  --md-on-tertiary: #ffffff;
+  --md-tertiary-container: #c2ab30;
+  --md-on-tertiary-container: #4a3f00;
+  --md-error: #ba1a1a;
+  --md-on-error: #ffffff;
+  --md-error-container: #ffdad6;
+  --md-on-error-container: #93000a;
+  --md-surface: #fff8f6;
+  --md-on-surface: #261813;
+  --md-on-surface-variant: #5a4138;
+  --md-surface-dim: #efd5cb;
+  --md-surface-bright: #fff8f6;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #fff1ec;
+  --md-surface-container: #ffe9e2;
+  --md-surface-container-high: #fde3d9;
+  --md-surface-container-highest: #f8ddd4;
+  --md-outline: #8e7166;
+  --md-outline-variant: #e2bfb2;
+  --md-inverse-surface: #3d2d27;
+  --md-inverse-on-surface: #ffede7;
+  --md-inverse-primary: #ffb598;
+  --md-scrim: #000000;
+  --md-shadow: #000000;
+  --md-success: #426900;
+  --md-on-success: #ffffff;
+  --md-success-container: #c2f280;
+  --md-on-success-container: #112000;
+  --md-warning: #8c4f00;
+  --md-on-warning: #ffffff;
+  --md-warning-container: #ffdcbf;
+  --md-on-warning-container: #2d1600;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --md-primary: #ffb598;
+    --md-on-primary: #591c00;
+    --md-primary-container: #f56218;
+    --md-on-primary-container: #3f1100;
+    --md-secondary: #ffb598;
+    --md-on-secondary: #591c00;
+    --md-secondary-container: #7a3414;
+    --md-on-secondary-container: #ffa17b;
+    --md-tertiary: #dfc64a;
+    --md-on-tertiary: #393000;
+    --md-tertiary-container: #c2ab30;
+    --md-on-tertiary-container: #4a3f00;
+    --md-error: #ffb4ab;
+    --md-on-error: #690005;
+    --md-error-container: #93000a;
+    --md-on-error-container: #ffdad6;
+    --md-surface: #1d100b;
+    --md-on-surface: #f8ddd4;
+    --md-on-surface-variant: #e2bfb2;
+    --md-surface-dim: #1d100b;
+    --md-surface-bright: #46352f;
+    --md-surface-container-lowest: #170b07;
+    --md-surface-container-low: #261813;
+    --md-surface-container: #2a1c17;
+    --md-surface-container-high: #362721;
+    --md-surface-container-highest: #41312b;
+    --md-outline: #a98a7e;
+    --md-outline-variant: #5a4138;
+    --md-inverse-surface: #f8ddd4;
+    --md-inverse-on-surface: #3d2d27;
+    --md-inverse-primary: #a63b00;
+    --md-scrim: #000000;
+    --md-shadow: #000000;
+    --md-success: #a7d567;
+    --md-on-success: #203600;
+    --md-success-container: #314f00;
+    --md-on-success-container: #c2f280;
+    --md-warning: #ffb874;
+    --md-on-warning: #4b2800;
+    --md-warning-container: #6b3b00;
+    --md-on-warning-container: #ffdcbf;
+  }
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --md-primary: #ffb598;
+  --md-on-primary: #591c00;
+  --md-primary-container: #f56218;
+  --md-on-primary-container: #3f1100;
+  --md-secondary: #ffb598;
+  --md-on-secondary: #591c00;
+  --md-secondary-container: #7a3414;
+  --md-on-secondary-container: #ffa17b;
+  --md-tertiary: #dfc64a;
+  --md-on-tertiary: #393000;
+  --md-tertiary-container: #c2ab30;
+  --md-on-tertiary-container: #4a3f00;
+  --md-error: #ffb4ab;
+  --md-on-error: #690005;
+  --md-error-container: #93000a;
+  --md-on-error-container: #ffdad6;
+  --md-surface: #1d100b;
+  --md-on-surface: #f8ddd4;
+  --md-on-surface-variant: #e2bfb2;
+  --md-surface-dim: #1d100b;
+  --md-surface-bright: #46352f;
+  --md-surface-container-lowest: #170b07;
+  --md-surface-container-low: #261813;
+  --md-surface-container: #2a1c17;
+  --md-surface-container-high: #362721;
+  --md-surface-container-highest: #41312b;
+  --md-outline: #a98a7e;
+  --md-outline-variant: #5a4138;
+  --md-inverse-surface: #f8ddd4;
+  --md-inverse-on-surface: #3d2d27;
+  --md-inverse-primary: #a63b00;
+  --md-scrim: #000000;
+  --md-shadow: #000000;
+  --md-success: #a7d567;
+  --md-on-success: #203600;
+  --md-success-container: #314f00;
+  --md-on-success-container: #c2f280;
+  --md-warning: #ffb874;
+  --md-on-warning: #4b2800;
+  --md-warning-container: #6b3b00;
+  --md-on-warning-container: #ffdcbf;
+}
+/* END GENERATED */
+
+/* Resets come first: a later `--color-*: initial` would also clear the roles below. */
+@theme {
+  /* Only M3 roles exist: Tailwind's default palette, type sizes, radii and
+     shadows are removed so raw values can't creep back in (§3.9.2). */
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --breakpoint-*: initial;
+}
+
+/* Expose the roles to Tailwind. `inline` so the classes switch with the theme at runtime. */
+@theme inline {
+  --color-primary: var(--md-primary);
+  --color-on-primary: var(--md-on-primary);
+  --color-primary-container: var(--md-primary-container);
+  --color-on-primary-container: var(--md-on-primary-container);
+  --color-secondary: var(--md-secondary);
+  --color-on-secondary: var(--md-on-secondary);
+  --color-secondary-container: var(--md-secondary-container);
+  --color-on-secondary-container: var(--md-on-secondary-container);
+  --color-tertiary-container: var(--md-tertiary-container);
+  --color-on-tertiary-container: var(--md-on-tertiary-container);
+  --color-error: var(--md-error);
+  --color-on-error: var(--md-on-error);
+  --color-error-container: var(--md-error-container);
+  --color-on-error-container: var(--md-on-error-container);
+  --color-success: var(--md-success);
+  --color-on-success: var(--md-on-success);
+  --color-success-container: var(--md-success-container);
+  --color-on-success-container: var(--md-on-success-container);
+  --color-warning: var(--md-warning);
+  --color-on-warning: var(--md-on-warning);
+  --color-warning-container: var(--md-warning-container);
+  --color-on-warning-container: var(--md-on-warning-container);
+  --color-surface: var(--md-surface);
+  --color-on-surface: var(--md-on-surface);
+  --color-on-surface-variant: var(--md-on-surface-variant);
+  --color-surface-container-lowest: var(--md-surface-container-lowest);
+  --color-surface-container-low: var(--md-surface-container-low);
+  --color-surface-container: var(--md-surface-container);
+  --color-surface-container-high: var(--md-surface-container-high);
+  --color-surface-container-highest: var(--md-surface-container-highest);
+  --color-outline: var(--md-outline);
+  --color-outline-variant: var(--md-outline-variant);
+  --color-inverse-surface: var(--md-inverse-surface);
+  --color-inverse-on-surface: var(--md-inverse-on-surface);
+  --color-inverse-primary: var(--md-inverse-primary);
+  --color-scrim: var(--md-scrim);
+}
+
+@theme {
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Typography: M3 type scale (size, line height, weight, tracking together) */
+  --font-sans: "Roboto Flex Variable", "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Georgia", "Times New Roman", serif; /* long-form legal text in answers */
+  --text-headline-medium: 1.75rem;
+  --text-headline-medium--line-height: 2.25rem;
+  --text-headline-small: 1.5rem;
+  --text-headline-small--line-height: 2rem;
+  --text-title-large: 1.375rem;
+  --text-title-large--line-height: 1.75rem;
+  --text-title-medium: 1rem;
+  --text-title-medium--line-height: 1.5rem;
+  --text-title-medium--font-weight: 500;
+  --text-title-medium--letter-spacing: 0.009375rem;
+  --text-title-small: 0.875rem;
+  --text-title-small--line-height: 1.25rem;
+  --text-title-small--font-weight: 500;
+  --text-title-small--letter-spacing: 0.00625rem;
+  --text-body-large: 1rem;
+  --text-body-large--line-height: 1.5rem;
+  --text-body-large--letter-spacing: 0.03125rem;
+  --text-body-medium: 0.875rem;
+  --text-body-medium--line-height: 1.25rem;
+  --text-body-medium--letter-spacing: 0.015625rem;
+  --text-body-small: 0.75rem;
+  --text-body-small--line-height: 1rem;
+  --text-body-small--letter-spacing: 0.025rem;
+  --text-label-large: 0.875rem;
+  --text-label-large--line-height: 1.25rem;
+  --text-label-large--font-weight: 500;
+  --text-label-large--letter-spacing: 0.00625rem;
+  --text-label-medium: 0.75rem;
+  --text-label-medium--line-height: 1rem;
+  --text-label-medium--font-weight: 500;
+  --text-label-medium--letter-spacing: 0.03125rem;
+  --text-label-small: 0.6875rem;
+  --text-label-small--line-height: 1rem;
+  --text-label-small--font-weight: 500;
+  --text-label-small--letter-spacing: 0.03125rem;
+
+  /* Shape scale (buttons, chips' touch areas and FABs use rounded-full) */
+  --radius-extra-small: 4px;
+  --radius-small: 8px;
+  --radius-medium: 12px;
+  --radius-large: 16px;
+  --radius-extra-large: 28px;
+
+  /* Elevation: tonal surfaces first; shadows only where something floats */
+  --shadow-elevation-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --shadow-elevation-2: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+  --shadow-elevation-3: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3);
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+  /* Window size classes: compact < 600 ≤ medium < 840 ≤ expanded < 1200 ≤ large < 1600 ≤ extra-large */
+  --breakpoint-medium: 600px;
+  --breakpoint-expanded: 840px;
+  --breakpoint-large: 1200px;
+  --breakpoint-extra-large: 1600px;
+
+  /* Named stacking order */
+  --z-index-app-bar: 20;
+  --z-index-sheet: 30;
+  --z-index-snackbar: 50;
+}
+
+/* M3 state layer: a translucent layer of the content colour (hover 8%, focus/pressed 10%). */
+@utility state-layer {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms var(--ease-standard);
+  }
+  &:hover::after {
+    opacity: 0.08;
+  }
+  &:focus-visible::after,
+  &:active::after {
+    opacity: 0.1;
+  }
+  &:disabled::after,
+  &[aria-disabled="true"]::after {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      transition: none;
+    }
+  }
+}
+
+/* 48 × 48 px minimum touch target, even when the visible element is smaller (§3.10.6). */
+@utility touch-target {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 48px);
+    height: max(100%, 48px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-surface font-sans text-body-large text-on-surface antialiased;
+  }
+}
+
+/* Markdown answers (rendered by react-markdown): markup we don't control. */
+@layer components {
+  .prose-legal {
+    @apply font-serif text-body-large text-on-surface;
+  }
+  .prose-legal h1,
+  .prose-legal h2,
+  .prose-legal h3,
+  .prose-legal h4 {
+    @apply mt-4 mb-2 font-sans text-title-medium text-on-surface;
+  }
+  .prose-legal h1 {
+    @apply text-title-large;
+  }
+  .prose-legal p {
+    @apply my-2;
+  }
+  .prose-legal ul {
+    @apply my-2 list-disc pl-6;
+  }
+  .prose-legal ol {
+    @apply my-2 list-decimal pl-6;
+  }
+  .prose-legal strong {
+    @apply font-semibold;
+  }
+  .prose-legal a {
+    @apply text-primary underline;
+  }
+  .prose-legal code {
+    @apply rounded-extra-small bg-surface-container-highest px-1 font-mono text-body-medium;
+  }
+  .prose-legal table {
+    @apply my-3 w-full border-collapse text-body-medium;
+  }
+  .prose-legal th,
+  .prose-legal td {
+    @apply border border-outline-variant px-2 py-1 text-left;
+  }
+}

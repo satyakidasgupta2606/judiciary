@@ -1,0 +1,38 @@
+[project]
+name = "assistance-to-judges-api"
+version = "2.0.0"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "B", "UP", "ASYNC", "S", "SIM", "RUF", "ARG"]  # N: pep8-naming (§0.2.7)
+ignore = [
+  "B008",
+  "UP046",  # pydantic generic models keep the Generic[T] form   # FastAPI's Depends()/File() in defaults is the documented pattern
+  "S101",   # assert in tests
+  "RUF001", "RUF002", "RUF003",  # typographic dashes/quotes in legal prompt text are intentional
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "ARG"]
+"scripts/**" = ["S"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+warn_unused_ignores = false
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

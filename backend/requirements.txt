@@ -1,0 +1,23 @@
+# Runtime dependencies, pinned. Regenerate deliberately; CI runs pip-audit on this file.
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.34
+pydantic==2.14.4
+python-dotenv==1.2.4
+firebase-admin==7.8.0
+google-cloud-firestore==2.34.1
+google-cloud-storage==3.17.2
+langchain==1.5.2
+langchain-core==1.8.5
+langchain-openai==1.8.5
+langchain-groq==1.2.1
+langchain-cohere==0.6.0
+cohere==5.21.1
+langchain-google-genai==4.5.3
+langchain-text-splitters==1.2.0
+openai==3.59.0
+faiss-cpu==1.16.0
+numpy==2.5.5; python_version >= "3.12"
+numpy==2.4.6; python_version < "3.12"  # newest numpy for Python 3.11
+pypdf==7.1.1
+reportlab==5.1.2

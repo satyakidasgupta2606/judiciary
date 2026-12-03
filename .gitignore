@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*service-account*.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Case files and search indexes (DOCUMENTS_ROOT defaults to this folder)
+/supreme-court/
+/high-court/
+/district-court/
+
+# Firestore exports hold users' and cases' data (backend/scripts/export_firestore.py)
+firestore-export/

@@ -1,0 +1,80 @@
+import { cva, type VariantProps } from "class-variance-authority";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { cn } from "@/shared/lib/cn";
+import { IconButton } from "./IconButton";
+
+const dialogStyles = cva(
+  "bg-surface-container p-0 text-on-surface shadow-elevation-3 backdrop:bg-scrim/40 open:flex open:flex-col",
+  {
+    variants: {
+      variant: {
+        basic: "m-auto w-[min(560px,calc(100vw-48px))] rounded-extra-large",
+        // Wide forms (e.g. a model's pricing schedule); still a basic dialog, just wider.
+        wide: "m-auto max-h-[calc(100dvh-48px)] w-[min(1100px,calc(100vw-48px))] rounded-extra-large",
+        "side-sheet":
+          "my-0 mr-0 ml-auto h-dvh max-h-dvh w-[min(360px,calc(100vw-56px))] rounded-l-large bg-surface-container-low",
+      },
+    },
+    defaultVariants: { variant: "basic" },
+  },
+);
+
+type DialogProps = VariantProps<typeof dialogStyles> & {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  actions?: ReactNode;
+};
+
+/**
+ * M3 dialog on the native <dialog> element: showModal() makes the page inert
+ * (focus stays inside) and Esc closes it.
+ */
+export function Dialog({ isOpen, onClose, title, children, actions, variant }: DialogProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (isOpen && !element.open) {
+      if (typeof element.showModal === "function") element.showModal();
+      else element.setAttribute("open", "");
+    } else if (!isOpen && element.open) {
+      if (typeof element.close === "function") element.close();
+      else element.removeAttribute("open");
+    }
+  }, [isOpen]);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      className={dialogStyles({ variant })}
+    >
+      <div className="flex items-center gap-2 px-6 pt-6 pb-4">
+        <h2
+          id={titleId}
+          className={cn("flex-1", variant === "side-sheet" ? "text-title-large" : "text-headline-small")}
+        >
+          {title}
+        </h2>
+        {variant === "side-sheet" ? <IconButton icon="close" label="Close" onClick={onClose} /> : null}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 text-body-medium text-on-surface-variant">
+        {children}
+      </div>
+      {actions ? (
+        <div className="flex justify-end gap-2 px-6 pt-4 pb-6">{actions}</div>
+      ) : (
+        <div className="pb-6" />
+      )}
+    </dialog>
+  );
+}
