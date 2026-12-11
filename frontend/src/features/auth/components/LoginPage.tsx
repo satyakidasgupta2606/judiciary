@@ -1,4 +1,8 @@
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+} from "firebase/auth";
 import { useState, type SyntheticEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { Button } from "@/shared/components/Button";
@@ -57,14 +61,20 @@ export function LoginPage() {
     setIsBusy(true);
     setError(null);
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      const credential = await createUserWithEmailAndPassword(auth, email, password);
+      try {
+        // Hearings let judges and advocates in by email, so it must be proved theirs.
+        await sendEmailVerification(credential.user);
+      } catch {
+        // They can ask for it again from the hearing page.
+      }
       try {
         await usersApi.updateProfile({ full_name: fullName });
       } catch {
         // The account exists; the profile can be saved later. Access may still be
         // pending if the email is not on the court's allowlist.
       }
-      void navigate("/", { replace: true });
+      void navigate(redirectTo, { replace: true }); // e.g. back to a hearing's link
     } catch (signupError) {
       setError(getAuthErrorMessage(signupError));
     } finally {

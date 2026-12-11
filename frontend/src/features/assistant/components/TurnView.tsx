@@ -5,12 +5,16 @@ import { ErrorNotice } from "@/shared/components/ErrorNotice";
 import { ExpansionPanel } from "@/shared/components/ExpansionPanel";
 import { Markdown } from "@/shared/components/Markdown";
 import { Notice } from "@/shared/components/Notice";
+import { PassagesDialog } from "./PassagesDialog";
+import { PromptDialog } from "./PromptDialog";
 import { formatDateTime, getFirstLine } from "@/shared/lib/format";
+import { describeRetrieval } from "../retrieval";
 import type { Turn } from "../types";
 import { QuestionBubble } from "./QuestionBubble";
 import { SourcesList } from "./SourcesList";
 
 type TurnViewProps = {
+  caseId: string;
   turn: Turn;
   isDefaultOpen: boolean;
   isDeleting: boolean;
@@ -19,10 +23,19 @@ type TurnViewProps = {
 };
 
 /** A saved question and answer; the answer is collapsed to its first line until opened. */
-export function TurnView({ turn, isDefaultOpen, isDeleting, onDelete, onDownloadPdf }: TurnViewProps) {
+export function TurnView({
+  caseId,
+  turn,
+  isDefaultOpen,
+  isDeleting,
+  onDelete,
+  onDownloadPdf,
+}: TurnViewProps) {
   const [pdfError, setPdfError] = useState<unknown>(null);
   const [isPdfLoading, setIsPdfLoading] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isPromptOpen, setIsPromptOpen] = useState(false);
+  const [isPassagesOpen, setIsPassagesOpen] = useState(false);
 
   return (
     <article className="flex flex-col gap-3" aria-label={`Question asked ${formatDateTime(turn.created_at)}`}>
@@ -48,8 +61,35 @@ export function TurnView({ turn, isDefaultOpen, isDeleting, onDelete, onDownload
           </div>
         </details>
         <div className="flex flex-wrap items-center gap-1 border-t border-outline-variant py-1 pr-2 pl-4">
-          <span className="text-body-small text-on-surface-variant">{turn.model_label ?? "—"}</span>
+          <span className="flex flex-col text-body-small text-on-surface-variant">
+            <span>{turn.model_label ?? "—"}</span>
+            {turn.retrieval ? (
+              <span title="Retrieval settings this answer was made with">
+                {describeRetrieval(turn.retrieval)}
+              </span>
+            ) : null}
+          </span>
           <span className="flex-1" />
+          <Button
+            variant="text"
+            icon="manageSearch"
+            disabledReason={
+              turn.has_passages ? null : "Passages are kept only for questions asked since this was added"
+            }
+            onClick={() => setIsPassagesOpen(true)}
+          >
+            Passages
+          </Button>
+          <Button
+            variant="text"
+            icon="article"
+            disabledReason={
+              turn.has_prompt ? null : "Prompts are kept only for questions asked since this was added"
+            }
+            onClick={() => setIsPromptOpen(true)}
+          >
+            Prompt
+          </Button>
           <Button
             variant="text"
             icon="pictureAsPdf"
@@ -70,6 +110,16 @@ export function TurnView({ turn, isDefaultOpen, isDeleting, onDelete, onDownload
         </div>
       </div>
       <ErrorNotice error={pdfError} title="Could not create the PDF" />
+      <PassagesDialog
+        caseId={caseId}
+        turnId={isPassagesOpen ? turn.id : null}
+        onClose={() => setIsPassagesOpen(false)}
+      />
+      <PromptDialog
+        caseId={caseId}
+        turnId={isPromptOpen ? turn.id : null}
+        onClose={() => setIsPromptOpen(false)}
+      />
       <ConfirmDialog
         isOpen={isConfirmOpen}
         title="Delete this question and answer?"

@@ -1,3 +1,5 @@
+import { DateField } from "@/shared/components/DateField";
+import { isIsoDate, toDisplayDate } from "@/shared/lib/dateInput";
 import { useState } from "react";
 import { RequireAdmin } from "@/features/models/components/RequireAdmin";
 import { Button } from "@/shared/components/Button";
@@ -66,7 +68,9 @@ function validate(rows: ChargeRow[], today: string): string | null {
       return `Percentages must be between 0 and ${PERCENT_MAX}.`;
     if (rate === undefined || rate <= 0) return "The US$ → ₹ rate must be more than 0.";
     if (!row.effective_date) return "Every row needs an effective date.";
-    if (row.effective_date < today) return `A new or changed row must take effect on ${today} or later.`;
+    if (!isIsoDate(row.effective_date)) return "Enter each effective date as dd/mm/yyyy.";
+    if (row.effective_date < today)
+      return `A new or changed row must take effect on ${toDisplayDate(today)} or later.`;
   }
   const dates = rows.map((row) => row.effective_date);
   if (new Set(dates).size !== dates.length) return "Two rows have the same effective date.";
@@ -183,14 +187,13 @@ function ChargesEditor({ charges }: { charges: Charges }) {
                     onChange={(event) => setValue(row.key, field, event.target.value)}
                   />
                 ))}
-                <TextField
+                <DateField
                   label="Effective Date"
-                  type="date"
                   min={row.isLocked ? undefined : charges.today}
                   value={row.effective_date}
                   disabled={row.isLocked}
                   title={lockedReason}
-                  onChange={(event) => setValue(row.key, "effective_date", event.target.value)}
+                  onChange={(value) => setValue(row.key, "effective_date", value)}
                 />
                 {row.isLocked ? (
                   <span

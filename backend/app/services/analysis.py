@@ -20,13 +20,14 @@ from app.core.errors import AppError
 from app.deps import CaseContext, User
 from app.infra.container import Services
 from app.jobs.runner import JobContext, build_job_id
+from app.llm.errors import reporting_model_errors
 from app.llm.models import ModelSpec, choose_background_level
 from app.llm.output import Usage, get_message_text, get_usage, has_hit_output_limit
 from app.llm.prompts import ANALYSIS_MAP_PROMPT, ANALYSIS_REDUCE_PROMPT, ANALYSIS_SINGLE_PROMPT
 from app.rag.context import build_sources, format_sources, select_hits
 from app.rag.rerank import Reranker
 from app.rag.retrieval import retrieve_passages
-from app.rag.text import extract_text, split_sequential
+from app.rag.text import split_sequential
 from app.repositories.analyses import AnalysisRepository
 from app.repositories.base import get_utc_now
 from app.schemas.analyses import AnalysisCreate, AnalysisRead, JudgementRead
@@ -148,8 +149,7 @@ class AnalysisService:
     ) -> dict[str, Any]:
         await job.report_progress(0, 1, "Reading the judgement")
         documents = DocumentService(self.services, self.case, self.user)
-        data = await documents.read_document(config.JUDGEMENT_CATEGORY, filename)
-        text = await self.services.run_cpu_bound(extract_text, filename, data)
+        text = await documents.get_text(config.JUDGEMENT_CATEGORY, filename)
         if not text.strip():
             raise AppError(422, "no_text", "Could not extract any text from this PDF (scanned PDFs are not supported).")
         if len(text) > config.JUDGEMENT_MAX_CHARS:
@@ -208,9 +208,10 @@ class AnalysisService:
         if len(excerpts) <= 1:
             await job.report_progress(0, total_steps, "Writing the critique")
             inputs = {"filename": filename, "judgement_text": text, "context": context_text}
-            result = await (ANALYSIS_SINGLE_PROMPT | reduce_model).ainvoke(
-                inputs, config={**run_config, "run_name": "analysis_single"}
-            )
+            with reporting_model_errors(spec.label, spec.provider):
+                result = await (ANALYSIS_SINGLE_PROMPT | reduce_model).ainvoke(
+                    inputs, config={**run_config, "run_name": "analysis_single"}
+                )
             usage += get_usage(result, prompt_chars=sum(len(value) for value in inputs.values()))
         else:
             notes, usage = await self._map_excerpts(
@@ -223,9 +224,10 @@ class AnalysisService:
                 "notes": "\n\n".join(notes),
                 "context": context_text,
             }
-            result = await (ANALYSIS_REDUCE_PROMPT | reduce_model).ainvoke(
-                inputs, config={**run_config, "run_name": "analysis_reduce"}
-            )
+            with reporting_model_errors(spec.label, spec.provider):
+                result = await (ANALYSIS_REDUCE_PROMPT | reduce_model).ainvoke(
+                    inputs, config={**run_config, "run_name": "analysis_reduce"}
+                )
             usage += get_usage(result, prompt_chars=sum(len(value) for value in inputs.values()))
 
         answer = get_message_text(result)
@@ -281,7 +283,10 @@ class AnalysisService:
                     "total": str(len(excerpts)),
                     "excerpt": excerpt,
                 }
-                message = await chain.ainvoke(inputs, config={**run_config, "run_name": f"analysis_map_{index + 1}"})
+                with reporting_model_errors(spec.label, spec.provider):
+                    message = await chain.ainvoke(
+                        inputs, config={**run_config, "run_name": f"analysis_map_{index + 1}"}
+                    )
             spent += get_usage(message, prompt_chars=len(excerpt))
             if has_hit_output_limit(message):
                 job.warnings.append(f"Notes for excerpt {index + 1} reached their output limit and are incomplete.")

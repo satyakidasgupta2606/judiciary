@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from httpx import AsyncClient
 
-from scripts.migrate_streamlit_chats import migrate, pair_turns, to_utc_iso
+from scripts.migrate_streamlit_chats import ExportSource, migrate, pair_turns, to_utc_iso
 from tests.conftest import CASE_ID
 from tests.fakes import FakeFirestore
 
@@ -94,3 +96,14 @@ async def test_source_can_be_another_firebase_project(services: Any, case: dict[
     report = await migrate(old_project, services.db, apply=True)
     assert report.copied == 2
     assert any(path.startswith(f"threads/u1__{CASE_ID}/turns/") for path in services.db.docs)
+
+
+async def test_source_can_be_an_export_folder(services: Any, case: dict[str, Any], tmp_path: Path) -> None:
+    """After the Streamlit collections were deleted from Firestore, an earlier export still has them."""
+    (tmp_path / "data").mkdir()
+    exported = [{"id": "u1__WP(C) 123-2024", "path": "chat_history/u1__WP(C) 123-2024", "data": STREAMLIT_THREAD}]
+    (tmp_path / "data" / "chat_history.json").write_text(json.dumps(exported), encoding="utf-8")
+    report = await migrate(ExportSource(tmp_path), services.db, apply=True)
+    assert report.copied == 2
+    assert any(path.startswith(f"threads/u1__{CASE_ID}/turns/") for path in services.db.docs)
+    assert [collection.id async for collection in ExportSource(tmp_path).collections()] == ["chat_history"]

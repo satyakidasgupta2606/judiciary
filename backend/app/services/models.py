@@ -72,6 +72,20 @@ class ModelService:
         specs = await self.repo.list_specs()
         return [_to_option(spec) for spec in specs if spec.is_enabled and spec.model_type == "rerank"]
 
+    async def list_read_pages_options(self) -> list[ModelRead]:
+        """Enabled Read Pages models, for Chunking settings -> Read pages with."""
+        specs = await self.repo.list_specs()
+        return [_to_option(spec) for spec in specs if spec.is_enabled and spec.model_type == "read_pages"]
+
+    async def get_read_pages_spec(self, model_id: str | None) -> ModelSpec | None:
+        """The Read Pages model an upload or Embed chose: "none" (READ_PAGES_NONE) none, None the
+        first enabled one (older clients), else that model (422 if it isn't an enabled Read Pages model)."""
+        if model_id == config.READ_PAGES_NONE:
+            return None
+        if model_id is None:
+            return await self.repo.get_single_enabled_spec("read_pages")
+        return await self.repo.get_enabled_spec(model_id, model_type="read_pages")
+
     async def get_rerank_spec(self, model_id: str) -> ModelSpec:
         """The Rank model a request chose; 422 if it is not one."""
         return await self.repo.get_enabled_spec(model_id, model_type="rerank")
@@ -181,6 +195,22 @@ class ModelService:
                 f"Embed models must be Google models ({', '.join(config.EMBED_PROVIDERS)}), "
                 "e.g. google_genai:gemini-embedding-2.",
             )
+        if body.model_type in config.TRANSCRIBE_MODEL_TYPES:
+            label = config.MODEL_TYPE_LABELS[body.model_type]
+            if provider not in config.TRANSCRIBE_PROVIDERS:
+                raise AppError(
+                    422,
+                    "transcribe_provider_not_supported",
+                    f"{label} models must be Google models, e.g. google_genai:gemini-3.5-transcribe"
+                    f"{'-live' if body.model_type == 'live_transcribe' else ''}.",
+                )
+        if body.model_type == "read_pages" and provider not in config.READ_PAGES_PROVIDERS:
+            raise AppError(
+                422,
+                "read_pages_provider_not_supported",
+                "Read Pages models must read images: a Google or OpenAI chat model, e.g. "
+                "google_genai:gemini-3.5-flash-lite.",
+            )
         billed_per_search = provider in config.RERANK_ONLY_PROVIDERS
         if body.billing == "per_search" and not billed_per_search:
             raise AppError(
@@ -211,25 +241,33 @@ class ModelService:
                 )
 
     async def _ensure_one_embed_model(self, body: ModelUpdate, model_id: str | None) -> None:
-        """Only one Embed model may be enabled: it embeds every document and question."""
-        if body.model_type != "embed" or not body.is_enabled:
+        """Only one Embed (and one Transcribe, one Live Transcribe) model may be enabled: it is
+        the one used for every document, question or recording."""
+        if body.model_type not in config.SINGLE_ENABLED_MODEL_TYPES or not body.is_enabled:
             return
+        label = config.MODEL_TYPE_LABELS[body.model_type]
         for spec in await self.repo.list_specs():
-            if spec.model_type == "embed" and spec.is_enabled and spec.id != model_id:
+            if spec.model_type == body.model_type and spec.is_enabled and spec.id != model_id:
+                note = (
+                    " Changing the Embed model means embedding every document again."
+                    if body.model_type == "embed"
+                    else ""
+                )
                 raise AppError(
                     409,
-                    "embed_model_enabled",
-                    f"'{spec.label}' is the enabled Embed model. Only one can be enabled: disable it first, "
-                    "or save this one switched off. Changing the Embed model means embedding every document again.",
+                    f"{body.model_type}_model_enabled",
+                    f"'{spec.label}' is the enabled {label} model. Only one can be enabled: disable it first, "
+                    f"or save this one switched off.{note}",
                 )
 
     async def create_model(self, body: ModelCreate) -> ModelDetailRead:
         _, model = self._validate(body)
         await self._ensure_unique(body.provider_model_id, body.model_type, None)
         await self._ensure_one_embed_model(body, None)
-        model_id = build_slug(
-            model if body.model_type == "chat" else f"{model}-{config.MODEL_ID_SUFFIXES[body.model_type]}"
-        )
+        model_id = build_slug(model)
+        suffix = config.MODEL_ID_SUFFIXES.get(body.model_type)
+        if suffix and not model_id.endswith(f"-{suffix}"):
+            model_id = build_slug(f"{model}-{suffix}")
         if await self.repo.get_record(model_id) is not None:
             model_id = build_slug(body.provider_model_id)
         if not model_id or await self.repo.get_record(model_id) is not None:

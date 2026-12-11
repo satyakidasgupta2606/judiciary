@@ -263,12 +263,28 @@ class FakeModelFactory:
         self.reply = reply
         self.calls: list[tuple[str, int, float]] = []
         self.thinking_levels: list[str | None] = []
+        self.error: Exception | None = None  # set: every model call raises it (a provider failure)
 
     def __call__(
-        self, spec: Any, *, max_tokens: int, temperature: float, thinking_level: str | None
-    ) -> GenericFakeChatModel:
+        self,
+        spec: Any,
+        *,
+        max_tokens: int,
+        temperature: float,
+        thinking_level: str | None,
+        timeout_seconds: float | None = None,
+    ) -> Any:
         self.calls.append((spec.id, max_tokens, temperature))
         self.thinking_levels.append(thinking_level)
+        if self.error is not None:
+            from langchain_core.runnables import RunnableLambda
+
+            error = self.error
+
+            def fail(_: Any) -> Any:
+                raise error
+
+            return RunnableLambda(fail)
         return GenericFakeChatModel(messages=itertools.repeat(AIMessage(content=self.reply)))
 
 
@@ -280,6 +296,7 @@ class FakeReranker:
         self.model_id = model_id
         self.is_per_search = is_per_search
         self.should_fail = should_fail
+        self.fail_reason: str | None = None
         self.calls: list[tuple[str, int, int]] = []  # (question, candidates, top_n)
 
     async def rerank(self, question: str, hits: list[Any], top_n: int) -> Any:
@@ -290,9 +307,12 @@ class FakeReranker:
 
         self.calls.append((question, len(hits), top_n))
         if self.should_fail:
-            return keep_search_order(hits, top_n, self.label)
+            return keep_search_order(hits, top_n, self.label, self.fail_reason)
         ranked = list(reversed(hits))[:top_n]
-        scored = [replace(hit, score=round(1 - index / 100, 4)) for index, hit in enumerate(ranked)]
+        scored = [
+            replace(hit, score=round(1 - index / 100, 4), rerank_score=round(1 - index / 100, 4))
+            for index, hit in enumerate(ranked)
+        ]
         if self.is_per_search:
             return RerankResult(scored, search_count=1)
         return RerankResult(scored, usage=Usage(100, 10, False))
@@ -301,12 +321,14 @@ class FakeReranker:
 class FakeRerankerFactory:
     def __init__(self) -> None:
         self.should_fail = False
+        self.fail_reason: str | None = None
         self.rerankers: list[FakeReranker] = []
 
     def __call__(self, spec: Any) -> FakeReranker:
         reranker = FakeReranker(
             spec.label, should_fail=self.should_fail, is_per_search=spec.billing == "per_search", model_id=spec.id
         )
+        reranker.fail_reason = self.fail_reason
         self.rerankers.append(reranker)
         return reranker
 
@@ -333,3 +355,64 @@ class FakePaymentGateway:
 
     async def aclose(self) -> None:
         pass
+
+
+class FakeLiveSession:
+    """Echoes each audio frame back as words: an interim, then a final when the stream ends."""
+
+    def __init__(self, speech: FakeSpeech) -> None:
+        self.speech = speech
+        self.queue: Any = None
+        self.frames = 0
+
+    async def send_audio(self, pcm: bytes) -> None:
+        from app.services.speech import LiveEvent
+
+        self.frames += 1
+        self.speech.audio_bytes += len(pcm)
+        await self.queue.put(LiveEvent("interim", f"word{self.frames}"))
+
+    async def end_audio(self) -> None:
+        from app.services.speech import LiveEvent
+
+        await self.queue.put(LiveEvent("final", " ".join(f"word{n}" for n in range(1, self.frames + 1))))
+
+    async def events(self) -> Any:
+        while True:
+            yield await self.queue.get()
+
+
+class FakeSpeech:
+    """Gemini 3.5 Transcribe stand-in: records each call; the file transcript names its options."""
+
+    def __init__(self) -> None:
+        self.file_calls: list[dict[str, Any]] = []
+        self.live_calls: list[dict[str, Any]] = []
+        self.audio_bytes = 0
+
+    async def transcribe_file(
+        self, spec: Any, audio: bytes, content_type: str, *, vocabulary: list[str], has_speakers: bool
+    ) -> Any:
+        from app.llm.output import Usage
+        from app.services.speech import FileTranscript
+
+        self.file_calls.append(
+            {"model": spec.model, "vocabulary": vocabulary, "has_speakers": has_speakers, "size": len(audio)}
+        )
+        text = "Speaker 1: May it please the court.\n\nSpeaker 2: Proceed." if has_speakers else "Gemini words."
+        return FileTranscript(text, Usage(1500, 40, False))
+
+    def open_live(self, spec: Any, *, vocabulary: list[str]) -> Any:
+        import asyncio
+        import contextlib
+
+        speech = self
+
+        @contextlib.asynccontextmanager
+        async def session() -> Any:
+            speech.live_calls.append({"model": spec.model, "vocabulary": vocabulary})
+            live = FakeLiveSession(speech)
+            live.queue = asyncio.Queue()
+            yield live
+
+        return session()

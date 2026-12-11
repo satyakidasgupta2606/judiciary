@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useMeta } from "@/shared/hooks/useMeta";
 import { useEffect, useState } from "react";
 import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
@@ -27,8 +28,9 @@ function readAnalysisId(result: Record<string, unknown> | null | undefined): str
 
 export function AnalysesPage() {
   const legalCase = useActiveCase();
+  const meta = useMeta();
   const queryClient = useQueryClient();
-  const { modelId, modelLabel, thinkingLevel, rerankModelId, maxOutputTokens } = usePreferences();
+  const { modelId, modelLabel, thinkingLevel, rerankModelId, analysisMaxOutputTokens } = usePreferences();
   const judgements = useJudgements(legalCase.id);
   const [chosenFilename, setChosenFilename] = useState<string | null>(null);
   const filename = chosenFilename ?? judgements.data?.[0]?.filename ?? null;
@@ -92,9 +94,10 @@ export function AnalysesPage() {
             <ExpansionPanel summary={<RetrievalSummary hasChunkCount={false} />} icon="tune">
               <div className="flex flex-col gap-3">
                 <p className="text-body-small text-on-surface-variant">
-                  The same settings as Ask AI. The analysis reads the whole judgement and adds the 24 most
-                  related passages from the case&apos;s other folders, found with one search on the
-                  judgement&apos;s opening, so there is no chunks setting here.
+                  Uses Ask AI&apos;s re-ranker; Max Token here is this page&apos;s own. The analysis reads the
+                  whole judgement and adds the {meta.data?.analysis_passage_count ?? "most"} most related
+                  passages from the case&apos;s other folders, found with one similarity search on the
+                  judgement&apos;s opening, so there is no chunks, material or search setting here.
                 </p>
                 <RetrievalSettingsForm hasChunkCount={false} />
               </div>
@@ -112,7 +115,7 @@ export function AnalysesPage() {
                         model_id: modelId,
                         thinking_level: thinkingLevel,
                         rerank_model_id: rerankModelId,
-                        max_output_tokens: maxOutputTokens,
+                        max_output_tokens: analysisMaxOutputTokens,
                       },
                       { onSuccess: (started) => setJobId(started.id) },
                     );

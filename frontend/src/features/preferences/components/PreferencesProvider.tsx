@@ -1,9 +1,23 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMeta } from "@/shared/hooks/useMeta";
-import { PreferencesContext, type Preferences, type ThemePreference } from "../preferencesContext";
+import {
+  PreferencesContext,
+  type Preferences,
+  type MaterialMode,
+  READ_PAGES_NONE,
+  type SearchType,
+  type ThemePreference,
+} from "../preferencesContext";
 import { preferenceStorage } from "../storage";
 
 const THEMES: ThemePreference[] = ["system", "light", "dark"];
+const SEARCH_TYPES: SearchType[] = ["similarity", "mmr"];
+const MATERIAL_MODES: MaterialMode[] = ["auto", "search", "summaries"]; // a stored "all" (dropped) -> auto
+
+function readMaterialMode(): MaterialMode {
+  const stored = preferenceStorage.readMaterialMode();
+  return MATERIAL_MODES.find((mode) => mode === stored) ?? "auto";
+}
 
 /** A stored number if it is still inside the server's range, else the range's default. */
 function resolveInRange(
@@ -12,6 +26,11 @@ function resolveInRange(
 ) {
   if (!range) return stored ?? 0;
   return stored !== null && stored >= range.min && stored <= range.max ? stored : range.default;
+}
+
+function readSearchType(): SearchType {
+  const stored = preferenceStorage.readSearchType();
+  return SEARCH_TYPES.find((type) => type === stored) ?? "similarity";
 }
 
 function readTheme(): ThemePreference {
@@ -25,8 +44,15 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemePreference>(readTheme);
   const [chunkCount, setChunkCountState] = useState<number | null>(preferenceStorage.readChunkCount);
   const [rerankModelId, setRerankModelIdState] = useState<string | null>(preferenceStorage.readRerankModelId);
+  const [readModelId, setReadModelIdState] = useState<string | null>(preferenceStorage.readReadModelId);
+  const [materialMode, setMaterialModeState] = useState<MaterialMode>(readMaterialMode);
+  const [searchType, setSearchTypeState] = useState<SearchType>(readSearchType);
+  const [mmrVariety, setMmrVarietyState] = useState<number | null>(preferenceStorage.readMmrVariety);
   const [maxOutputTokens, setMaxOutputTokensState] = useState<number | null>(
     preferenceStorage.readMaxOutputTokens,
+  );
+  const [analysisMaxOutputTokens, setAnalysisMaxOutputTokensState] = useState<number | null>(
+    preferenceStorage.readAnalysisMaxOutputTokens,
   );
   const [chunkSizeChars, setChunkSizeState] = useState<number | null>(preferenceStorage.readChunkSize);
   const [chunkOverlapChars, setChunkOverlapState] = useState<number | null>(
@@ -55,6 +81,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       (option) => option.id === rerankModelId && option.is_available,
     );
     const chunkSize = resolveInRange(chunkSizeChars, meta.data?.chunk_size_chars);
+    // Read pages with: the chosen model while it is enabled, else the first one; "none" stays none.
+    const readModels = (meta.data?.read_pages_models ?? []).filter((option) => option.is_available);
+    const readModel =
+      readModels.find((option) => option.id === readModelId) ??
+      (readModelId === READ_PAGES_NONE ? undefined : readModels[0]);
     return {
       chunkSizeChars: chunkSize,
       setChunkSizeChars: (chars: number) => {
@@ -75,15 +106,40 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         setChunkCountState(count);
         preferenceStorage.writeChunkCount(count);
       },
+      readModelId: meta.data ? (readModel?.id ?? READ_PAGES_NONE) : null,
+      setReadModelId: (id: string) => {
+        setReadModelIdState(id);
+        preferenceStorage.writeReadModelId(id);
+      },
       rerankModelId: rerankModel?.id ?? null,
       setRerankModelId: (id: string | null) => {
         setRerankModelIdState(id);
         preferenceStorage.writeRerankModelId(id);
       },
+      materialMode,
+      setMaterialMode: (mode: MaterialMode) => {
+        setMaterialModeState(mode);
+        preferenceStorage.writeMaterialMode(mode);
+      },
+      searchType,
+      setSearchType: (type: SearchType) => {
+        setSearchTypeState(type);
+        preferenceStorage.writeSearchType(type);
+      },
+      mmrVariety: resolveInRange(mmrVariety, meta.data?.mmr_variety),
+      setMmrVariety: (percent: number) => {
+        setMmrVarietyState(percent);
+        preferenceStorage.writeMmrVariety(percent);
+      },
       maxOutputTokens: resolveInRange(maxOutputTokens, meta.data?.max_output_tokens),
       setMaxOutputTokens: (tokens: number) => {
         setMaxOutputTokensState(tokens);
         preferenceStorage.writeMaxOutputTokens(tokens);
+      },
+      analysisMaxOutputTokens: resolveInRange(analysisMaxOutputTokens, meta.data?.max_output_tokens),
+      setAnalysisMaxOutputTokens: (tokens: number) => {
+        setAnalysisMaxOutputTokensState(tokens);
+        preferenceStorage.writeAnalysisMaxOutputTokens(tokens);
       },
       modelId: model?.id ?? null,
       modelLabel: model?.label ?? "",
@@ -113,8 +169,13 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     chunkOverlapChars,
     chunkSizeChars,
     maxOutputTokens,
+    analysisMaxOutputTokens,
+    materialMode,
     meta.data,
+    mmrVariety,
+    readModelId,
     rerankModelId,
+    searchType,
     theme,
     thinkingByModel,
   ]);

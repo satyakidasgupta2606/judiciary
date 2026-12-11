@@ -18,7 +18,7 @@ export function ProceedingsPage() {
       <ExpansionPanel summary="Upload a court proceeding (PDF)" icon="uploadFile">
         <UploadForm caseId={legalCase.id} category={category} label="Choose a PDF" />
       </ExpansionPanel>
-      <ExpansionPanel summary="Record a hearing and transcribe it" icon="mic">
+      <ExpansionPanel summary="Record or upload a hearing and transcribe it" icon="mic">
         <AudioRecorder caseId={legalCase.id} />
       </ExpansionPanel>
       <ChunkingSettingsPanel />
@@ -31,6 +31,12 @@ export function ProceedingsPage() {
           <>
             <span>Judges: {document.judges.length ? document.judges.join(", ") : "—"}</span>
             <span>Hearing date: {document.hearing_date || "—"}</span>
+            {document.petitioner_advocates.length ? (
+              <span>For the petitioner: {document.petitioner_advocates.join(", ")}</span>
+            ) : null}
+            {document.respondent_advocates.length ? (
+              <span>For the respondent: {document.respondent_advocates.join(", ")}</span>
+            ) : null}
           </>
         )}
       />

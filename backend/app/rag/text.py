@@ -1,7 +1,9 @@
 """Text extraction and chunking.
 
 `extract_text` is CPU-bound (pypdf) and is run in the process pool, never on
-the event loop. There is no OCR: scanned, image-only PDFs extract as empty text.
+the event loop. It reads only a PDF's text layer: scanned, photo and garbled pages are
+read by the Read Pages model on embedding (app/services/page_reader.py), and everything
+uses that text through DocumentService.get_text.
 """
 
 from __future__ import annotations

@@ -7,6 +7,7 @@ from typing import Any
 from app import config
 from app.deps import User, is_admin
 from app.infra.container import Services
+from app.repositories.models import ModelRepository
 from app.repositories.usage import UsageRepository
 from app.repositories.users import UserRepository
 from app.schemas.meta import MetaRead, RangeRead
@@ -26,8 +27,14 @@ async def build_meta(services: Services) -> MetaRead:
         models=models,
         default_model_id=default_model_id,
         rerank_models=await ModelService(services).list_rerank_options(),
+        read_pages_models=await ModelService(services).list_read_pages_options(),
         chunk_count=RangeRead(
             min=config.CHUNK_COUNT_RANGE[0], max=config.CHUNK_COUNT_RANGE[1], default=config.CHUNK_COUNT_DEFAULT
+        ),
+        mmr_variety=RangeRead(
+            min=config.MMR_VARIETY_RANGE_PCT[0],
+            max=config.MMR_VARIETY_RANGE_PCT[1],
+            default=config.MMR_VARIETY_DEFAULT_PCT,
         ),
         chunk_size_chars=RangeRead(
             min=config.CHUNK_SIZE_RANGE[0], max=config.CHUNK_SIZE_RANGE[1], default=config.CHUNK_SIZE_DEFAULT
@@ -41,7 +48,18 @@ async def build_meta(services: Services) -> MetaRead:
             default=config.MAX_OUTPUT_TOKENS_DEFAULT,
         ),
         upload_max_bytes=config.UPLOAD_MAX_BYTES,
+        analysis_passage_count=config.ANALYSIS_PASSAGE_COUNT,
+        filed_by_categories=list(config.FILED_BY_CATEGORIES),
         audio_max_bytes=config.AUDIO_MAX_BYTES,
+        transcribe_model_label=getattr(
+            await ModelRepository(services.db).get_single_enabled_spec("transcribe"), "label", None
+        ),
+        causelist_types=list(config.ROSTER_CAUSELIST_TYPES),
+        hearing_duration_minutes=RangeRead(
+            min=config.ROSTER_DURATION_MINUTES_RANGE[0],
+            max=config.ROSTER_DURATION_MINUTES_RANGE[1],
+            default=config.ROSTER_DURATION_MINUTES_DEFAULT,
+        ),
     )
 
 

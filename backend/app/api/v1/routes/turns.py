@@ -7,10 +7,11 @@ from fastapi.responses import Response, StreamingResponse
 
 from app import config
 from app.deps import ActiveCase, AppServices, CurrentUser, RequireLlmQuota
-from app.schemas.chat import TurnCreate, TurnRead
+from app.schemas.chat import MaterialRead, TurnCreate, TurnPassagesRead, TurnPromptRead, TurnRead
 from app.schemas.common import Page
 from app.services.cases import format_case_block
 from app.services.chat import ChatService
+from app.services.material import MaterialService, choose_material
 from app.services.pdf_export import render_turn_pdf
 from app.services.sse import add_heartbeats
 
@@ -25,6 +26,32 @@ TurnId = Annotated[
         pattern=config.RESOURCE_ID_PATTERN,
     ),
 ]
+
+
+@router.get(
+    "/material",
+    response_model=MaterialRead,
+    summary="How much text the chosen folders hold, and whether Automatic sends it all or searches",
+)
+async def get_material(
+    case: ActiveCase,
+    services: AppServices,
+    user: CurrentUser,
+    categories: Annotated[list[str], Query(min_length=1, max_length=config.QUESTION_CATEGORY_MAX_COUNT)],
+) -> MaterialRead:
+    material = MaterialService(services, case, user)
+    summary = await material.summarize(categories)
+    saved = await material.find_summaries(categories)
+    return MaterialRead(
+        total_chars=summary.total_chars,
+        document_count=summary.document_count,
+        uncounted_count=summary.uncounted_count,
+        automatic_sends=choose_material("auto", summary),
+        send_all_under_chars=config.SEND_ALL_UNDER_CHARS,
+        send_all_max_chars=config.SEND_ALL_MAX_CHARS,
+        summary_count=len(saved.document_ids),
+        unsummarized_count=len(saved.missing),
+    )
 
 
 @router.get("", response_model=Page[TurnRead], summary="The conversation for this case, newest first")
@@ -56,14 +83,25 @@ async def stream_turn(
     )
 
 
-@router.delete("", status_code=status.HTTP_204_NO_CONTENT, summary="Clear this conversation")
-async def delete_turns(case: ActiveCase, services: AppServices, user: CurrentUser) -> None:
-    await ChatService(services, case, user).delete_all_turns()
-
-
 @router.delete("/{turn_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete one question and answer")
 async def delete_turn(turn_id: TurnId, case: ActiveCase, services: AppServices, user: CurrentUser) -> None:
     await ChatService(services, case, user).delete_turn(turn_id)
+
+
+@router.get(
+    "/{turn_id}/passages",
+    response_model=TurnPassagesRead,
+    summary="Every passage the search found for one answer, with its similarity, MMR pick and rank score",
+)
+async def get_passages(case: ActiveCase, services: AppServices, user: CurrentUser, turn_id: str) -> TurnPassagesRead:
+    return await ChatService(services, case, user).get_passages(turn_id)
+
+
+@router.get("/{turn_id}/prompt", response_model=TurnPromptRead, summary="The prompt sent to the model for one answer")
+async def get_turn_prompt(
+    turn_id: TurnId, case: ActiveCase, services: AppServices, user: CurrentUser
+) -> TurnPromptRead:
+    return await ChatService(services, case, user).get_prompt(turn_id)
 
 
 @router.get("/{turn_id}/pdf", summary="Download one question and answer as a PDF")

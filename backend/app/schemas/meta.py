@@ -32,9 +32,20 @@ class MetaRead(ReadModel):
     models: list[ModelRead]
     default_model_id: str
     rerank_models: list[ModelRead] = Field(description="Enabled Rank models for 'Rank passages with'")
+    read_pages_models: list[ModelRead] = Field(
+        default=[], description="Enabled Read Pages models for Chunking settings -> 'Read pages with'"
+    )
     chunk_count: RangeRead
+    mmr_variety: RangeRead
     chunk_size_chars: RangeRead = Field(description="Chunking settings: characters per chunk")
     chunk_overlap_chars: RangeRead = Field(description="Chunking settings: overlap; must be below the size")
     max_output_tokens: RangeRead
     upload_max_bytes: int
+    filed_by_categories: list[str] = Field(description="Folders whose uploads record who filed them")
+    analysis_passage_count: int = Field(description="Related passages Analyze Judgement adds to the judgement")
+    causelist_types: list[str] = Field(description="Roster: the cause list a hearing is on")
+    hearing_duration_minutes: RangeRead = Field(description="Roster: how long a hearing is set down for")
     audio_max_bytes: int
+    transcribe_model_label: str | None = Field(
+        default=None, description="The enabled Transcribe model; None: recordings go to OpenAI Whisper"
+    )

@@ -10,6 +10,7 @@ from google.genai import errors as google_errors
 from langchain_google_genai._common import GoogleGenerativeAIError
 
 from app import config
+from app.core.errors import AppError
 from app.llm.errors import describe_embedding_error, is_retryable_embedding_error
 from app.rag.embeddings import GeminiEmbedder
 
@@ -38,7 +39,7 @@ def _google_error(code: int, message: str, status: str, reason: str = "") -> Goo
         (_google_error(429, "Resource has been exhausted.", "RESOURCE_EXHAUSTED"), "per-minute embedding limit"),
         (
             _google_error(404, "models/x is not found.", "NOT_FOUND"),
-            "doesn't offer the Embed model chosen under Master",
+            "no longer available from Google, or its Model Id is wrong",
         ),
         (_google_error(503, "The model is overloaded.", "UNAVAILABLE"), "had an error, even after retrying"),
         (_google_error(400, "Request payload size exceeds the limit.", "INVALID_ARGUMENT"), "rejected the embedding"),
@@ -137,14 +138,16 @@ async def test_embedding_retries_when_busy_and_sends_batches(monkeypatch: pytest
 
 async def test_embedding_gives_up_after_the_last_try(monkeypatch: pytest.MonkeyPatch) -> None:
     errors: list[Any] = [_google_error(429, "busy", "RESOURCE_EXHAUSTED")] * config.EMBED_RETRY_ATTEMPTS
-    with pytest.raises(GoogleGenerativeAIError):
+    with pytest.raises(AppError) as raised:  # the reason, for the user: still over the limit
         await _embedder_with(_FlakyClient(errors), monkeypatch).embed_documents(["a"])
+    assert isinstance(raised.value.__cause__, GoogleGenerativeAIError)
+    assert "per-minute embedding limit" in raised.value.detail["message"]
 
 
 async def test_embedding_does_not_retry_a_refused_key(monkeypatch: pytest.MonkeyPatch) -> None:
     client = _FlakyClient(
         [_google_error(400, "API key not valid", "INVALID_ARGUMENT", "API_KEY_INVALID"), RuntimeError("not reached")]
     )
-    with pytest.raises(GoogleGenerativeAIError):
+    with pytest.raises(AppError, match="502"):
         await _embedder_with(client, monkeypatch).embed_documents(["a"])
     assert len(client.errors) == 1  # the second error was never raised: no retry

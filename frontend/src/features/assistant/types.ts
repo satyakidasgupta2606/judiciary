@@ -4,6 +4,9 @@ export type Turn = components["schemas"]["TurnRead"];
 export type TurnCreate = components["schemas"]["TurnCreate"];
 export type TurnPage = components["schemas"]["Page_TurnRead_"];
 export type Source = components["schemas"]["SourceRead"];
+export type TurnPrompt = components["schemas"]["TurnPromptRead"];
+export type TurnPassages = components["schemas"]["TurnPassagesRead"];
+export type Material = components["schemas"]["MaterialRead"];
 
 /** A retrieved passage as sent in the stream (a saved turn keeps only its Source reference). */
 export type StreamSource = Source & { text: string };

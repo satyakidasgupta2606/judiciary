@@ -18,4 +18,7 @@ export const MODEL_TYPE_LABELS: Record<ModelTypeName, string> = {
   chat: "Model",
   embed: "Embed",
   rerank: "Rank",
+  transcribe: "Transcribe",
+  live_transcribe: "Live Transcribe",
+  read_pages: "Read Pages",
 };

@@ -14,10 +14,14 @@ langchain-groq==1.2.1
 langchain-cohere==0.6.0
 cohere==5.21.1
 langchain-google-genai==4.5.3
+google-genai==3.8.0
 langchain-text-splitters==1.2.0
 openai==3.59.0
 faiss-cpu==1.16.0
 numpy==2.5.5; python_version >= "3.12"
 numpy==2.4.6; python_version < "3.12"  # newest numpy for Python 3.11
 pypdf==7.1.1
+pypdfium2==5.15.2
+fpdf2==2.9.0
+uharfbuzz==0.57.0
 reportlab==5.1.2

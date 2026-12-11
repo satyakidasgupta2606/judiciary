@@ -7,6 +7,7 @@ import {
 } from "@/features/preferences/components/RetrievalSettingsForm";
 import type { Case } from "@/features/cases/types";
 import type { Folder } from "@/features/documents/types";
+import { MaterialLine } from "./MaterialLine";
 
 type SearchSettingsProps = {
   legalCase: Case;
@@ -56,6 +57,7 @@ export function SearchSettings(props: SearchSettingsProps) {
         placeholder="Choose folders…"
         error={props.selectedCategories.length ? null : "Select at least one folder to ask a question."}
       />
+      <MaterialLine caseId={props.legalCase.id} categories={props.selectedCategories} />
       <ExpansionPanel summary={<RetrievalSummary />} icon="tune">
         <RetrievalSettingsForm />
       </ExpansionPanel>

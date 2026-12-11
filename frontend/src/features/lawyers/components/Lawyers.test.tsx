@@ -25,26 +25,28 @@ function Picker({ initial }: { initial: CaseLawyer[] }) {
 const saved = () => JSON.parse(screen.getByRole("status", { name: "Saved" }).textContent) as CaseLawyer[];
 
 describe("LawyerPicker", () => {
-  it("adds lawyers from the dropdown, offering only those not already listed", async () => {
+  it("adds lawyers as chips, offering only those not already listed, in the order added", async () => {
     render(<Picker initial={[{ name: "Kapil Sibal", is_active: true }]} />);
-    const select = screen.getByRole("combobox", { name: "Add to Lawyers (Petitioners)" });
-    const offered = within(select)
-      .getAllByRole("option")
-      .map((option) => option.textContent);
-    expect(offered).toEqual([
-      "Choose an advocate…",
-      "Gopal Sankaranarayanan",
+    const box = screen.getByRole("combobox", { name: "Lawyers (Petitioners)" });
+    await userEvent.click(box);
+    const list = screen.getByRole("listbox", { name: "Lawyers (Petitioners)" });
+    expect(
+      within(list)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Gopal Sankaranarayanan", "Prashant Bhushan", "Rakesh Dwivedi"]);
+    await userEvent.click(within(list).getByRole("option", { name: "Prashant Bhushan" }));
+    await userEvent.type(box, "gop");
+    await userEvent.click(within(list).getByRole("option", { name: "Gopal Sankaranarayanan" }));
+    expect(saved().map((lawyer) => lawyer.name)).toEqual([
+      "Kapil Sibal",
       "Prashant Bhushan",
-      "Rakesh Dwivedi",
+      "Gopal Sankaranarayanan",
     ]);
-
-    await userEvent.selectOptions(select, "Prashant Bhushan");
-    await userEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(saved().map((lawyer) => lawyer.name)).toEqual(["Kapil Sibal", "Prashant Bhushan"]);
-    expect(within(select).queryByRole("option", { name: "Prashant Bhushan" })).not.toBeInTheDocument();
+    expect(within(list).queryByRole("option", { name: "Prashant Bhushan" })).not.toBeInTheDocument();
   });
 
-  it("marks a row inactive and active again, and deletes a row", async () => {
+  it("marks a chip inactive and active again, and removes one", async () => {
     render(
       <Picker
         initial={[
@@ -55,9 +57,8 @@ describe("LawyerPicker", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Mark Kapil Sibal inactive" }));
     expect(saved()[0]).toEqual({ name: "Kapil Sibal", is_active: false });
-    expect(
-      within(screen.getByRole("list", { name: "Lawyers (Petitioners)" })).getByText("Inactive"),
-    ).toBeVisible();
+    expect(screen.getByText("Kapil Sibal")).toHaveClass("line-through");
+    expect(screen.getByText(/Struck-through names are inactive/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Mark Kapil Sibal active again" }));
     expect(saved()[0]?.is_active).toBe(true);
@@ -66,11 +67,10 @@ describe("LawyerPicker", () => {
     expect(saved().map((lawyer) => lawyer.name)).toEqual(["Kapil Sibal"]);
   });
 
-  it("shows 5 rows and scrolls when there are more", () => {
-    render(<Picker initial={NAMES.map((name) => ({ name, is_active: true }))} />);
-    const list = screen.getByRole("list", { name: "Lawyers (Petitioners)" });
-    expect(list).toHaveClass("overflow-y-auto");
-    expect(list.className).toContain("max-h-[calc(17.5rem+6px)]"); // 5 rows of 3.5rem and their lines
+  it("keeps a name on the case that isn't in Master -> Advocates", () => {
+    render(<Picker initial={[{ name: "Mr. Legacy", is_active: false }]} />);
+    expect(screen.getByText("Mr. Legacy")).toHaveClass("line-through");
+    expect(saved()).toEqual([{ name: "Mr. Legacy", is_active: false }]);
   });
 });
 

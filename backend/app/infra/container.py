@@ -19,6 +19,7 @@ from app.llm.models import ModelFactory
 from app.rag.embeddings import EmbedderProvider
 from app.rag.rerank import RerankerFactory
 from app.rag.vector_store import VectorStore
+from app.services.speech import SpeechProvider
 
 T = TypeVar("T")
 
@@ -42,7 +43,8 @@ class Services:
     payment_gateway: PaymentGateway
     job_runner: JobRunner
     verify_token: TokenVerifier
-    transcriber: Transcriber
+    transcriber: Transcriber  # OpenAI Whisper: when no Transcribe model is enabled in the master
+    speech: SpeechProvider  # Gemini 3.5 Transcribe (file and live)
     llm_rate_limiter: RateLimiter
     cpu_executor: Executor | None = None
 

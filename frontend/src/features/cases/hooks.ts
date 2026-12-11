@@ -19,10 +19,11 @@ export function useCases(query: string, { isEnabled = true }: { isEnabled?: bool
   });
 }
 
-export function useCase(caseId: string) {
+export function useCase(caseId: string, { isEnabled = true }: { isEnabled?: boolean } = {}) {
   return useQuery({
     queryKey: caseKeys.detail(caseId),
     queryFn: ({ signal }) => casesApi.get(caseId, signal),
+    enabled: isEnabled,
   });
 }
 

@@ -137,7 +137,9 @@ class ModelRepository(Repository):
                 if not spec.is_enabled:
                     raise AppError(422, "model_disabled", f"'{spec.label}' is switched off. Choose another model.")
                 if spec.model_type != model_type:
-                    code = "not_a_chat_model" if model_type == "chat" else "not_a_rank_model"
+                    code = {"chat": "not_a_chat_model", "rerank": "not_a_rank_model"}.get(
+                        model_type, f"not_a_{model_type}_model"
+                    )
                     raise AppError(
                         422,
                         code,
@@ -145,6 +147,13 @@ class ModelRepository(Repository):
                     )
                 return spec
         raise AppError(422, "unknown_model", f"Unknown model '{model_id}'.")
+
+    async def get_single_enabled_spec(self, model_type: str) -> ModelSpec | None:
+        """The enabled model of a type only one may be enabled of (Embed, Transcribe, Live
+        Transcribe). None if there is none."""
+        return next(
+            (spec for spec in await self.list_specs() if spec.model_type == model_type and spec.is_enabled), None
+        )
 
     async def get_embed_spec(self) -> ModelSpec | None:
         """The enabled Embed model: the one documents and questions are embedded with

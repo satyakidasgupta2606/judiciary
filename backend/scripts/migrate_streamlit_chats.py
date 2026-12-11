@@ -12,6 +12,9 @@ Usage (from backend/, with backend/.env set up as for the API):
     python -m scripts.migrate_streamlit_chats --apply         # copies
     python -m scripts.migrate_streamlit_chats --apply --source-credentials old-project-key.json
         (only if the Streamlit app used a different Firebase project)
+    python -m scripts.migrate_streamlit_chats --apply --from-export firestore-export/<project>-<time>
+        (reads chat_history from a folder made by scripts.export_firestore, e.g. after
+         the Streamlit collections were deleted from Firestore)
 
 Safe to run again: each pair gets a fixed id, so pairs already copied are skipped.
 The Streamlit data is only read, never changed. Each case must already exist in
@@ -23,9 +26,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import json
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from google.api_core.exceptions import AlreadyExists
@@ -125,6 +130,40 @@ def pair_turns(turns: list[dict[str, Any]], updated_at: Any) -> tuple[list[Pair]
     return pairs, unanswered
 
 
+class _ExportSnapshot:
+    def __init__(self, document_id: str, data: dict[str, Any]) -> None:
+        self.id = document_id
+        self._data = data
+
+    def to_dict(self) -> dict[str, Any]:
+        return self._data
+
+
+class _ExportCollection:
+    def __init__(self, documents: list[dict[str, Any]]) -> None:
+        self._documents = documents
+
+    async def stream(self) -> Any:
+        for document in self._documents:
+            yield _ExportSnapshot(str(document["id"]), dict(document.get("data") or {}))
+
+
+class ExportSource:
+    """Reads collections from an export folder (data/<collection>.json, as scripts.export_firestore writes)."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.project = f"export {folder.name}"
+
+    def collection(self, name: str) -> _ExportCollection:
+        path = self.folder / "data" / f"{name}.json"
+        return _ExportCollection(json.loads(path.read_text(encoding="utf-8")) if path.exists() else [])
+
+    async def collections(self) -> Any:
+        for path in sorted((self.folder / "data").glob("*.json")):
+            yield _ExportSnapshot(path.stem, {})
+
+
 def build_turn_id(source_id: str, pair: Pair) -> str:
     return uuid.uuid5(TURN_ID_NAMESPACE, f"{source_id}:{pair.index}:{pair.asked_at}").hex
 
@@ -216,6 +255,9 @@ async def _main() -> None:
         "--source-credentials",
         help="service-account key file of the Streamlit app's Firebase project, if it isn't this app's project",
     )
+    parser.add_argument(
+        "--from-export", type=Path, help="an export folder (made by scripts.export_firestore) to read from"
+    )
     args = parser.parse_args()
 
     import firebase_admin
@@ -224,13 +266,25 @@ async def _main() -> None:
     from app.infra.firebase import firestore_client, init_firebase
 
     target_db = firestore_client(init_firebase())
-    source_db = target_db
-    if args.source_credentials:
+    source_db: Any = target_db
+    if args.from_export:
+        if not (args.from_export / "data").is_dir():
+            parser.error(f"{args.from_export} has no data folder: give the folder that holds data/ and schema.md")
+        source_db = ExportSource(args.from_export)
+    elif args.source_credentials:
         source_app = firebase_admin.initialize_app(
             credentials.Certificate(args.source_credentials), name="streamlit-source"
         )
         source_db = firestore_async.client(source_app)
-    print_report(await migrate(source_db, target_db, apply=args.apply), apply=args.apply)
+    report = await migrate(source_db, target_db, apply=args.apply)
+    print(f"Reading '{SOURCE_COLLECTION}' from: {source_db.project}")
+    print_report(report, apply=args.apply)
+    if not report.threads:
+        names = sorted([collection.id async for collection in source_db.collections()])
+        print(f"Found no Streamlit conversations: '{SOURCE_COLLECTION}' is empty or missing there.")
+        print("Collections there: " + (", ".join(names) or "(none)"))
+        print("If it was deleted from Firestore, read an earlier export with --from-export <folder>;")
+        print("if the Streamlit app used another Firebase project, add --source-credentials <its key file>.")
 
 
 if __name__ == "__main__":

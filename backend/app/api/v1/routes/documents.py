@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Query, UploadFile, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import ValidationError
 
 from app import config
@@ -17,16 +18,23 @@ from app.schemas.documents import (
     DocumentRead,
     DocumentUploadRead,
     EmbeddingJobCreate,
+    FiledByUpdate,
     FolderCreate,
     FolderRead,
+    ProceedingPeopleUpdate,
+    SummaryCreate,
+    SummaryPromptRead,
+    SummaryRead,
+    SummarySave,
     TranscriptCreate,
     TranscriptionRead,
 )
 from app.schemas.jobs import JobRead
 from app.services.documents import DocumentService, get_upload_size
-from app.services.transcription import get_base_content_type
+from app.services.summary import SummaryService
+from app.services.transcription import get_base_content_type, transcribe_recording
 
-from ._util import IdempotencyKey, build_streaming_file_response, to_job_read
+from ._util import IdempotencyKey, build_file_response, build_streaming_file_response, to_job_read
 
 router = APIRouter(prefix="/cases/{case_id}", tags=["documents"])
 
@@ -54,9 +62,9 @@ async def list_documents(
     return Page[DocumentRead](items=items)  # small per-case lists, capped server-side
 
 
-def read_chunking_form(size: int | None, overlap: int | None) -> ChunkingCreate:
+def read_chunking_form(size: int | None, overlap: int | None, read_model_id: str | None = None) -> ChunkingCreate:
     """Chunking settings sent as upload form fields; missing ones take the defaults."""
-    values = {"chunk_size_chars": size, "chunk_overlap_chars": overlap}
+    values = {"chunk_size_chars": size, "chunk_overlap_chars": overlap, "read_model_id": read_model_id}
     try:
         return ChunkingCreate.model_validate({key: value for key, value in values.items() if value is not None})
     except ValidationError as error:
@@ -77,11 +85,31 @@ async def upload_document(
     file: Annotated[UploadFile, File()],
     chunk_size_chars: Annotated[int | None, Form()] = None,
     chunk_overlap_chars: Annotated[int | None, Form()] = None,
+    read_model_id: Annotated[
+        str | None, Form(max_length=config.MODEL_ID_MAX_CHARS, description="Read Pages model; 'none': read none")
+    ] = None,
+    filed_by_side: Annotated[str | None, Form(max_length=config.CATEGORY_MAX_CHARS)] = None,
+    filed_by: Annotated[
+        str | None, Form(max_length=config.CASE_PARTY_TEXT_MAX_CHARS, description="Names, one per line")
+    ] = None,
+    judges: Annotated[str | None, Form(max_length=config.CASE_PARTY_TEXT_MAX_CHARS, description="One per line")] = None,
+    petitioner_advocates: Annotated[str | None, Form(max_length=config.CASE_PARTY_TEXT_MAX_CHARS)] = None,
+    respondent_advocates: Annotated[str | None, Form(max_length=config.CASE_PARTY_TEXT_MAX_CHARS)] = None,
+    hearing_date: Annotated[dt.date | None, Form(description="Court proceedings: YYYY-MM-DD")] = None,
     idempotency_key: IdempotencyKey = None,
 ) -> DocumentUploadRead:
-    chunking = read_chunking_form(chunk_size_chars, chunk_overlap_chars)
+    chunking = read_chunking_form(chunk_size_chars, chunk_overlap_chars, read_model_id)
     document, job = await DocumentService(services, case, user).upload_document(
-        category, file, chunking, idempotency_key
+        category,
+        file,
+        chunking,
+        idempotency_key,
+        filed_by_side=filed_by_side or None,
+        filed_by=(filed_by or "").split("\n"),
+        judges=(judges or "").split("\n"),
+        petitioner_advocates=(petitioner_advocates or "").split("\n"),
+        respondent_advocates=(respondent_advocates or "").split("\n"),
+        hearing_date=hearing_date,
     )
     return DocumentUploadRead(document=document, job=to_job_read(job))
 
@@ -96,6 +124,20 @@ async def download_document(
 ) -> StreamingResponse:
     stream, media_type = await DocumentService(services, case, user).open_document(category, filename)
     return build_streaming_file_response(stream, filename, media_type)
+
+
+@router.get(
+    "/documents/{category}/{filename}/cleaned",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+    summary="Download the cleaned PDF: the text that is embedded and summarized, page by page",
+)
+async def download_cleaned_document(
+    case: ActiveCase, services: AppServices, user: CurrentUser, category: str, filename: str
+) -> Response:
+    data = await DocumentService(services, case, user).open_cleaned_pdf(category, filename)
+    name = f"{filename.removesuffix('.pdf').removesuffix('.PDF')} - cleaned.pdf"
+    return build_file_response(data, name, "application/pdf")
 
 
 @router.post(
@@ -119,6 +161,90 @@ async def embed_document(
     return to_job_read(job)
 
 
+@router.put(
+    "/documents/court-proceedings/{filename}/people",
+    response_model=DocumentRead,
+    summary="Change the judges and each side's advocates on a court proceeding",
+)
+async def update_proceeding_people(
+    case: ActiveCase, services: AppServices, user: CurrentUser, filename: str, body: ProceedingPeopleUpdate
+) -> DocumentRead:
+    return await DocumentService(services, case, user).update_proceeding_people(
+        filename, body.judges, body.petitioner_advocates, body.respondent_advocates, body.hearing_date
+    )
+
+
+@router.put(
+    "/documents/{category}/{filename}/filed-by",
+    response_model=DocumentRead,
+    summary="Change who filed a writ petition or affidavit (one side's parties; empty clears it)",
+)
+async def update_filed_by(
+    case: ActiveCase, services: AppServices, user: CurrentUser, category: str, filename: str, body: FiledByUpdate
+) -> DocumentRead:
+    return await DocumentService(services, case, user).update_filed_by(
+        category, filename, body.filed_by_side, body.filed_by
+    )
+
+
+@router.post(
+    "/documents/{category}/{filename}/summary",
+    response_model=SummaryRead,
+    summary="Summarise one document (raw text; up to the Max Token asked for). Not saved.",
+    dependencies=[RequireLlmQuota],
+)
+async def summarize_document(
+    case: ActiveCase,
+    services: AppServices,
+    user: CurrentUser,
+    category: str,
+    filename: str,
+    body: SummaryCreate,
+) -> SummaryRead:
+    return await SummaryService(services, case, user).summarize(category, filename, body)
+
+
+@router.get(
+    "/documents/{category}/{filename}/prompt",
+    response_model=SummaryPromptRead,
+    summary="The prompt a saved summary was written with (each model call, in order)",
+)
+async def get_summary_prompt(
+    case: ActiveCase, services: AppServices, user: CurrentUser, category: str, filename: str
+) -> SummaryPromptRead:
+    return await DocumentService(services, case, user).get_summary_prompt(category, filename)
+
+
+@router.post(
+    "/documents/{category}/{filename}/summary/save",
+    response_model=DocumentUploadRead,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Save a summary as '<document> - Summary.txt' under the document, and embed it",
+)
+async def save_summary(
+    case: ActiveCase,
+    services: AppServices,
+    user: CurrentUser,
+    category: str,
+    filename: str,
+    body: SummarySave,
+    idempotency_key: IdempotencyKey = None,
+) -> DocumentUploadRead:
+    heading = f"Summary of {filename}" + (f" ({body.model_label})" if body.model_label else "")
+    chunking = ChunkingCreate(chunk_size_chars=body.chunk_size_chars, chunk_overlap_chars=body.chunk_overlap_chars)
+    document, job = await DocumentService(services, case, user).create_summary(
+        category,
+        filename,
+        f"{heading}\n\n{body.summary.strip()}\n",
+        chunking,
+        idempotency_key,
+        prompt=body.prompt,
+        model_label=body.model_label,
+        thinking_label=body.thinking_label,
+    )
+    return DocumentUploadRead(document=document, job=to_job_read(job))
+
+
 @router.delete(
     "/documents/{category}/{filename}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a document everywhere"
 )
@@ -135,10 +261,13 @@ async def delete_document(
     summary="Transcribe a recorded hearing (not saved until it is saved as a transcript)",
 )
 async def create_transcription(
-    case: ActiveCase,  # noqa: ARG001 -- transcription is scoped to a case the user can open
+    case: ActiveCase,
     services: AppServices,
-    user: CurrentUser,  # noqa: ARG001
+    user: CurrentUser,
     audio: Annotated[UploadFile, File()],
+    has_speakers: Annotated[
+        bool, Form(description="Gemini 3.5 Transcribe only: label who spoke (Speaker 1, 2, ...)")
+    ] = True,
 ) -> TranscriptionRead:
     content_type = get_base_content_type(audio.content_type)
     if content_type not in config.ALLOWED_AUDIO_TYPES:
@@ -149,8 +278,8 @@ async def create_transcription(
     data = await audio.read()  # bounded above; sent on to the provider as-is
     if not data:
         raise AppError(422, "empty_audio", "The recording is empty.")
-    text = await services.transcriber(data, audio.filename or "recording", content_type)
-    return TranscriptionRead(text=text)
+    filename = audio.filename or "recording"
+    return await transcribe_recording(services, case, user, data, filename, content_type, has_speakers=has_speakers)
 
 
 @router.post(

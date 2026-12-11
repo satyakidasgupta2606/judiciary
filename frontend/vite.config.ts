@@ -12,7 +12,7 @@ const config: UserConfig = {
   server: {
     // Local dev: the browser calls /api on the Vite server, which forwards to FastAPI. In production
     // FastAPI serves the built app itself, so /api is the same address there too (no CORS).
-    proxy: { "/api": { target: "http://localhost:8000", changeOrigin: false } },
+    proxy: { "/api": { target: "http://localhost:8000", changeOrigin: false, ws: true } },
   },
   build: { sourcemap: false, target: "es2022" },
   test: {

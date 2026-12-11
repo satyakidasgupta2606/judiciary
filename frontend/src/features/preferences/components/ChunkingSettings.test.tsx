@@ -25,7 +25,9 @@ describe("ChunkingSettingsPanel", () => {
     localStorage.setItem("judiciary.chunk_size_chars", "795"); // saved before the new defaults
     localStorage.setItem("judiciary.chunk_overlap_chars", "133");
     renderPanel();
-    expect(await screen.findByText("2,000 characters · 350 overlap")).toBeInTheDocument();
+    expect(
+      await screen.findByText("2,000 characters · 350 overlap · Read pages: Gemini 3.5 Flash Lite"),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByText("Chunking settings"));
 
     const size = screen.getByRole("slider", { name: "Chunk Size (characters)" });
@@ -35,7 +37,10 @@ describe("ChunkingSettingsPanel", () => {
     expect(overlap).toHaveValue("350");
     expect(overlap).toHaveAttribute("max", "2000"); // the full range, whatever the chunk size
     expect(screen.getByText("Set it to 1/6th of chunk size")).toBeInTheDocument();
-    expect(screen.getByText(/Smaller chunks \(closer to one verse\/paragraph\)/)).toBeInTheDocument();
+    // The explanations sit behind each slider's "?" and are read out as its description.
+    expect(size).toHaveAccessibleDescription(/^Smaller chunks \(closer to one verse\/paragraph\)/);
+    expect(overlap).toHaveAccessibleDescription(/must be less than the chunk size/);
+    expect(screen.queryByText(/Smaller chunks/, { selector: "p" })).not.toBeInTheDocument();
   });
 
   it("keeps the overlap below the chunk size and remembers the choice", async () => {
@@ -47,16 +52,34 @@ describe("ChunkingSettingsPanel", () => {
     const overlap = screen.getByRole("slider", { name: "Chunk Overlap (characters)" });
     expect(overlap).toHaveValue("99"); // was 350: pulled down below the new size
     expect(overlap).toHaveAttribute("max", "2000");
-    expect(screen.getByText(/so it can go up to 99 now/)).toBeInTheDocument();
+    expect(screen.queryByText(/can go up to/)).not.toBeInTheDocument(); // no running note
 
     fireEvent.change(overlap, { target: { value: "1500" } }); // dragged past the chunk size
     expect(overlap).toHaveValue("99"); // stops just below it
-    expect(screen.getByText("100 characters · 99 overlap")).toBeInTheDocument();
+    expect(
+      screen.getByText("100 characters · 99 overlap · Read pages: Gemini 3.5 Flash Lite"),
+    ).toBeInTheDocument();
     expect(localStorage.getItem("judiciary.chunk_size_chars.v2")).toBe("100");
   });
 });
 
 describe("Embedding uses the chunking settings", () => {
+  it("has no Max Token: summaries are written up section by section with their own budget", async () => {
+    renderWithClient(
+      <PreferencesProvider>
+        <ChunkingSettingsPanel />
+      </PreferencesProvider>,
+    );
+    await userEvent.click(await screen.findByText(/^Chunking settings/));
+    expect(
+      screen.getByText("2,000 characters · 350 overlap · Read pages: Gemini 3.5 Flash Lite"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("slider").map((slider) => slider.getAttribute("aria-label") ?? ""),
+    ).toHaveLength(2);
+    expect(screen.queryByRole("slider", { name: "Max Token" })).not.toBeInTheDocument();
+  });
+
   it("sends the chosen size and overlap with the Embed button", async () => {
     localStorage.setItem("judiciary.chunk_size_chars.v2", "400");
     localStorage.setItem("judiciary.chunk_overlap_chars.v2", "66");
@@ -67,8 +90,28 @@ describe("Embedding uses the chunking settings", () => {
       embedding_status: "pending",
       embedding_error: null,
       chunk_count: null,
+      char_count: null,
       header: null,
       hearing_date: null,
+      hearing_date_iso: null,
+      embedded_chunk_count: null,
+      total_chunk_count: null,
+      summary_of: null,
+      has_prompt: false,
+      summary_model_label: null,
+      summary_thinking_label: null,
+      page_count: null,
+      pages_read_count: 0,
+      pages_unread_count: 0,
+      read_model_label: null,
+      read_page_done: null,
+      read_page_total: null,
+      pages_failed: [],
+      pages_failed_reason: null,
+      filed_by_side: null,
+      filed_by: [],
+      petitioner_advocates: [],
+      respondent_advocates: [],
       judges: [],
       source: "copied",
       uploaded_at: "2026-07-05T10:00:00Z",
@@ -92,6 +135,23 @@ describe("Embedding uses the chunking settings", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: "Embed Act.pdf" }));
     await screen.findByText("Embedding Act.pdf…");
-    expect(sent).toEqual({ chunk_size_chars: 400, chunk_overlap_chars: 66 });
+    expect(sent).toEqual({
+      chunk_size_chars: 400,
+      chunk_overlap_chars: 66,
+      read_model_id: "gemini-3.5-flash-lite-read",
+    });
+  });
+
+  it("reads pages with the chosen model, or none, and sends it with the Embed button", async () => {
+    localStorage.clear();
+    renderPanel();
+    await userEvent.click(await screen.findByText("Chunking settings"));
+    const reader = screen.getByRole("combobox", { name: "Read pages with" });
+    expect(reader).toHaveValue("gemini-3.5-flash-lite-read"); // the first enabled one
+    expect(screen.getByText(/pages with handwritten notes/)).toBeInTheDocument();
+    await userEvent.selectOptions(reader, "none");
+    expect(screen.getByText(/No page is read/)).toBeInTheDocument();
+    expect(screen.getByText("2,000 characters · 350 overlap · No page reading")).toBeInTheDocument();
+    expect(localStorage.getItem("judiciary.read_model_id")).toBe("none");
   });
 });

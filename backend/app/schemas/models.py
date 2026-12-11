@@ -9,7 +9,7 @@ from app import config
 from app.schemas.common import ReadModel
 
 ProviderName = Literal["google_genai", "openai", "groq", "cohere"]
-ModelTypeName = Literal["chat", "embed", "rerank"]
+ModelTypeName = Literal["chat", "embed", "rerank", "transcribe", "live_transcribe", "read_pages"]
 BillingName = Literal["per_token", "per_search"]  # same values as config.BILLING_TYPES
 
 

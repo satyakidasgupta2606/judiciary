@@ -1,3 +1,4 @@
+import { isIsoDate } from "@/shared/lib/dateInput";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Button } from "@/shared/components/Button";
 import { Checkbox } from "@/shared/components/Checkbox";
@@ -60,6 +61,12 @@ const MODEL_TYPE_HELP: Record<ModelTypeName, string> = {
   chat: "A chat model: listed in the model picker for Ask AI and Analyze Judgement.",
   embed:
     "The embedding model: turns document text and questions into vectors for search. Only one Embed model can be enabled; changing it means embedding every document again. Google models only.",
+  transcribe:
+    "Turns a hearing recording into text (Court Proceedings → Transcribe recording), with speaker labels or the case's names. Only one can be enabled; with none, OpenAI Whisper is used free of charge. Google models only, e.g. google_genai:gemini-3.5-transcribe. Prices per 1M tokens: Google counts 25 tokens per second of audio.",
+  live_transcribe:
+    "Writes down speech as it is spoken (Court Room → Dictate, \u201cGemini live\u201d), charged to the Lead Judge. Only one can be enabled; with none, only the browser's free dictation is offered. Google models only, e.g. google_genai:gemini-3.5-transcribe-live. Prices per 1M tokens: Google counts 25 tokens per second of audio.",
+  read_pages:
+    "Reads PDF pages that are images (scanned annexures, photos, handwritten Hindi minutes) or whose text is garbled, when a document is embedded: transcribes them in their own script with an English translation, and describes photos and charts. Each page is read once per model. Several can be enabled: Documents → Chunking settings → Read pages with chooses one for each upload or Embed; with none, image pages stay unread. A Google or OpenAI model that reads images, e.g. google_genai:gemini-3.5-flash-lite.",
   rerank:
     "A reranker: listed in \u201cRank passages with\u201d under Retrieval settings on Ask AI and Analyze Judgement. Not a chat model. Model Id starts with cohere: (e.g. cohere:rerank-v3.5) or a chat provider such as google_genai: (the model grades the passages).",
 };
@@ -92,6 +99,7 @@ function validatePricing(
     const isBelowMinimum = fields.some((item) => !item.isPrice && Number(row[item.field]) < getMinimum(item));
     const counts = fields.filter((item) => !item.isPrice).map(({ field }) => Number(row[field]));
     if (!isComplete) rowErrors[row.key] = "Fill in every field of this line.";
+    else if (!isIsoDate(row.effective_date)) rowErrors[row.key] = "Enter the effective date as dd/mm/yyyy.";
     else if (prices.some((price) => !Number.isFinite(price) || price < 0))
       rowErrors[row.key] = "Prices must be 0 or more.";
     else if (counts.some((count) => !Number.isInteger(count)) || isBelowMinimum)
@@ -247,7 +255,11 @@ export function ModelForm({
           supportingText={
             modelType === "rerank"
               ? "e.g. cohere:rerank-v3.5 (Reasoning Model: No), or google_genai:gemini-2.5-flash-lite to grade passages"
-              : "Providers: google_genai, openai, groq (cohere for Rank only). e.g. google_genai:gemini-2.5-flash-lite, openai:gpt-4.1, groq:qwen/qwen3-32b"
+              : modelType === "read_pages"
+                ? "e.g. google_genai:gemini-3.5-flash-lite"
+                : modelType === "transcribe" || modelType === "live_transcribe"
+                  ? `e.g. google_genai:gemini-3.5-transcribe${modelType === "live_transcribe" ? "-live" : ""}`
+                  : "Providers: google_genai, openai, groq (cohere for Rank only). e.g. google_genai:gemini-2.5-flash-lite, openai:gpt-4.1, groq:qwen/qwen3-32b"
           }
           onChange={(event) => setProviderModelId(event.target.value)}
         />

@@ -26,17 +26,18 @@ from app import config
 from app.core.errors import AppError
 from app.deps import CaseContext, User
 from app.infra.container import Services
-from app.llm.errors import is_provider_unreachable
+from app.llm.errors import is_provider_unreachable, reporting_model_errors
 from app.llm.models import ModelSpec
 from app.llm.output import get_message_text, get_usage, has_hit_output_limit
 from app.llm.prompts import CHAT_PROMPT, SYSTEM_PROMPT
-from app.rag.context import build_sources, format_sources, select_hits
+from app.rag.context import Source, build_sources, format_sources, select_hits
 from app.rag.rerank import Reranker
-from app.rag.retrieval import retrieve_passages
+from app.rag.retrieval import Retrieval
 from app.repositories.base import decode_cursor, encode_cursor, get_utc_now
 from app.repositories.threads import ThreadRepository, build_thread_id
-from app.schemas.chat import SourceRead, TurnCreate, TurnRead
+from app.schemas.chat import RetrievalUsed, SourceRead, TurnCreate, TurnPassagesRead, TurnPromptRead, TurnRead
 from app.schemas.common import Page
+from app.services.answer_material import check_summaries, gather_answer_material
 from app.services.billing import BillingService
 from app.services.cases import format_case_block
 from app.services.documents import DocumentService
@@ -67,7 +68,51 @@ def to_turn_read(record: dict[str, Any]) -> TurnRead:
         answered_at=record.get("answered_at"),
         is_cut_off=bool(record.get("is_cut_off")),
         sources=[SourceRead(**source) for source in record.get("sources") or []],
+        has_prompt=bool(record.get("has_prompt")),
+        has_passages=bool(record.get("has_passages")),
+        retrieval=RetrievalUsed(**record["retrieval"]) if record.get("retrieval") else None,
     )
+
+
+def build_passages_record(result: Retrieval, sources: list[Source], used: dict[str, Any]) -> dict[str, Any]:
+    """Every passage found, in search order, each with its scores and its [n] if it was sent.
+    When everything was sent (no search), the sent documents are the passages."""
+    cited = {(source.filename, source.text[:200]): source.citation_number for source in sources}
+    found = result.pool or result.hits
+    items = [
+        {
+            "position": position,
+            "category": hit.category,
+            "filename": hit.filename,
+            "text": hit.text.strip()[: config.TURN_PASSAGE_MAX_CHARS],
+            "similarity": None if hit.similarity is None else round(hit.similarity, 4),
+            "mmr_order": hit.mmr_order,
+            "rerank_score": None if hit.rerank_score is None else round(hit.rerank_score, 4),
+            "citation_number": cited.get((hit.filename, hit.text.strip()[:200])),
+        }
+        for position, hit in enumerate(found[: config.TURN_PASSAGES_MAX_COUNT], 1)
+    ]
+    return {
+        "search_type": used.get("search_type"),
+        "mmr_variety": used.get("mmr_variety"),
+        "rerank_model_label": used.get("rerank_model_label"),
+        "material_sent": used.get("material_sent", "search"),
+        "rank_warning": result.rank_warning,
+        "items": items,
+    }
+
+
+def build_prompt_record(messages: list[BaseMessage], max_chars: int = config.TURN_PROMPT_MAX_CHARS) -> dict[str, Any]:
+    """The prompt as sent, cut to `max_chars` by shortening its longest message (the one holding
+    the retrieved passages or the document) so it fits in storage."""
+    stored = [{"role": message.type, "content": get_message_text(message)} for message in messages]
+    excess = sum(len(message["content"]) for message in stored) - max_chars
+    if excess > 0:
+        longest = max(stored, key=lambda message: len(message["content"]))
+        longest["content"] = longest["content"][: max(len(longest["content"]) - excess, 0)] + (
+            "\n… [cut here: the rest was too long to keep]"
+        )
+    return {"messages": stored, "is_truncated": excess > 0}
 
 
 def _build_error_event(error: Exception) -> dict[str, Any]:
@@ -133,12 +178,29 @@ class ChatService:
             raise AppError(404, "turn_not_found", "Question not found.")
         return to_turn_read(record)
 
+    async def get_prompt(self, turn_id: str) -> TurnPromptRead:
+        await self.get_turn(turn_id)
+        record = await self.threads.get_prompt(self.thread_id, turn_id)
+        if record is None:
+            raise AppError(
+                404,
+                "prompt_not_saved",
+                "The prompt wasn't kept for this answer: it was asked before prompts were saved.",
+            )
+        return TurnPromptRead.model_validate(record)
+
+    async def get_passages(self, turn_id: str) -> TurnPassagesRead:
+        await self.get_turn(turn_id)
+        record = await self.threads.get_passages(self.thread_id, turn_id)
+        if record is None:
+            raise AppError(
+                404, "passages_not_saved", "The passages weren't kept for this answer: it was asked before Dec 8, 2026."
+            )
+        return TurnPassagesRead.model_validate(record)
+
     async def delete_turn(self, turn_id: str) -> None:
         await self.get_turn(turn_id)
         await self.threads.delete_turn(self.thread_id, turn_id)
-
-    async def delete_all_turns(self) -> int:
-        return await self.threads.delete_all_turns(self.thread_id)
 
     # ---- streaming ---------------------------------------------------------------------
 
@@ -151,6 +213,7 @@ class ChatService:
         unknown = [category for category in body.categories if category not in folders]
         if unknown:
             raise AppError(422, "unknown_category", f"This case has no folder named: {', '.join(unknown)}.")
+        await check_summaries(self.services, self.case, self.user, list(body.categories), body)
         spec = await ModelService(self.services).get_spec_with_level(body.model_id, body.thinking_level)
         await self.ensure_thread()
         if await self.threads.has_turn(self.thread_id, body.turn_id.hex):
@@ -171,6 +234,8 @@ class ChatService:
         return StreamPlan(model, spec, reranker, max_output_tokens)
 
     async def _load_history(self) -> list[BaseMessage]:
+        if config.CHAT_HISTORY_MAX_TURNS <= 0:  # earlier questions aren't sent
+            return []
         records = await self.threads.list_recent_turns(self.thread_id, limit=config.CHAT_HISTORY_MAX_TURNS)
         messages: list[BaseMessage] = []
         for record in reversed(records):
@@ -189,28 +254,17 @@ class ChatService:
         model, spec = plan.model, plan.spec
         try:
             yield format_sse({"type": "status", "stage": "retrieving"})
-            result = await retrieve_passages(
-                self.services.vector_store,
-                self.case.prefix,
-                list(dict.fromkeys(body.categories)),
+            gathered = await gather_answer_material(
+                self.services,
+                self.case,
+                self.user,
+                BillingService(self.services, self.user.id),
                 body.question,
-                passage_count=body.chunk_count,
-                reranker=plan.reranker,
+                list(body.categories),
+                body,
+                plan.reranker,
             )
-            billing = BillingService(self.services, self.user.id)
-            if result.embedded_query:
-                await billing.charge_embedding(
-                    [result.embedded_query], kind="query_embedding", duration_seconds=result.search_seconds
-                )
-            if plan.reranker is not None:
-                await billing.charge(
-                    model_id=plan.reranker.model_id,
-                    model_label=plan.reranker.label,
-                    kind="rerank",
-                    usage=result.rerank_usage,
-                    search_count=result.rerank_search_count,
-                    duration_seconds=result.rerank_seconds,
-                )
+            result, used = gathered.result, gathered.used
             sources = build_sources(select_hits(result.hits, max_chars=config.RAG_MAX_CONTEXT_CHARS))
             yield format_sse(
                 {"type": "sources", "sources": [source.__dict__ for source in sources], "warnings": result.warnings}
@@ -233,16 +287,17 @@ class ChatService:
             generation_started = time.monotonic()
             final_chunk: AIMessageChunk | None = None
             parts: list[str] = []
-            async with contextlib.aclosing((CHAT_PROMPT | model).astream(inputs, config=run_config)) as chunks:
-                async for chunk in chunks:
-                    final_chunk = chunk if final_chunk is None else final_chunk + chunk
-                    text = get_message_text(chunk)
-                    if text:
-                        parts.append(text)
-                        yield format_sse({"type": "token", "text": text})
-                    if await request.is_disconnected():  # client left: stop paying for tokens
-                        logger.info("Client disconnected mid-answer", extra={"fields": {"case_id": self.case.id}})
-                        return
+            with reporting_model_errors(spec.label, spec.provider):
+                async with contextlib.aclosing((CHAT_PROMPT | model).astream(inputs, config=run_config)) as chunks:
+                    async for chunk in chunks:
+                        final_chunk = chunk if final_chunk is None else final_chunk + chunk
+                        text = get_message_text(chunk)
+                        if text:
+                            parts.append(text)
+                            yield format_sse({"type": "token", "text": text})
+                        if await request.is_disconnected():  # client left: stop paying for tokens
+                            logger.info("Client disconnected mid-answer", extra={"fields": {"case_id": self.case.id}})
+                            return
 
             answer = "".join(parts)
             is_cut_off = final_chunk is not None and has_hit_output_limit(final_chunk)
@@ -265,6 +320,7 @@ class ChatService:
                 "created_at": created_at,
                 "answered_at": get_utc_now(),
                 "is_cut_off": is_cut_off,
+                "retrieval": used,
                 "sources": [
                     {
                         "citation_number": source.citation_number,
@@ -280,7 +336,14 @@ class ChatService:
                     "is_estimated": usage.is_estimated,
                 },
             }
+            prompt = build_prompt_record(CHAT_PROMPT.format_messages(**inputs))
+            turn["has_prompt"] = True
+            turn["has_passages"] = True
             await self.threads.create_turn(self.thread_id, body.turn_id.hex, turn)
+            await self.threads.save_prompt(self.thread_id, body.turn_id.hex, prompt)
+            await self.threads.save_passages(
+                self.thread_id, body.turn_id.hex, build_passages_record(result, sources, used)
+            )
             await self.threads.save_thread(self.thread_id, {"updated_at": turn["answered_at"]})
             await BillingService(self.services, self.user.id).charge(
                 model_id=spec.id,

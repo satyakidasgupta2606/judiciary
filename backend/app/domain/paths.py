@@ -48,6 +48,26 @@ def build_document_path(prefix: str, folder: str, filename: str) -> str:
     return f"{prefix}/documents/{folder}/{filename}"
 
 
+def build_document_text_path(prefix: str, folder: str, filename: str) -> str:
+    """A document's text with its image pages read (Read Pages), outside the documents folder."""
+    return f"{prefix}/document-text/{folder}/{filename}.txt"
+
+
+def build_document_cleaned_path(prefix: str, folder: str, filename: str) -> str:
+    """The cleaned PDF (the text that is embedded, one original page per page), built when first downloaded."""
+    return f"{prefix}/document-text/{folder}/{filename}.cleaned.pdf"
+
+
+def build_document_pages_path(prefix: str, folder: str, filename: str) -> str:
+    """Which of a document's pages were read (and their text), and which couldn't be."""
+    return f"{prefix}/document-text/{folder}/{filename}.pages.json"
+
+
+def build_summary_prompt_path(prefix: str, folder: str, filename: str) -> str:
+    """A saved summary's prompt (JSON), outside the documents folder so it is never listed."""
+    return f"{prefix}/summary-prompts/{folder}/{filename}.json"
+
+
 def build_index_folder(prefix: str, folder: str) -> str:
     return f"{prefix}/faiss/{folder}/"
 
@@ -61,6 +81,14 @@ def build_document_id(case_id: str, category: str, filename: str) -> str:
     """Firestore id for a document record: one record per case, category and filename,
     so uploading a file with the same name replaces the earlier one."""
     return f"{case_id}__{category}__{filename}".replace("/", "-")
+
+
+def build_safe_segment(text: str, *, max_chars: int = 120) -> str:
+    """A readable storage folder/file name from free text ('WP(C) 640/2025' -> 'WP(C) 640-2025'):
+    letters, digits, spaces and . , ( ) - _ only; no path separators; never empty."""
+    cleaned = re.sub(r"[^\w .,()\-]", "-", unicodedata.normalize("NFKC", text), flags=re.UNICODE)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .-")[:max_chars].strip(" .-")
+    return cleaned or "untitled"
 
 
 def sanitize_filename(raw: str | None, *, allowed_extensions: tuple[str, ...]) -> str:

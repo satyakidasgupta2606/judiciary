@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const ICON_NAMES = [
+  "account_balance",
   "account_circle",
   "add",
   "arrow_back",
@@ -17,9 +18,10 @@ const ICON_NAMES = [
   "calendar_month",
   "check",
   "check_circle",
+  "chevron_left",
   "chevron_right",
-  "cleaning_services",
   "close",
+  "content_copy",
   "cloud_upload",
   "create_new_folder",
   "dark_mode",
@@ -27,9 +29,12 @@ const ICON_NAMES = [
   "database_upload",
   "delete",
   "description",
+  "document_scanner",
   "done_all",
   "download",
   "edit",
+  "event_available",
+  "event_repeat",
   "error",
   "filter_list",
   "forum",
@@ -38,12 +43,17 @@ const ICON_NAMES = [
   "hourglass_top",
   "info",
   "keyboard_arrow_down",
+  "keyboard_arrow_up",
   "light_mode",
   "lock",
   "logout",
+  "manage_search",
+  "meeting_room",
   "menu",
   "mic",
+  "open_in_new",
   "payments",
+  "play_arrow",
   "pending",
   "person",
   "person_add",
@@ -54,16 +64,23 @@ const ICON_NAMES = [
   "receipt_long",
   "refresh",
   "save",
+  "subdirectory_arrow_right",
+  "summarize",
   "schedule",
   "search",
   "send",
   "settings",
   "smart_toy",
   "stop",
+  "stop_circle",
   "sync",
   "tag",
+  "today",
+  "star",
+  "star-fill",
   "tune",
   "upload_file",
+  "view_day",
   "warning",
 ];
 
@@ -71,7 +88,7 @@ const lines = ICON_NAMES.map((name) => {
   const svg = readFileSync(`node_modules/@material-symbols/svg-400/outlined/${name}.svg`, "utf8");
   const paths = [...svg.matchAll(/<path d="([^"]+)"/g)].map((match) => match[1]);
   if (paths.length !== 1) throw new Error(`${name}: expected one path, found ${paths.length}`);
-  const key = name.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+  const key = name.replace(/[_-]([a-z])/g, (_, letter) => letter.toUpperCase()); // star-fill -> starFill
   return `  ${key}: "${paths[0]}",`;
 });
 

@@ -25,13 +25,26 @@ type DialogProps = VariantProps<typeof dialogStyles> & {
   title: string;
   children: ReactNode;
   actions?: ReactNode;
+  /** Shown just right of the title, e.g. a button for more about it. */
+  headerAction?: ReactNode;
+  /** A line under the title, e.g. a case's name under its number. */
+  subtitle?: ReactNode;
 };
 
 /**
  * M3 dialog on the native <dialog> element: showModal() makes the page inert
  * (focus stays inside) and Esc closes it.
  */
-export function Dialog({ isOpen, onClose, title, children, actions, variant }: DialogProps) {
+export function Dialog({
+  isOpen,
+  onClose,
+  title,
+  children,
+  actions,
+  headerAction,
+  subtitle,
+  variant,
+}: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -58,14 +71,26 @@ export function Dialog({ isOpen, onClose, title, children, actions, variant }: D
       }}
       className={dialogStyles({ variant })}
     >
-      <div className="flex items-center gap-2 px-6 pt-6 pb-4">
-        <h2
-          id={titleId}
-          className={cn("flex-1", variant === "side-sheet" ? "text-title-large" : "text-headline-small")}
-        >
-          {title}
-        </h2>
-        {variant === "side-sheet" ? <IconButton icon="close" label="Close" onClick={onClose} /> : null}
+      <div className="flex flex-col gap-1 px-6 pt-6 pb-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h2
+            id={titleId}
+            className={cn(
+              !headerAction && "flex-1",
+              variant === "side-sheet" ? "text-title-large" : "text-headline-small",
+            )}
+          >
+            {title}
+          </h2>
+          {headerAction ? (
+            <>
+              {headerAction}
+              <span className="flex-1" />
+            </>
+          ) : null}
+          {variant === "side-sheet" ? <IconButton icon="close" label="Close" onClick={onClose} /> : null}
+        </div>
+        {subtitle ? <div className="text-body-large text-on-surface-variant">{subtitle}</div> : null}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 text-body-medium text-on-surface-variant">
         {children}

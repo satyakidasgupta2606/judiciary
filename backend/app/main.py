@@ -32,6 +32,7 @@ from app.rag.vector_store import VectorStore
 from app.repositories.documents import DocumentRepository
 from app.repositories.jobs import JobRepository
 from app.repositories.models import ModelRepository
+from app.services.speech import GeminiSpeech
 from app.services.transcription import WhisperTranscriber
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,7 @@ def build_services() -> Services:
         ),
         verify_token=verify_token,
         transcriber=WhisperTranscriber(),
+        speech=GeminiSpeech(),
         llm_rate_limiter=RateLimiter(config.LLM_REQUESTS_PER_MINUTE),
         cpu_executor=ProcessPoolExecutor(max_workers=config.CPU_WORKER_COUNT) if config.CPU_WORKER_COUNT else None,
     )

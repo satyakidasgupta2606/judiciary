@@ -22,7 +22,7 @@ from app.core.errors import AppError
 Provider = Literal["google_genai", "openai", "groq", "cohere"]  # same values as config.MODEL_PROVIDERS
 
 
-ModelType = Literal["chat", "embed", "rerank"]
+ModelType = Literal["chat", "embed", "rerank", "transcribe", "live_transcribe", "read_pages"]
 Billing = Literal["per_token", "per_search"]  # same values as config.BILLING_TYPES  # same values as config.MODEL_TYPES
 
 
@@ -122,7 +122,13 @@ def get_api_key(provider: str) -> str:
 
 class ModelFactory(Protocol):
     def __call__(
-        self, spec: ModelSpec, *, max_tokens: int, temperature: float, thinking_level: str | None
+        self,
+        spec: ModelSpec,
+        *,
+        max_tokens: int,
+        temperature: float,
+        thinking_level: str | None,
+        timeout_seconds: float | None = None,
     ) -> BaseChatModel: ...
 
 
@@ -130,7 +136,13 @@ class ProviderModelFactory:
     """Builds (and caches) provider clients for registry entries."""
 
     def __call__(
-        self, spec: ModelSpec, *, max_tokens: int, temperature: float, thinking_level: str | None
+        self,
+        spec: ModelSpec,
+        *,
+        max_tokens: int,
+        temperature: float,
+        thinking_level: str | None,
+        timeout_seconds: float | None = None,  # None: LLM_TIMEOUT_SECONDS (a long answer may need more)
     ) -> BaseChatModel:
         if spec.provider in config.RERANK_ONLY_PROVIDERS:
             raise AppError(422, "not_a_chat_model", f"{spec.label} only reranks passages; it can't write answers.")
@@ -142,7 +154,7 @@ class ProviderModelFactory:
             temperature,
             tuple(sorted(kwargs.items())),
             get_api_key(spec.provider),
-            config.LLM_TIMEOUT_SECONDS,
+            timeout_seconds or config.LLM_TIMEOUT_SECONDS,
             config.LLM_MAX_RETRIES,
         )
 

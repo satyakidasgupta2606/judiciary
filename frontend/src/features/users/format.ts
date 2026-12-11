@@ -41,7 +41,11 @@ const STEP_NAMES: Record<string, string> = {
   analysis: "Judgement analysis",
   rerank: "Rank passages",
   query_embedding: "Query embedding",
+  summary: "Summary",
   document_embedding: "Document embedding",
+  transcription: "Transcription",
+  live_dictation: "Live dictation",
+  read_pages: "Reading page images",
   embedding: "Embedding", // calls recorded before query and document embedding were told apart
 };
 

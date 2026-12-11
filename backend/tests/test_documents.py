@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 
 from app import config
+from app.rag.text import extract_text
 from tests.conftest import CASE, CASE_FOLDER, CASE_ID, make_pdf, wait_job
 
 BASE_PATH = f"/api/v1/cases/{CASE_ID}"
@@ -43,7 +44,7 @@ async def test_upload_document_with_pdf_embeds_lists_downloads_and_deletes(
     document = documents[0]
     assert document["embedding_status"] == "embedded" and document["chunk_count"] == job["result"]["chunk_count"]
     assert document["header"] == PROCEEDING_LINES[0]
-    assert document["judges"] == ["Surya Kant", "Joymalya Bagchi"]
+    assert document["judges"] == []  # not read from the text ("Judges: Surya Kant, ..."): chosen in the app
     assert document["hearing_date"] == "10 July 2025"
     assert document["id"] == f"{CASE_ID}__court-proceedings__Day 1.pdf"
 
@@ -262,7 +263,7 @@ async def test_transcripts_with_recorded_audio_are_saved_as_proceedings(
     await wait_job(client, response.json()["job"]["id"])
     documents = (await client.get(f"{BASE_PATH}/documents", params={"category": "court-proceedings"})).json()["items"]
     assert documents[0]["filename"] == "hearing 3.txt"
-    assert documents[0]["judges"] == ["A. Kumar"] and documents[0]["hearing_date"] == "3 March 2025"
+    assert documents[0]["judges"] == [] and documents[0]["hearing_date"] == "3 March 2025"
     # Transcripts are part of Embed / Manage, so 'Re-embed all' keeps them.
     items = (await client.get(f"{BASE_PATH}/document-embeddings")).json()["items"]
     assert any(item["filename"] == "hearing 3.txt" and item["status"] == "embedded" for item in items)
@@ -298,3 +299,20 @@ async def test_documents_left_embedding_by_a_restart_are_marked_failed_at_startu
     statuses = {path.rsplit("__", 1)[-1]: data["embedding_status"] for path, data in services.db.docs.items()}
     assert statuses == {"a.pdf": "failed", "b.pdf": "failed", "c.pdf": "embedded"}
     assert services.db.docs["documents/c__acts__a.pdf"]["embedding_error"].startswith("The server restarted")
+
+
+async def test_documents_show_their_character_count(client: AsyncClient, case: dict[str, Any], services: Any) -> None:
+    """Kept when embedded; counted once for documents embedded before it was kept."""
+    lines = ["Representation of the People Act 1950.", "Section 21: revision of electoral rolls."]
+    await wait_job(client, (await upload(client, "acts", "RP Act.pdf", lines))["job"]["id"])
+    [listed] = (await client.get(f"/api/v1/cases/{CASE_ID}/documents", params={"category": "acts"})).json()["items"]
+    expected = len(extract_text("RP Act.pdf", make_pdf(lines)).strip())
+    assert listed["char_count"] == expected > 0
+
+    doc_ref = services.db.collection("documents").document(f"{CASE_ID}__acts__RP Act.pdf")
+    record = (await doc_ref.get()).to_dict()
+    record.pop("char_count")
+    await doc_ref.set(record)  # as embedded before the count was kept
+    [listed] = (await client.get(f"/api/v1/cases/{CASE_ID}/documents", params={"category": "acts"})).json()["items"]
+    assert listed["char_count"] == expected and listed["embedding_status"] == "embedded"
+    assert (await doc_ref.get()).to_dict()["char_count"] == expected  # counted once, then kept

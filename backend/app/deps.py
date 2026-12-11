@@ -50,14 +50,8 @@ def get_refusal_reason(email: str | None, verified: bool) -> str | None:
     return "email_not_on_allowlist"
 
 
-def get_current_user(
-    services: AppServices,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
-) -> User:
-    """Verify the Firebase ID token on every request.
-
-    Plain `def`: firebase-admin's verify_id_token is blocking (it may fetch
-    Google's public keys), so FastAPI runs this in the threadpool."""
+def _verify_claims(services: Services, credentials: HTTPAuthorizationCredentials | None) -> dict[str, Any]:
+    """The Firebase ID token's claims, or 401."""
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise AppError(401, "unauthorized", "Sign in to continue.", headers={"WWW-Authenticate": "Bearer"})
     try:
@@ -75,6 +69,18 @@ def get_current_user(
             "Your session has expired. Please sign in again.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
+    return dict(claims)
+
+
+def get_current_user(
+    services: AppServices,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+) -> User:
+    """Verify the Firebase ID token on every request.
+
+    Plain `def`: firebase-admin's verify_id_token is blocking (it may fetch
+    Google's public keys), so FastAPI runs this in the threadpool."""
+    claims = _verify_claims(services, credentials)
     email = claims.get("email")
     reason = get_refusal_reason(email, bool(claims.get("email_verified")))
     if reason is not None:
@@ -96,6 +102,35 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_signed_in_user(
+    services: AppServices,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+) -> User:
+    """Any signed-in account with a verified email, allowlisted or not: for the hearing page,
+    where judges and advocates are let in only by their email matching the hearing (each
+    route checks that). Every other route uses CurrentUser and its allowlist."""
+    return to_signed_in_user(services, credentials)
+
+
+def read_bearer(authorization: str) -> HTTPAuthorizationCredentials | None:
+    """'Bearer <token>' as sent in a WebSocket's first message (browsers can't set its headers)."""
+    scheme, _, token = authorization.strip().partition(" ")
+    return HTTPAuthorizationCredentials(scheme=scheme, credentials=token.strip()) if token.strip() else None
+
+
+def to_signed_in_user(services: Services, credentials: HTTPAuthorizationCredentials | None) -> User:
+    claims = _verify_claims(services, credentials)
+    email = claims.get("email")
+    if not email:
+        raise AppError(403, "no_email_on_account", "Sign in with an account that has an email address.")
+    if not claims.get("email_verified") and not is_local_environment():
+        raise AppError(403, "email_not_verified", "Verify your email address, then sign in again.")
+    return User(id=str(claims["uid"]), email=str(email).lower())
+
+
+SignedInUser = Annotated[User, Depends(get_signed_in_user)]
 
 
 def is_admin(email: str | None) -> bool:

@@ -16,7 +16,7 @@ import asyncio
 import logging
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
 import cohere
@@ -25,6 +25,7 @@ from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
 from app import config
+from app.llm.errors import describe_model_error
 from app.llm.models import ModelFactory, ModelSpec, choose_background_level, get_api_key
 from app.llm.output import Usage, estimate_tokens, get_usage
 from app.llm.prompts import RERANK_PROMPT
@@ -39,6 +40,7 @@ class RerankResult:
     warning: str | None = None  # set when the reranker failed and search order was kept
     usage: Usage | None = None  # tokens an LLM grader used (None: nothing to meter)
     search_count: int = 0  # searches a per-search reranker was billed for
+    scored: list[Hit] = field(default_factory=list)  # every passage the reranker scored (for Passages)
 
 
 class Reranker(Protocol):
@@ -51,17 +53,14 @@ class Reranker(Protocol):
 RerankerFactory = Callable[[ModelSpec], Reranker]
 
 
-def keep_search_order(hits: list[Hit], top_n: int, label: str) -> RerankResult:
-    """The fallback: similarity order, with a warning the user sees."""
-    return RerankResult(hits[:top_n], warning=f"Ranking with {label} failed, so passages were kept in search order.")
-
-
-def get_fetch_count(passage_count: int, *, is_reranking: bool) -> int:
-    """Passages to fetch from search: the number kept, or more when a reranker will choose among them."""
-    if not is_reranking:
-        return passage_count
-    wanted = max(passage_count * config.RERANK_FETCH_MULTIPLIER, config.RERANK_FETCH_MIN_COUNT)
-    return max(passage_count, min(wanted, config.RERANK_FETCH_MAX_COUNT))
+def keep_search_order(hits: list[Hit], top_n: int, label: str, reason: str | None = None) -> RerankResult:
+    """The fallback: similarity order, with a warning the user sees saying why ranking failed."""
+    warning = (
+        f"Ranking failed: {reason} Passages were kept in search order."
+        if reason
+        else f"Ranking with {label} failed, so passages were kept in search order."
+    )
+    return RerankResult(hits[:top_n], warning=warning)
 
 
 class CohereReranker:
@@ -84,12 +83,16 @@ class CohereReranker:
         try:
             reranker = CohereRerank(client=self._client, model=self._model, top_n=top_n)
             ranked = await reranker.acompress_documents(documents=documents, query=question)
-        except Exception:
+        except Exception as error:
             logger.warning("Cohere rerank failed; kept similarity order", exc_info=True)
-            return keep_search_order(hits, top_n, self.label)
+            return keep_search_order(hits, top_n, self.label, describe_model_error(error, self.label, "cohere")[1])
         return RerankResult(
             [
-                replace(hits[document.metadata["position"]], score=float(document.metadata["relevance_score"]))
+                replace(
+                    hits[document.metadata["position"]],
+                    score=float(document.metadata["relevance_score"]),
+                    rerank_score=float(document.metadata["relevance_score"]),
+                )
                 for document in ranked
             ],
             search_count=count_cohere_searches(question, [document.page_content for document in documents]),
@@ -118,6 +121,7 @@ class LlmReranker:
         self.label = spec.label
         self.model_id = spec.id
         self._spec_id = spec.id
+        self._provider = spec.provider
         model = model_factory(
             spec,
             max_tokens=config.RERANK_LLM_MAX_OUTPUT_TOKENS,
@@ -149,16 +153,19 @@ class LlmReranker:
         limiter = asyncio.Semaphore(config.RERANK_LLM_CONCURRENCY)
         try:
             graded = await asyncio.gather(*(self._grade(question, batch, limiter) for batch in batches))
-        except Exception:
+        except Exception as error:
             logger.warning("LLM rerank failed; kept similarity order", exc_info=True)
-            return keep_search_order(hits, top_n, self.label)
+            reason = describe_model_error(error, self.label, self._provider)[1]
+            return keep_search_order(hits, top_n, self.label, reason)
         usage = sum((batch_usage for _, batch_usage in graded), Usage())
         scores = [score for batch_scores, _ in graded for score in batch_scores]
         if any(len(batch_scores) != len(batch) for (batch_scores, _), batch in zip(graded, batches, strict=True)):
             logger.warning("LLM rerank skipped or added passages; kept similarity order")
-            return replace(keep_search_order(hits, top_n, self.label), usage=usage)
+            reason = f"{self.label} skipped or added passages while grading them."
+            return replace(keep_search_order(hits, top_n, self.label, reason), usage=usage)
         ranked = sorted(zip(scores, range(len(hits)), strict=True), key=lambda pair: (-pair[0], pair[1]))
-        return RerankResult([replace(hits[position], score=score) for score, position in ranked[:top_n]], usage=usage)
+        graded_hits = [replace(hits[position], score=score, rerank_score=score) for score, position in ranked]
+        return RerankResult(graded_hits[:top_n], usage=usage, scored=graded_hits)
 
 
 def build_reranker_factory(model_factory: ModelFactory) -> RerankerFactory:

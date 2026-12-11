@@ -41,7 +41,7 @@ describe("ModelForm", () => {
     await fillLine(1, ["0.25", "400000", "2", "128000"]);
     await userEvent.click(screen.getByRole("button", { name: "Add Line Item" }));
     const second = await fillLine(2, ["0.3", "400000", "2.5", "128000"]);
-    await userEvent.type(within(second).getByLabelText("Effective Date"), "2099-01-01");
+    await userEvent.type(within(second).getByLabelText("Effective Date"), "01/01/2099");
     await userEvent.click(screen.getByRole("button", { name: "Add Model" }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -67,7 +67,7 @@ describe("ModelForm", () => {
     const line = await fillLine(1, ["2", "1000000", "8", "32768"]);
     const date = within(line).getByLabelText("Effective Date");
     await userEvent.clear(date);
-    await userEvent.type(date, "2099-01-01");
+    await userEvent.type(date, "01/01/2099");
     const remove = screen.getByRole("button", { name: "Remove pricing line 1" });
     expect(remove).toHaveAttribute("aria-disabled", "true");
     expect(remove).toHaveAccessibleDescription("A schedule needs at least one line.");

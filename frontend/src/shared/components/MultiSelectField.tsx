@@ -13,7 +13,22 @@ type MultiSelectFieldProps = {
   supportingText?: ReactNode;
   error?: string | null | undefined;
   placeholder?: string;
+  required?: boolean;
   className?: string;
+  /** Offer "Select all" at the top of the list (default true). */
+  hasSelectAll?: boolean;
+  /** Report values in the order they were picked, not the order of `options`. */
+  isKeepingPickOrder?: boolean;
+  /** Chosen values shown as inactive: greyed and struck through, still chosen. */
+  inactive?: string[];
+  /** Adds an active/inactive button to each chip. */
+  onToggleInactive?: (value: string) => void;
+  /** The one chosen value marked as lead (e.g. the presiding judge): highlighted, with a filled star. */
+  lead?: string | null;
+  /** Adds a star to each chip: makes that value the lead, or (on the lead) clears it. */
+  onSetLead?: (value: string | null) => void;
+  /** What the lead is called, for the star's label: "Make Surya Kant the Lead Judge". */
+  leadLabel?: string;
 };
 
 const SELECT_ALL = "__select_all__";
@@ -32,27 +47,39 @@ export function MultiSelectField({
   supportingText,
   error,
   placeholder = "Choose…",
+  required = false,
   className,
+  hasSelectAll = true,
+  isKeepingPickOrder = false,
+  inactive = [],
+  onToggleInactive,
+  lead = null,
+  onSetLead,
+  leadLabel = "lead",
 }: MultiSelectFieldProps) {
   const id = useId();
+  const inputId = `${id}-input`;
   const listId = `${id}-list`;
   const labelId = `${id}-label`;
   const supportingId = supportingText ? `${id}-supporting` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const isQuietFocusRef = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const chosen = options.filter((option) => selected.includes(option.value));
+  const chosen = isKeepingPickOrder
+    ? selected.flatMap((value) => options.filter((option) => option.value === value))
+    : options.filter((option) => selected.includes(option.value));
   const remaining = options.filter(
     (option) =>
       !selected.includes(option.value) && option.label.toLowerCase().includes(query.trim().toLowerCase()),
   );
   // "Select all" leads the list while anything is left to choose and nothing is typed.
   const items: MultiSelectOption[] =
-    remaining.length && !query.trim()
+    hasSelectAll && remaining.length && !query.trim()
       ? [{ value: SELECT_ALL, label: "Select all" }, ...remaining]
       : remaining;
   const active = Math.min(activeIndex, Math.max(items.length - 1, 0));
@@ -67,7 +94,9 @@ export function MultiSelectField({
   }, [isOpen]);
 
   const inOptionOrder = (values: string[]) =>
-    options.map((option) => option.value).filter((value) => values.includes(value));
+    isKeepingPickOrder
+      ? values
+      : options.map((option) => option.value).filter((value) => values.includes(value));
 
   const pick = (value: string) => {
     onChange(
@@ -76,9 +105,15 @@ export function MultiSelectField({
     setQuery("");
     inputRef.current?.focus();
   };
+  /** Keeps focus in the box (for the keyboard) without opening the list over the page. */
+  const focusQuietly = () => {
+    isQuietFocusRef.current = true;
+    inputRef.current?.focus();
+    isQuietFocusRef.current = false;
+  };
   const remove = (value: string) => {
     onChange(selected.filter((item) => item !== value));
-    inputRef.current?.focus();
+    focusQuietly();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -121,39 +156,86 @@ export function MultiSelectField({
 
   return (
     <div ref={rootRef} className={cn("relative flex min-w-0 flex-col gap-1", className)}>
-      <span id={labelId} className="text-body-medium text-on-surface-variant">
-        {label}
-      </span>
       <div className="relative">
+        {/* M3 filled field, like SelectField: the label rests inside and floats up on focus or once chosen. */}
         <div
-          className="group/field relative flex min-h-14 cursor-text items-center gap-2 rounded-t-extra-small bg-surface-container-highest py-2 pr-2 pl-3"
+          className="group/field relative flex min-h-14 cursor-text items-center rounded-t-extra-small bg-surface-container-highest pr-1"
           onClick={() => {
             inputRef.current?.focus();
             setIsOpen(true);
           }}
         >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            {chosen.map((option) => (
-              <span
-                key={option.value}
-                className="inline-flex h-8 items-center gap-1 rounded-small bg-secondary-container pr-1 pl-3 text-label-large text-on-secondary-container"
-              >
-                {option.label}
-                <button
-                  type="button"
-                  aria-label={`Remove ${option.label}`}
-                  className="grid size-6 place-items-center rounded-full hover:bg-on-secondary-container/12 focus-visible:outline-2 focus-visible:outline-primary"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    remove(option.value);
-                  }}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pt-6 pb-2 pl-4">
+            {chosen.map((option) => {
+              const isInactive = inactive.includes(option.value);
+              const isLead = option.value === lead;
+              return (
+                <span
+                  key={option.value}
+                  className={cn(
+                    "relative z-1 inline-flex h-8 items-center gap-0.5 rounded-small pr-1 pl-3 text-label-large",
+                    isInactive
+                      ? "border border-outline bg-transparent text-on-surface-variant"
+                      : isLead
+                        ? "bg-primary text-on-primary"
+                        : "bg-secondary-container text-on-secondary-container",
+                  )}
                 >
-                  <Icon name="close" className="size-4" />
-                </button>
-              </span>
-            ))}
+                  {onSetLead ? (
+                    <button
+                      type="button"
+                      aria-pressed={isLead}
+                      aria-label={
+                        isLead
+                          ? `${option.label} is the ${leadLabel}`
+                          : `Make ${option.label} the ${leadLabel}`
+                      }
+                      title={isLead ? `${leadLabel}: click to unmark` : `Make ${leadLabel}`}
+                      className="-ml-2 grid size-6 place-items-center rounded-full hover:bg-current/12 focus-visible:outline-2 focus-visible:outline-primary"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSetLead(isLead ? null : option.value);
+                      }}
+                    >
+                      <Icon name={isLead ? "starFill" : "star"} className="size-4" />
+                    </button>
+                  ) : null}
+                  <span className={cn("mr-1", isInactive && "line-through")}>{option.label}</span>
+                  {isInactive ? <span className="sr-only"> (inactive)</span> : null}
+                  {onToggleInactive ? (
+                    <button
+                      type="button"
+                      aria-label={
+                        isInactive ? `Mark ${option.label} active again` : `Mark ${option.label} inactive`
+                      }
+                      title={isInactive ? "Mark active again" : "Mark inactive on this case"}
+                      className="grid size-6 place-items-center rounded-full hover:bg-on-secondary-container/12 focus-visible:outline-2 focus-visible:outline-primary"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onToggleInactive(option.value);
+                      }}
+                    >
+                      <Icon name={isInactive ? "howToReg" : "personOff"} className="size-4" />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${option.label}`}
+                    title="Remove"
+                    className="grid size-6 place-items-center rounded-full hover:bg-on-secondary-container/12 focus-visible:outline-2 focus-visible:outline-primary"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      remove(option.value);
+                    }}
+                  >
+                    <Icon name="close" className="size-4" />
+                  </button>
+                </span>
+              );
+            })}
             <input
               ref={inputRef}
+              id={inputId}
               role="combobox"
               aria-labelledby={labelId}
               aria-expanded={isOpen}
@@ -162,27 +244,46 @@ export function MultiSelectField({
               aria-activedescendant={activeId}
               aria-describedby={[supportingId, errorId].filter(Boolean).join(" ") || undefined}
               aria-invalid={error ? true : undefined}
+              aria-required={required || undefined}
+              autoComplete="off"
               value={query}
               placeholder={chosen.length ? "" : placeholder}
-              className="h-8 min-w-24 flex-1 bg-transparent text-body-large text-on-surface outline-none placeholder:text-on-surface-variant"
+              className="h-6 min-w-24 flex-1 bg-transparent text-body-large text-on-surface outline-none placeholder:text-transparent focus:placeholder:text-on-surface-variant"
               onChange={(event) => {
                 setQuery(event.target.value);
                 setActiveIndex(0);
                 setIsOpen(true);
               }}
-              onFocus={() => setIsOpen(true)}
+              onFocus={() => {
+                if (!isQuietFocusRef.current) setIsOpen(true);
+              }}
               onKeyDown={onKeyDown}
             />
           </div>
+          <label
+            id={labelId}
+            htmlFor={inputId}
+            className={cn(
+              "pointer-events-none absolute top-4 left-4 max-w-[calc(100%-6rem)] origin-top-left truncate",
+              "text-body-large text-on-surface-variant transition-transform duration-150 ease-standard motion-reduce:transition-none",
+              "group-focus-within/field:text-primary group-has-[[aria-invalid=true]]/field:text-error",
+              chosen.length
+                ? "-translate-y-2.5 scale-75"
+                : "group-focus-within/field:-translate-y-2.5 group-focus-within/field:scale-75",
+            )}
+          >
+            {label}
+            {required ? <span aria-hidden="true"> *</span> : null}
+          </label>
           {chosen.length ? (
             <button
               type="button"
               aria-label="Clear all"
-              className="grid size-8 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-on-surface/8 focus-visible:outline-2 focus-visible:outline-primary"
+              className="relative z-1 grid size-10 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-on-surface/8 focus-visible:outline-2 focus-visible:outline-primary"
               onClick={(event) => {
                 event.stopPropagation();
                 onChange([]);
-                inputRef.current?.focus();
+                focusQuietly();
               }}
             >
               <Icon name="close" className="size-5" />
@@ -192,7 +293,7 @@ export function MultiSelectField({
             type="button"
             tabIndex={-1}
             aria-label={isOpen ? "Close list" : "Open list"}
-            className="grid size-8 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-on-surface/8"
+            className="relative z-1 grid size-10 shrink-0 place-items-center rounded-full text-on-surface-variant"
             onClick={(event) => {
               event.stopPropagation();
               setIsOpen(!isOpen);
@@ -200,13 +301,18 @@ export function MultiSelectField({
             }}
           >
             <Icon
-              name="keyboardArrowDown"
+              name="arrowDropDown"
               className={cn(
                 "size-6 transition-transform motion-reduce:transition-none",
                 isOpen && "rotate-180",
               )}
             />
           </button>
+          {/* Hover state layer, then the resting and focused active indicators. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-t-extra-small bg-on-surface opacity-0 transition-opacity duration-150 group-hover/field:opacity-8 motion-reduce:transition-none"
+          />
           <span
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-on-surface-variant group-has-[[aria-invalid=true]]/field:bg-error"
@@ -250,12 +356,12 @@ export function MultiSelectField({
         </ul>
       </div>
       {supportingText ? (
-        <p id={supportingId} className="text-body-small text-on-surface-variant">
+        <p id={supportingId} className="px-4 text-body-small text-on-surface-variant">
           {supportingText}
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="text-body-small text-error">
+        <p id={errorId} role="alert" className="px-4 text-body-small text-error">
           {error}
         </p>
       ) : null}

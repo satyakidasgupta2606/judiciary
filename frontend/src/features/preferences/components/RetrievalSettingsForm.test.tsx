@@ -34,7 +34,7 @@ describe("RetrievalSettingsForm", () => {
     expect(screen.getByTestId("chosen")).toHaveTextContent("8|similarity|2048");
     // Screen readers hear the (?) text with the slider; there's no caution line under it.
     expect(screen.getByRole("slider", { name: "Chunks pulled per Query" })).toHaveAccessibleDescription(
-      "How many candidate chunks to retrieve from EACH selected category's own index. Higher number of chunks, more token used",
+      "How many chunks go with the question, in total across all selected folders (not per folder). More chunks, more tokens used.",
     );
   });
 
@@ -51,6 +51,48 @@ describe("RetrievalSettingsForm", () => {
     expect(localStorage.getItem("judiciary.chunk_count")).toBe("10");
   });
 
+  it("chooses the material sent with each question, and remembers it", async () => {
+    localStorage.clear();
+    renderWithClient(
+      <PreferencesProvider>
+        <RetrievalSummary />
+        <RetrievalSettingsForm />
+      </PreferencesProvider>,
+    );
+    const material = await screen.findByRole("combobox", { name: "Material sent with each question" });
+    expect(material).toHaveValue("auto");
+    expect(screen.getByText(/at most 25,000 characters/)).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /send everything/i })).not.toBeInTheDocument();
+    await userEvent.selectOptions(material, "summaries");
+    expect(screen.getByText(/Searches only the documents' saved summaries/)).toBeInTheDocument();
+    expect(screen.getByText(/^Search summaries · 8 chunks · Similarity/)).toBeInTheDocument();
+    expect(localStorage.getItem("judiciary.material_mode")).toBe("summaries");
+    await userEvent.selectOptions(material, "search");
+    expect(screen.getByText(/the search can miss a passage/)).toBeInTheDocument();
+  });
+
+  it("switches the search to MMR, with a Variety slider, and remembers both", async () => {
+    localStorage.clear();
+    renderWithClient(
+      <PreferencesProvider>
+        <RetrievalSummary />
+        <RetrievalSettingsForm />
+      </PreferencesProvider>,
+    );
+    const search = await screen.findByRole("combobox", { name: "Search" });
+    expect(screen.queryByRole("slider", { name: "Variety" })).not.toBeInTheDocument();
+    await userEvent.selectOptions(search, "mmr");
+    expect(screen.getByText(/chunks close to the question but unlike each other/)).toBeInTheDocument();
+    const variety = screen.getByRole("slider", { name: "Variety" });
+    expect(variety).toHaveValue("50");
+    fireEvent.change(variety, { target: { value: "70" } });
+    expect(
+      screen.getByText("Automatic · 8 chunks · MMR, variety 70% · No re-ranking · 2,048 tokens"),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem("judiciary.search_type")).toBe("mmr");
+    expect(localStorage.getItem("judiciary.mmr_variety")).toBe("70");
+  });
+
   it("shows a setting's explanation on hover, keyboard focus and tap, and hides it with Esc", async () => {
     renderForm();
     const chunkHelp = await screen.findByRole("button", { name: "About Chunks pulled per Query" });
@@ -58,7 +100,7 @@ describe("RetrievalSettingsForm", () => {
 
     await userEvent.hover(chunkHelp);
     expect(screen.getByRole("tooltip")).toHaveTextContent(
-      "How many candidate chunks to retrieve from EACH selected category's own index. Higher number of chunks, more token used",
+      "How many chunks go with the question, in total across all selected folders (not per folder). More chunks, more tokens used.",
     );
     await userEvent.unhover(chunkHelp);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
@@ -94,12 +136,16 @@ describe("RetrievalSummary", () => {
         <RetrievalSettingsForm />
       </PreferencesProvider>,
     );
-    expect(await screen.findByText("8 chunks · Similarity only · 2,048 tokens")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Automatic · 8 chunks · Similarity · No re-ranking · 2,048 tokens"),
+    ).toBeInTheDocument();
 
     const select = await screen.findByRole("combobox", { name: "Rank passages with" });
     await screen.findByText("Gemini 2.5 Flash Lite");
     await userEvent.selectOptions(select, "gemini-2.5-flash-lite-rank");
-    expect(screen.getByText("8 chunks · Gemini 2.5 Flash Lite · 2,048 tokens")).toBeInTheDocument();
+    expect(
+      screen.getByText("Automatic · 8 chunks · Similarity · Gemini 2.5 Flash Lite · 2,048 tokens"),
+    ).toBeInTheDocument();
   });
 
   it("leaves the chunks out on Analyze Judgement, which doesn't use them", async () => {
@@ -109,7 +155,21 @@ describe("RetrievalSummary", () => {
         <RetrievalSummary hasChunkCount={false} />
       </PreferencesProvider>,
     );
-    expect(await screen.findByText("Similarity only · 2,048 tokens")).toBeInTheDocument();
+    expect(await screen.findByText("No re-ranking · 2,048 tokens")).toBeInTheDocument();
     expect(screen.queryByText(/chunks/)).not.toBeInTheDocument();
+  });
+
+  it("keeps Analyze Judgement's Max Token apart from Ask AI's", async () => {
+    localStorage.clear();
+    renderWithClient(
+      <PreferencesProvider>
+        <RetrievalSummary />
+        <RetrievalSettingsForm hasChunkCount={false} />
+      </PreferencesProvider>,
+    );
+    fireEvent.change(await screen.findByRole("slider", { name: "Max Token" }), { target: { value: "8000" } });
+    expect(localStorage.getItem("judiciary.analysis_max_output_tokens")).toBe("8000");
+    expect(localStorage.getItem("judiciary.max_output_tokens")).toBeNull();
+    expect(screen.getByText(/· 2,048 tokens$/)).toBeInTheDocument(); // Ask AI's summary unchanged
   });
 });

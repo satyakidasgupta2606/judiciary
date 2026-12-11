@@ -1,7 +1,46 @@
 [project]
 name = "assistance-to-judges-api"
 version = "2.0.0"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
+# Same pins as requirements.txt (keep the two in step), so `uv run` sets up everything itself.
+dependencies = [
+  "fastapi==0.165.0",
+  "uvicorn[standard]==0.54.0",
+  "python-multipart==0.0.34",
+  "pydantic==2.14.4",
+  "python-dotenv==1.2.4",
+  "firebase-admin==7.8.0",
+  "google-cloud-firestore==2.34.1",
+  "google-cloud-storage==3.17.2",
+  "langchain==1.5.2",
+  "langchain-core==1.8.5",
+  "langchain-openai==1.8.5",
+  "langchain-groq==1.2.1",
+  "langchain-cohere==0.6.0",
+  "cohere==5.21.1",
+  "langchain-google-genai==4.5.3",
+  "google-genai==3.8.0",  # Gemini 3.5 Transcribe (Interactions and Live APIs)
+  "langchain-text-splitters==1.2.0",
+  "openai==3.59.0",
+  "faiss-cpu==1.16.0",
+  "numpy==2.5.5; python_version >= '3.12'",
+  "numpy==2.4.6; python_version < '3.12'",
+  "pypdf==7.1.1",
+  "pypdfium2==5.15.2",  # renders PDF pages to images for Read Pages (Apache-2.0 / BSD)
+  "fpdf2==2.9.0",  # builds the cleaned PDF (LGPL-3.0)
+  "uharfbuzz==0.57.0",  # shapes Indian scripts in the cleaned PDF (Apache-2.0)
+  "reportlab==5.1.2",
+]
+
+[dependency-groups]
+dev = [
+  "httpx==0.28.1",
+  "pytest==9.2.0",
+  "pytest-asyncio==1.5.0",
+  "ruff==0.17.6",
+  "mypy==2.4.1",
+  "pip-audit",
+]
 
 [tool.ruff]
 line-length = 120

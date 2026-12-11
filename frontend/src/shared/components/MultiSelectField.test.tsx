@@ -94,4 +94,12 @@ describe("MultiSelectField", () => {
     await userEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
     expect(combobox()).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("removing a chip keeps focus in the box without opening the list", async () => {
+    render(<Harness initial={["acts", "affidavit"]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Acts" }));
+    const box = screen.getByRole("combobox");
+    expect(box).toHaveFocus();
+    expect(box).toHaveAttribute("aria-expanded", "false");
+  });
 });

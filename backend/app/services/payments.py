@@ -113,7 +113,7 @@ class PaymentService:
 
     async def get_summary(self) -> PaymentSummaryRead:
         balance = to_usd(await self.repo.get_balance_micro_usd(self.user.id))
-        type_order = {"chat": 0, "embed": 1, "rerank": 2}
+        type_order = {"chat": 0, "embed": 1, "rerank": 2, "transcribe": 3, "live_transcribe": 4, "read_pages": 5}
         models = [
             (spec, record)
             for spec, record in await ModelRepository(self.services.db).list_with_records()

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/components/Button";
-import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { ErrorNotice } from "@/shared/components/ErrorNotice";
 import { LoadingState } from "@/shared/components/LoadingState";
@@ -10,7 +9,7 @@ import { useActiveCase } from "@/features/cases/hooks";
 import { useFolders } from "@/features/documents/hooks";
 import { usePreferences } from "@/features/preferences/hooks";
 import { turnsApi } from "../api";
-import { useDeleteTurn, useDeleteTurns, useTurns, useTurnStream } from "../hooks";
+import { useDeleteTurn, useTurns, useTurnStream } from "../hooks";
 import { Composer } from "./Composer";
 import { PendingTurnView } from "./PendingTurnView";
 import { SearchSettings } from "./SearchSettings";
@@ -19,10 +18,19 @@ import { TurnView } from "./TurnView";
 /** Two panes from the expanded window class up: search settings beside the conversation. */
 export function AssistantPage() {
   const legalCase = useActiveCase();
-  const { modelId, modelLabel, thinkingLevel, chunkCount, rerankModelId, maxOutputTokens } = usePreferences();
+  const {
+    modelId,
+    modelLabel,
+    thinkingLevel,
+    chunkCount,
+    rerankModelId,
+    materialMode,
+    searchType,
+    mmrVariety,
+    maxOutputTokens,
+  } = usePreferences();
   const turns = useTurns(legalCase.id);
   const deleteTurn = useDeleteTurn(legalCase.id);
-  const deleteTurns = useDeleteTurns(legalCase.id);
   const stream = useTurnStream(legalCase.id);
   const showSnackbar = useSnackbar();
   const endOfConversation = useRef<HTMLDivElement>(null);
@@ -31,7 +39,6 @@ export function AssistantPage() {
   const allCategories = (folders.data ?? []).map((folder) => folder.name);
   const [chosenCategories, setChosenCategories] = useState<string[] | null>(null);
   const selectedCategories = chosenCategories ?? allCategories;
-  const [isClearOpen, setIsClearOpen] = useState(false);
 
   const history = (turns.data?.pages.flatMap((page) => page.items) ?? []).slice().reverse(); // oldest first
   const latestTurnId = history.at(-1)?.id;
@@ -54,16 +61,6 @@ export function AssistantPage() {
       <SectionHeader
         title="Ask the assistant"
         supportingText={`Model: ${modelLabel || "—"} · Conversation for case ${legalCase.case_number}`}
-        actions={
-          <Button
-            variant="outlined"
-            icon="cleaningServices"
-            isLoading={deleteTurns.isPending}
-            onClick={() => setIsClearOpen(true)}
-          >
-            Clear conversation
-          </Button>
-        }
       />
       {/* Full width, as in the Streamlit app: chosen folders run across, not down a column. */}
       <div className="flex flex-col gap-4">
@@ -78,10 +75,7 @@ export function AssistantPage() {
           <h3 id="saved-turns-heading" className="text-title-medium text-on-surface">
             Saved Questions and Answers
           </h3>
-          <ErrorNotice
-            error={turns.error ?? deleteTurn.error ?? deleteTurns.error}
-            title="Conversation error"
-          />
+          <ErrorNotice error={turns.error ?? deleteTurn.error} title="Conversation error" />
           {turns.hasNextPage ? (
             <Button
               variant="text"
@@ -99,6 +93,7 @@ export function AssistantPage() {
           {history.map((turn) => (
             <TurnView
               key={turn.id}
+              caseId={legalCase.id}
               turn={turn}
               isDefaultOpen={turn.id === latestTurnId}
               isDeleting={deleteTurn.isPending && deleteTurn.variables === turn.id}
@@ -130,24 +125,15 @@ export function AssistantPage() {
                 categories: selectedCategories,
                 chunkCount,
                 rerankModelId,
+                materialMode,
+                searchType,
+                mmrVariety,
                 maxOutputTokens,
               });
             }}
           />
         </section>
       </div>
-      <ConfirmDialog
-        isOpen={isClearOpen}
-        title="Clear this conversation?"
-        confirmLabel="Clear conversation"
-        onCancel={() => setIsClearOpen(false)}
-        onConfirm={() => {
-          setIsClearOpen(false);
-          deleteTurns.mutate(undefined, { onSuccess: () => showSnackbar("Conversation cleared") });
-        }}
-      >
-        Every question and answer for case {legalCase.case_number} is deleted. This cannot be undone.
-      </ConfirmDialog>
     </div>
   );
 }

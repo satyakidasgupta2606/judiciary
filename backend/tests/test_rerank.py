@@ -10,7 +10,8 @@ from langchain_core.runnables import RunnableLambda
 from app import config
 from app.llm.models import ModelSpec
 from app.rag import rerank as rerank_module
-from app.rag.rerank import CohereReranker, LlmReranker, PassageScores, build_reranker_factory, get_fetch_count
+from app.rag.rerank import CohereReranker, LlmReranker, PassageScores, build_reranker_factory
+from app.rag.retrieval import pool_size
 from app.rag.vector_store import Hit
 from tests.conftest import CASE_ID, wait_job
 from tests.test_documents import PROCEEDING_LINES, upload
@@ -36,14 +37,15 @@ COHERE_RANK = ModelSpec(
 # ---- units ----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("passage_count", "is_reranking", "expected"),
-    [(8, False, 8), (8, True, 24), (4, True, 20), (200, True, 300), (150, True, 300)],
-)
-def test_get_fetch_count_with_and_without_reranking_returns_candidates(
-    passage_count: int, is_reranking: bool, expected: int
-) -> None:
-    assert get_fetch_count(passage_count, is_reranking=is_reranking) == expected
+@pytest.mark.parametrize(("n", "expected"), [(8, 24), (4, 20), (12, 36), (200, 300), (150, 300)])
+def test_rerank_pool_size_scales_with_n_within_limits(n: int, expected: int) -> None:
+    """LangChain §5.11: pool = max(N, min(MAX, max(MIN, N x MULTIPLIER)))."""
+    pool = pool_size(n, config.RERANK_FETCH_MULTIPLIER, config.RERANK_FETCH_MIN_COUNT, config.RERANK_FETCH_MAX_COUNT)
+    assert pool == expected
+
+
+def test_pool_size_is_never_below_n() -> None:
+    assert pool_size(500, 3, 20, 300) == 500
 
 
 class GraderFactory:
@@ -167,6 +169,21 @@ async def test_stream_turn_with_rank_model_reranks_and_meters_it(
     assert services.model_factory.calls[-1] == ("gemini-2.5-flash-lite", 3000, 0.2)
     kinds = [call["kind"] for call in (await client.get("/api/v1/me/usage")).json()["recent_calls"]]
     assert sorted(kinds) == ["chat", "document_embedding", "query_embedding", "rerank"]
+    used = events[-1]["turn"]["retrieval"]  # similarity + reranker: pool max(20, 4 x 3) = 20
+    assert (used["search_type"], used["searched_count"], used["rerank_pool_count"]) == ("similarity", 20, 20)
+    assert used["rerank_model_id"] == "gemini-2.5-flash-lite-rank" and used["mmr_variety"] is None
+
+    # Passages: every one found, in search order; the 4 sent carry their rank score and [n].
+    turn_id = events[-1]["turn"]["id"]
+    passages = (await client.get(f"{BASE_PATH}/turns/{turn_id}/passages")).json()
+    items = passages["items"]
+    assert passages["rerank_model_label"] and len(items) > 4
+    assert [item["position"] for item in items] == list(range(1, len(items) + 1))
+    similarities = [item["similarity"] for item in items]
+    assert None not in similarities and similarities == sorted(similarities, reverse=True)
+    sent = [item for item in items if item["citation_number"] is not None]
+    assert sorted(item["citation_number"] for item in sent) == [1, 2, 3, 4]
+    assert all(item["rerank_score"] is not None for item in sent)
 
 
 async def test_stream_turn_when_reranker_fails_warns_and_answers(

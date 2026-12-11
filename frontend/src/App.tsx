@@ -14,6 +14,21 @@ import { AppShell } from "@/features/layout/components/AppShell";
 const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   {
+    // The hearing page: sign-in needed (any account); the server lets in the hearing's bench and
+    // advocates by email. Outside the app shell, which is for the court's own staff.
+    path: "/join/:token",
+    lazy: async () => {
+      const { JoinPage } = await import("@/features/join/components/JoinPage");
+      return {
+        Component: () => (
+          <RequireAuth>
+            <JoinPage />
+          </RequireAuth>
+        ),
+      };
+    },
+  },
+  {
     element: (
       <RequireAuth>
         <AppShell />
@@ -93,6 +108,30 @@ const router = createBrowserRouter([
         path: "master/advocates",
         lazy: async () => ({
           Component: (await import("@/features/lawyers/components/AdvocatesPage")).AdvocatesPage,
+        }),
+      },
+      {
+        path: "court-room",
+        lazy: async () => ({
+          Component: (await import("@/features/court-room/components/CourtRoomPage")).CourtRoomPage,
+        }),
+      },
+      {
+        path: "roster",
+        lazy: async () => ({
+          Component: (await import("@/features/roster/components/RosterPage")).RosterPage,
+        }),
+      },
+      {
+        path: "roster/:date",
+        lazy: async () => ({
+          Component: (await import("@/features/roster/components/RosterPage")).RosterPage,
+        }),
+      },
+      {
+        path: "master/judges",
+        lazy: async () => ({
+          Component: (await import("@/features/judges/components/JudgesPage")).JudgesPage,
         }),
       },
       {

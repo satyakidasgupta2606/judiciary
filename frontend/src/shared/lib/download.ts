@@ -41,3 +41,23 @@ export async function saveFile(path: string, fallbackName: string, signal?: Abor
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000); // free memory
 }
+
+/**
+ * Opens a file (e.g. a PDF) in a new tab. The tab is opened at once, inside the click, so
+ * pop-up blockers allow it, then shown the file once fetched. If the browser blocks the tab
+ * anyway, the file is downloaded instead.
+ */
+export async function openFile(path: string, fallbackName: string, signal?: AbortSignal) {
+  const tab = window.open("", "_blank");
+  if (!tab) return saveFile(path, fallbackName, signal);
+  tab.opener = null; // the new tab can't reach back into this page
+  try {
+    const { blob } = await fetchBlob(path, signal);
+    const url = URL.createObjectURL(blob);
+    tab.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000); // after the tab has loaded it
+  } catch (error) {
+    tab.close();
+    throw error;
+  }
+}

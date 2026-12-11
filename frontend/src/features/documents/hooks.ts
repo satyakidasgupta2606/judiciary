@@ -51,7 +51,7 @@ export function useDocuments(caseId: string, category: string) {
 }
 
 /** Invalidates everything that lists documents (Documents, Embed / Manage, judgements). */
-function useInvalidateDocuments(caseId: string) {
+export function useInvalidateDocuments(caseId: string) {
   const queryClient = useQueryClient();
   return () => {
     void queryClient.invalidateQueries({ queryKey: documentKeys.all(caseId) });

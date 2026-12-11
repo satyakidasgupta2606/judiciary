@@ -20,6 +20,8 @@ export const MENU: MenuEntry[] = [
   },
   { label: "Documents", icon: "description", target: { kind: "case", section: "documents" } },
   { label: "Ask AI", icon: "forum", target: { kind: "case", section: "assistant" } },
+  { label: "Roster", icon: "calendarMonth", target: { kind: "page", path: "/roster" } },
+  { label: "Court Room", icon: "meetingRoom", target: { kind: "page", path: "/court-room" } },
   { label: "Payment", icon: "payments", target: { kind: "page", path: "/payment" } },
   {
     label: "Master",
@@ -54,6 +56,12 @@ export const MENU: MenuEntry[] = [
         label: "Advocates",
         icon: "gavel",
         target: { kind: "page", path: "/master/advocates" },
+        isAdminOnly: true,
+      },
+      {
+        label: "Judges",
+        icon: "accountBalance",
+        target: { kind: "page", path: "/master/judges" },
         isAdminOnly: true,
       },
       {

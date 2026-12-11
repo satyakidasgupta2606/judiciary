@@ -3,9 +3,10 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from app import config
+from app.domain.parties import split_party_names
 from app.schemas.common import ReadModel
 
 Court = Literal["Supreme Court", "High Court", "District Court"]  # COURT_OPTIONS
@@ -88,3 +89,14 @@ class CaseRead(ReadModel):
     @classmethod
     def _upgrade_lawyers(cls, value: Any) -> Any:
         return to_case_lawyers(value)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def petitioner_names(self) -> list[str]:
+        """Each petitioner, split from `petitioners` (e.g. for "filed by" on uploads)."""
+        return split_party_names(self.petitioners)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def respondent_names(self) -> list[str]:
+        return split_party_names(self.respondents)

@@ -94,8 +94,8 @@ describe("ChargesPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Add row" }));
     const dates = screen.getAllByLabelText("Effective Date");
     await userEvent.clear(dates.at(-1) as HTMLElement);
-    await userEvent.type(dates.at(-1) as HTMLElement, "2026-01-01");
+    await userEvent.type(dates.at(-1) as HTMLElement, "01/01/2026");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("must take effect on 2026-11-30 or later");
+    expect(screen.getByRole("alert")).toHaveTextContent("must take effect on 30/11/2026 or later");
   });
 });

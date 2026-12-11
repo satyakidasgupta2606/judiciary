@@ -128,6 +128,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/cases/{case_id}/documents/court-proceedings/{filename}/people": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Change the judges and each side's advocates on a court proceeding */
+    put: operations["update_proceeding_people_api_v1_cases__case_id__documents_court_proceedings__filename__people_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/cases/{case_id}/documents/{category}/{filename}": {
     parameters: {
       query?: never;
@@ -146,6 +163,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/cases/{case_id}/documents/{category}/{filename}/cleaned": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download the cleaned PDF: the text that is embedded and summarized, page by page */
+    get: operations["download_cleaned_document_api_v1_cases__case_id__documents__category___filename__cleaned_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/cases/{case_id}/documents/{category}/{filename}/embedding": {
     parameters: {
       query?: never;
@@ -157,6 +191,74 @@ export interface paths {
     put?: never;
     /** Embed (or re-embed) one document in a background job */
     post: operations["embed_document_api_v1_cases__case_id__documents__category___filename__embedding_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cases/{case_id}/documents/{category}/{filename}/filed-by": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Change who filed a writ petition or affidavit (one side's parties; empty clears it) */
+    put: operations["update_filed_by_api_v1_cases__case_id__documents__category___filename__filed_by_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cases/{case_id}/documents/{category}/{filename}/prompt": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The prompt a saved summary was written with (each model call, in order) */
+    get: operations["get_summary_prompt_api_v1_cases__case_id__documents__category___filename__prompt_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cases/{case_id}/documents/{category}/{filename}/summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Summarise one document (raw text; up to the Max Token asked for). Not saved. */
+    post: operations["summarize_document_api_v1_cases__case_id__documents__category___filename__summary_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cases/{case_id}/documents/{category}/{filename}/summary/save": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Save a summary as '<document> - Summary.txt' under the document, and embed it */
+    post: operations["save_summary_api_v1_cases__case_id__documents__category___filename__summary_save_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -277,8 +379,24 @@ export interface paths {
     get: operations["list_turns_api_v1_cases__case_id__turns_get"];
     put?: never;
     post?: never;
-    /** Clear this conversation */
-    delete: operations["delete_turns_api_v1_cases__case_id__turns_delete"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cases/{case_id}/turns/material": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How much text the chosen folders hold, and whether Automatic sends it all or searches */
+    get: operations["get_material_api_v1_cases__case_id__turns_material_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -318,6 +436,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/cases/{case_id}/turns/{turn_id}/passages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every passage the search found for one answer, with its similarity, MMR pick and rank score */
+    get: operations["get_passages_api_v1_cases__case_id__turns__turn_id__passages_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/cases/{case_id}/turns/{turn_id}/pdf": {
     parameters: {
       query?: never;
@@ -327,6 +462,23 @@ export interface paths {
     };
     /** Download one question and answer as a PDF */
     get: operations["get_turn_pdf_api_v1_cases__case_id__turns__turn_id__pdf_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cases/{case_id}/turns/{turn_id}/prompt": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The prompt sent to the model for one answer */
+    get: operations["get_turn_prompt_api_v1_cases__case_id__turns__turn_id__prompt_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -346,6 +498,74 @@ export interface paths {
     get: operations["get_charges_api_v1_charges_get"];
     /** Replace the charges schedule (admins) */
     put: operations["update_charges_api_v1_charges_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/court-room/hearings/{hearing_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One of today's hearings, for its Lead Judge, with the link to join */
+    get: operations["get_hearing_api_v1_court_room_hearings__hearing_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/court-room/hearings/{hearing_id}/end": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** End the hearing: merge every argument, in time order, into Court Proceedings */
+    post: operations["end_hearing_api_v1_court_room_hearings__hearing_id__end_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/court-room/hearings/{hearing_id}/retrieval": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** The Lead Judge sets the retrieval settings the hearing's AI answers everyone with */
+    put: operations["save_retrieval_api_v1_court_room_hearings__hearing_id__retrieval_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/court-room/today": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Today's hearings where you are the Lead Judge */
+    get: operations["get_today_api_v1_court_room_today_get"];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -399,6 +619,164 @@ export interface paths {
     /** Ask a running job to stop */
     post: operations["cancel_job_api_v1_jobs__job_id__cancel_post"];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The hearing, and who you are in it */
+    get: operations["get_join_info_api_v1_join__token__get"];
+    put?: never;
+    /** Join: marks you present */
+    post: operations["join_hearing_api_v1_join__token__post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/arguments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Arguments recorded in the hearing */
+    get: operations["list_arguments_api_v1_join__token__arguments_get"];
+    put?: never;
+    /** Record an argument (typed, or dictated with its recording); merged at the end of the hearing */
+    post: operations["add_argument_api_v1_join__token__arguments_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/arguments/{argument_id}/audio": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Play an argument's recording */
+    get: operations["get_argument_audio_api_v1_join__token__arguments__argument_id__audio_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/documents": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The case's documents in one folder */
+    get: operations["list_documents_api_v1_join__token__documents_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/documents/{category}/{filename}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Open one of the case's documents */
+    get: operations["download_document_api_v1_join__token__documents__category___filename__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/folders": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The case's document folders */
+    get: operations["list_folders_api_v1_join__token__folders_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The hearing's conversation, oldest first */
+    get: operations["list_messages_api_v1_join__token__messages_get"];
+    put?: never;
+    /** Ask in the hearing's conversation; the AI answers (charged to the Lead Judge) */
+    post: operations["ask_api_v1_join__token__messages_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/judges": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Judges (Master -> Judges) */
+    get: operations["list_judges_api_v1_judges_get"];
+    put?: never;
+    /** Add a judge (admins) */
+    post: operations["add_judge_api_v1_judges_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/judges/{judge_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Edit a judge (admins) */
+    put: operations["update_judge_api_v1_judges__judge_id__put"];
+    post?: never;
+    /** Delete a judge (admins) */
+    delete: operations["delete_judge_api_v1_judges__judge_id__delete"];
     options?: never;
     head?: never;
     patch?: never;
@@ -665,6 +1043,59 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/roster": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Hearings in a month, on one date, or of one case */
+    get: operations["list_hearings_api_v1_roster_get"];
+    put?: never;
+    /** Schedule a hearing */
+    post: operations["schedule_hearing_api_v1_roster_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/roster/{hearing_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Edit a scheduled hearing (not its case or date) */
+    put: operations["update_hearing_api_v1_roster__hearing_id__put"];
+    post?: never;
+    /** Delete a hearing */
+    delete: operations["delete_hearing_api_v1_roster__hearing_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/roster/{hearing_id}/reschedule": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reschedule: a new hearing; the earlier one is kept, marked rescheduled */
+    post: operations["reschedule_hearing_api_v1_roster__hearing_id__reschedule_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/states": {
     parameters: {
       query?: never;
@@ -756,10 +1187,43 @@ export interface components {
       /** Warnings */
       warnings: string[];
     };
+    /** Attendee */
+    Attendee: {
+      /** Joined At */
+      joined_at: string;
+      /** Name */
+      name: string;
+      /**
+       * Side
+       * @enum {string}
+       */
+      side: "bench" | "petitioner" | "respondent";
+    };
+    /** Body_add_argument_api_v1_join__token__arguments_post */
+    Body_add_argument_api_v1_join__token__arguments_post: {
+      /**
+       * Audio
+       * @description The recording made while dictating
+       */
+      audio?: string | null;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Text */
+      text: string;
+    };
     /** Body_create_transcription_api_v1_cases__case_id__transcriptions_post */
     Body_create_transcription_api_v1_cases__case_id__transcriptions_post: {
       /** Audio */
       audio: string;
+      /**
+       * Has Speakers
+       * @description Gemini 3.5 Transcribe only: label who spoke (Speaker 1, 2, ...)
+       * @default true
+       */
+      has_speakers: boolean;
     };
     /** Body_upload_document_api_v1_cases__case_id__documents_post */
     Body_upload_document_api_v1_cases__case_id__documents_post: {
@@ -771,6 +1235,32 @@ export interface components {
       chunk_size_chars?: number | null;
       /** File */
       file: string;
+      /**
+       * Filed By
+       * @description Names, one per line
+       */
+      filed_by?: string | null;
+      /** Filed By Side */
+      filed_by_side?: string | null;
+      /**
+       * Hearing Date
+       * @description Court proceedings: YYYY-MM-DD
+       */
+      hearing_date?: string | null;
+      /**
+       * Judges
+       * @description One per line
+       */
+      judges?: string | null;
+      /** Petitioner Advocates */
+      petitioner_advocates?: string | null;
+      /**
+       * Read Model Id
+       * @description Read Pages model; 'none': read none
+       */
+      read_model_id?: string | null;
+      /** Respondent Advocates */
+      respondent_advocates?: string | null;
     };
     /** CaseCreate */
     CaseCreate: {
@@ -853,12 +1343,19 @@ export interface components {
       /** Petitioner Lawyers */
       petitioner_lawyers: components["schemas"]["CaseLawyer"][];
       /**
+       * Petitioner Names
+       * @description Each petitioner, split from `petitioners` (e.g. for "filed by" on uploads).
+       */
+      readonly petitioner_names: string[];
+      /**
        * Petitioners
        * @default
        */
       petitioners: string;
       /** Respondent Lawyers */
       respondent_lawyers: components["schemas"]["CaseLawyer"][];
+      /** Respondent Names */
+      readonly respondent_names: string[];
       /**
        * Respondents
        * @default
@@ -994,6 +1491,11 @@ export interface components {
        * @description Characters per chunk
        */
       chunk_size_chars?: number;
+      /**
+       * Read Model Id
+       * @description The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one
+       */
+      read_model_id?: string | null;
     };
     /**
      * CostRead
@@ -1028,7 +1530,7 @@ export interface components {
        * Model Type
        * @enum {string}
        */
-      model_type: "chat" | "embed" | "rerank";
+      model_type: "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages";
       /** Output Usd Per Million Tokens */
       output_usd_per_million_tokens: number | null;
       /**
@@ -1038,6 +1540,202 @@ export interface components {
       price_usd: number | null;
       /** Search Count */
       search_count: number | null;
+    };
+    /**
+     * CourtArgument
+     * @description One argument or observation recorded in the hearing (dictated or typed).
+     */
+    CourtArgument: {
+      /** Author Name */
+      author_name: string;
+      /**
+       * Author Side
+       * @enum {string}
+       */
+      author_side: "bench" | "petitioner" | "respondent";
+      /** Created At */
+      created_at: string;
+      /**
+       * Has Audio
+       * @description A recording was saved with it (dictated)
+       * @default false
+       */
+      has_audio: boolean;
+      /** Id */
+      id: string;
+      /** Text */
+      text: string;
+    };
+    /** CourtArguments */
+    CourtArguments: {
+      /**
+       * Ended At
+       * @description When the Lead Judge ended the hearing
+       */
+      ended_at: string | null;
+      /**
+       * Items
+       * @description Oldest first
+       */
+      items: components["schemas"]["CourtArgument"][];
+      /**
+       * Record Filename
+       * @description The merged record in the case's Court Proceedings folder, made at the end
+       */
+      record_filename: string | null;
+    };
+    /**
+     * CourtMessage
+     * @description One turn of the hearing's conversation: someone's question and the AI's answer.
+     */
+    CourtMessage: {
+      /**
+       * Answer
+       * @default
+       */
+      answer: string;
+      /** Answered At */
+      answered_at: string | null;
+      /** Author Name */
+      author_name: string;
+      /**
+       * Author Side
+       * @enum {string}
+       */
+      author_side: "bench" | "petitioner" | "respondent";
+      /** Created At */
+      created_at: string;
+      /**
+       * Error
+       * @default
+       */
+      error: string;
+      /** Id */
+      id: string;
+      /**
+       * Model Label
+       * @default
+       */
+      model_label: string;
+      /** Question */
+      question: string;
+      /** @description The retrieval settings the answer used */
+      retrieval: components["schemas"]["RetrievalUsed"] | null;
+      /** Sources */
+      sources: components["schemas"]["CourtSource"][];
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "answering" | "answered" | "failed";
+      /**
+       * Warnings
+       * @description e.g. ranking failed, documents with no summary
+       */
+      warnings: string[];
+    };
+    /** CourtMessageCreate */
+    CourtMessageCreate: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Made by the sender's browser; sending again with it changes nothing
+       */
+      id: string;
+      /** Question */
+      question: string;
+    };
+    /**
+     * CourtRoomHearing
+     * @description One hearing as the Lead Judge sees it in court.
+     */
+    CourtRoomHearing: {
+      /**
+       * Attendance
+       * @description Advocates who have joined, in the order they joined
+       */
+      attendance: components["schemas"]["Attendee"][];
+      /**
+       * Case Description
+       * @default
+       */
+      case_description: string;
+      /**
+       * Case Name
+       * @default
+       */
+      case_name: string;
+      /** Ended At */
+      ended_at: string | null;
+      hearing: components["schemas"]["HearingRead"];
+      /**
+       * Join Token
+       * @description For the join link: /join/<token>
+       */
+      join_token: string;
+      /** Key Issues */
+      key_issues: string[];
+      /**
+       * Live Dictation Model Label
+       * @description The enabled Live Transcribe model (Dictate with it, charged to the Lead Judge)
+       */
+      live_dictation_model_label: string | null;
+      /**
+       * My Judge Ids
+       * @description The bench judges who are you (their Master -> Judges email is yours)
+       */
+      my_judge_ids: string[];
+      /**
+       * Petitioner Advocates
+       * @description Active ones on the case now
+       */
+      petitioner_advocates: string[];
+      /**
+       * Petitioners
+       * @default
+       */
+      petitioners: string;
+      /** Record Filename */
+      record_filename: string | null;
+      /**
+       * Respondent Advocates
+       * @description Active ones on the case now
+       */
+      respondent_advocates: string[];
+      /**
+       * Respondents
+       * @default
+       */
+      respondents: string;
+      /** @description Retrieval settings for the hearing's AI (set by the Lead Judge; used for everyone's questions) */
+      retrieval: components["schemas"]["RetrievalSettingsRead"];
+    };
+    /** CourtRoomToday */
+    CourtRoomToday: {
+      /**
+       * Date
+       * @description Today in court time (YYYY-MM-DD)
+       */
+      date: string;
+      /**
+       * Hearings
+       * @description Today's hearings where you are the Lead Judge, by time
+       */
+      hearings: components["schemas"]["HearingRead"][];
+      /**
+       * Judge Names
+       * @description The Master -> Judges entries with your email; empty if none
+       */
+      judge_names: string[];
+    };
+    /** CourtSource */
+    CourtSource: {
+      /** Category */
+      category: string;
+      /** Citation Number */
+      citation_number: number;
+      /** Filename */
+      filename: string;
     };
     /** DocumentEmbeddingRead */
     DocumentEmbeddingRead: {
@@ -1070,8 +1768,18 @@ export interface components {
     DocumentRead: {
       /** Category */
       category: string;
+      /**
+       * Char Count
+       * @description Characters of text extracted (what is chunked); None if it couldn't be read
+       */
+      char_count: number | null;
       /** Chunk Count */
       chunk_count: number | null;
+      /**
+       * Embedded Chunk Count
+       * @description While embedding: chunks embedded so far (with total_chunk_count, e.g. 120/512)
+       */
+      embedded_chunk_count: number | null;
       /** Embedding Error */
       embedding_error: string | null;
       /**
@@ -1079,8 +1787,24 @@ export interface components {
        * @enum {string}
        */
       embedding_status: "pending" | "queued" | "embedding" | "embedded" | "outdated" | "failed";
+      /**
+       * Filed By
+       * @description The parties who filed it (one side only)
+       */
+      filed_by: string[];
+      /**
+       * Filed By Side
+       * @description Writ petitions, affidavits: petitioner or respondent
+       */
+      filed_by_side: string | null;
       /** Filename */
       filename: string;
+      /**
+       * Has Prompt
+       * @description A saved summary whose prompt was kept (Prompt button)
+       * @default false
+       */
+      has_prompt: boolean;
       /** Header */
       header: string | null;
       /**
@@ -1088,12 +1812,89 @@ export interface components {
        * @description As written in the proceeding, e.g. '10th Jul 2025'
        */
       hearing_date: string | null;
+      /**
+       * Hearing Date Iso
+       * @description Court proceedings: the hearing date as YYYY-MM-DD, when it can be read
+       */
+      hearing_date_iso: string | null;
       /** Id */
       id: string;
       /** Judges */
       judges: string[];
+      /**
+       * Page Count
+       * @description A PDF's pages (known once embedded)
+       */
+      page_count: number | null;
+      /**
+       * Pages Failed
+       * @description Pages (1-based) the model returned nothing for: kept with their own text
+       */
+      pages_failed: number[];
+      /**
+       * Pages Failed Reason
+       * @description Why, as the provider said (e.g. RECITATION)
+       */
+      pages_failed_reason: string | null;
+      /**
+       * Pages Read Count
+       * @description Image or garbled pages read by the Read Pages model
+       * @default 0
+       */
+      pages_read_count: number;
+      /**
+       * Pages Unread Count
+       * @description Image or garbled pages left unread: no Read Pages model was enabled
+       * @default 0
+       */
+      pages_unread_count: number;
+      /**
+       * Petitioner Advocates
+       * @description Court proceedings: for the petitioner
+       */
+      petitioner_advocates: string[];
+      /**
+       * Read Model Label
+       * @description The model that read the image pages
+       */
+      read_model_label: string | null;
+      /**
+       * Read Page Done
+       * @description While embedding: image pages read so far by the Read Pages model
+       */
+      read_page_done: number | null;
+      /**
+       * Read Page Total
+       * @description While embedding: image pages to read
+       */
+      read_page_total: number | null;
+      /**
+       * Respondent Advocates
+       * @description Court proceedings: for the respondent
+       */
+      respondent_advocates: string[];
       /** Source */
       source: string | null;
+      /**
+       * Summary Model Label
+       * @description For a saved summary: the model that wrote it
+       */
+      summary_model_label: string | null;
+      /**
+       * Summary Of
+       * @description For a saved summary: the filename of the document it summarises (same folder)
+       */
+      summary_of: string | null;
+      /**
+       * Summary Thinking Label
+       * @description For a saved summary: its thinking level (none: not a thinking model)
+       */
+      summary_thinking_label: string | null;
+      /**
+       * Total Chunk Count
+       * @description While embedding: chunks in all
+       */
+      total_chunk_count: number | null;
       /** Uploaded At */
       uploaded_at: string | null;
     };
@@ -1125,6 +1926,21 @@ export interface components {
        * @enum {string}
        */
       mode: "pending" | "all";
+      /**
+       * Read Model Id
+       * @description The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one
+       */
+      read_model_id?: string | null;
+    };
+    /**
+     * FiledByUpdate
+     * @description Who filed a writ petition or affidavit: one side's parties. No side and no names clears it.
+     */
+    FiledByUpdate: {
+      /** Filed By */
+      filed_by?: string[];
+      /** Filed By Side */
+      filed_by_side?: string | null;
     };
     /** FolderCreate */
     FolderCreate: {
@@ -1150,6 +1966,191 @@ export interface components {
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
+    };
+    /**
+     * HearingCreate
+     * @description The case is picked from the saved cases; its number, court and advocates are copied on.
+     */
+    HearingCreate: {
+      /**
+       * Case Id
+       * @description A saved case's id
+       */
+      case_id: string;
+      /**
+       * Causelist Type
+       * @enum {string}
+       */
+      causelist_type: "Miscellaneous" | "Regular" | "Single Judge" | "Chamber" | "Review/Curative";
+      /**
+       * Court No
+       * @description e.g. 1
+       */
+      court_no: string;
+      /**
+       * Duration Minutes
+       * @default 30
+       */
+      duration_minutes: number;
+      /**
+       * Hearing Date
+       * Format: date
+       */
+      hearing_date: string;
+      /**
+       * Judge Ids
+       * @description From Master -> Judges
+       */
+      judge_ids: string[];
+      /**
+       * Lead Judge Id
+       * @description The presiding judge: one of judge_ids
+       */
+      lead_judge_id?: string | null;
+      /**
+       * Start Time
+       * @description 24-hour HH:MM, e.g. 10:30
+       */
+      start_time: string;
+    };
+    /**
+     * HearingJudge
+     * @description The judge's name is kept on the hearing, so it stays if the judge leaves the master.
+     */
+    HearingJudge: {
+      /** Id */
+      id: string;
+      /**
+       * Is Lead
+       * @description The presiding judge (listed first)
+       * @default false
+       */
+      is_lead: boolean;
+      /** Name */
+      name: string;
+    };
+    /** HearingRead */
+    HearingRead: {
+      /**
+       * Case Id
+       * @description None for hearings typed in before cases were picked
+       */
+      case_id: string | null;
+      /** Case No */
+      case_no: string;
+      /** Causelist Type */
+      causelist_type: string;
+      /**
+       * Court
+       * @description The case's court, copied when scheduled
+       * @default
+       */
+      court: string;
+      /** Court No */
+      court_no: string;
+      /** Created At */
+      created_at: string | null;
+      /** Created By */
+      created_by: string | null;
+      /** Duration Minutes */
+      duration_minutes: number;
+      /**
+       * Hearing Date
+       * @description YYYY-MM-DD
+       */
+      hearing_date: string;
+      /** Id */
+      id: string;
+      /** Judges */
+      judges: components["schemas"]["HearingJudge"][];
+      /**
+       * Petitioner Advocates
+       * @description Active ones, copied when scheduled
+       */
+      petitioner_advocates: string[];
+      /**
+       * Reschedule Reason
+       * @description Why it moved (on both the earlier and the new hearing)
+       * @default
+       */
+      reschedule_reason: string;
+      /** Rescheduled From Date */
+      rescheduled_from_date: string | null;
+      /** Rescheduled From Id */
+      rescheduled_from_id: string | null;
+      /**
+       * Rescheduled From Time
+       * @description HH:MM of the hearing it was moved from
+       */
+      rescheduled_from_time: string | null;
+      /** Rescheduled To Date */
+      rescheduled_to_date: string | null;
+      /** Rescheduled To Id */
+      rescheduled_to_id: string | null;
+      /** Rescheduled To Time */
+      rescheduled_to_time: string | null;
+      /**
+       * Respondent Advocates
+       * @description Active ones, copied when scheduled
+       */
+      respondent_advocates: string[];
+      /**
+       * Start Time
+       * @description HH:MM
+       */
+      start_time: string;
+      /**
+       * Status
+       * @default scheduled
+       * @enum {string}
+       */
+      status: "scheduled" | "rescheduled";
+    };
+    /**
+     * HearingReschedule
+     * @description Moves a hearing to a new date and time; the earlier one is kept, marked rescheduled.
+     */
+    HearingReschedule: {
+      /**
+       * Hearing Date
+       * Format: date
+       */
+      hearing_date: string;
+      /**
+       * Reason
+       * @default
+       */
+      reason: string;
+      /** Start Time */
+      start_time: string;
+    };
+    /**
+     * HearingUpdate
+     * @description What can change on a scheduled hearing. The case stays (delete and schedule again to
+     *     change it); the date and time move with Reschedule, which keeps the old date in the record.
+     */
+    HearingUpdate: {
+      /**
+       * Causelist Type
+       * @enum {string}
+       */
+      causelist_type: "Miscellaneous" | "Regular" | "Single Judge" | "Chamber" | "Review/Curative";
+      /** Court No */
+      court_no: string;
+      /** Duration Minutes */
+      duration_minutes: number;
+      /** Judge Ids */
+      judge_ids: string[];
+      /**
+       * Lead Judge Id
+       * @description The presiding judge: one of judge_ids
+       */
+      lead_judge_id?: string | null;
+      /**
+       * Start Time
+       * @description 24-hour HH:MM
+       */
+      start_time: string;
     };
     /** JobError */
     JobError: {
@@ -1209,6 +2210,164 @@ export interface components {
       type: "embed_document" | "embed_pending" | "reembed_all" | "analyze_judgement";
       /** Updated At */
       updated_at: string;
+    };
+    /**
+     * JoinInfo
+     * @description The hearing page for its bench and advocates (signed in; recognised by email).
+     */
+    JoinInfo: {
+      /**
+       * Bench
+       * @description The judges on the bench, Lead Judge first
+       */
+      bench: string[];
+      /** Case Id */
+      case_id: string | null;
+      /**
+       * Case Name
+       * @default
+       */
+      case_name: string;
+      /** Case No */
+      case_no: string;
+      /**
+       * Court
+       * @default
+       */
+      court: string;
+      /** Court No */
+      court_no: string;
+      /** Ended At */
+      ended_at: string | null;
+      /** Hearing Date */
+      hearing_date: string;
+      /**
+       * Joined
+       * @description Names already joined
+       */
+      joined: string[];
+      /**
+       * Lead Judge
+       * @default
+       */
+      lead_judge: string;
+      /**
+       * Live Dictation Model Label
+       * @description The enabled Live Transcribe model (Dictate with it, charged to the Lead Judge)
+       */
+      live_dictation_model_label: string | null;
+      /** @description You, as recognised by your sign-in email */
+      me: components["schemas"]["Participant"];
+      /** Petitioner Advocates */
+      petitioner_advocates: string[];
+      /** Respondent Advocates */
+      respondent_advocates: string[];
+      /** Start Time */
+      start_time: string;
+    };
+    /**
+     * JudgeCreate
+     * @description Name and court are required; dates, when given, must run birth < appointment <= retirement.
+     */
+    JudgeCreate: {
+      /**
+       * About
+       * @default
+       */
+      about: string;
+      /**
+       * Court
+       * @enum {string}
+       */
+      court: "Supreme Court" | "High Court" | "District Court";
+      /** Date Of Appointment */
+      date_of_appointment?: string | null;
+      /** Date Of Birth */
+      date_of_birth?: string | null;
+      /** Date Of Retirement */
+      date_of_retirement?: string | null;
+      /**
+       * Email
+       * @description The judge's sign-in email: Court Room shows their hearings as Lead Judge
+       * @default
+       */
+      email: string;
+      /**
+       * Is Chief Justice
+       * @default false
+       */
+      is_chief_justice: boolean;
+      /** Name */
+      name: string;
+    };
+    /** JudgeRead */
+    JudgeRead: {
+      /**
+       * About
+       * @default
+       */
+      about: string;
+      /** Court */
+      court: string;
+      /** Created At */
+      created_at: string | null;
+      /** Date Of Appointment */
+      date_of_appointment: string | null;
+      /** Date Of Birth */
+      date_of_birth: string | null;
+      /** Date Of Retirement */
+      date_of_retirement: string | null;
+      /**
+       * Email
+       * @default
+       */
+      email: string;
+      /** Id */
+      id: string;
+      /**
+       * Is Chief Justice
+       * @default false
+       */
+      is_chief_justice: boolean;
+      /** Name */
+      name: string;
+      /** Updated At */
+      updated_at: string | null;
+    };
+    /**
+     * JudgeUpdate
+     * @description Editing a judge.
+     */
+    JudgeUpdate: {
+      /**
+       * About
+       * @default
+       */
+      about: string;
+      /**
+       * Court
+       * @enum {string}
+       */
+      court: "Supreme Court" | "High Court" | "District Court";
+      /** Date Of Appointment */
+      date_of_appointment?: string | null;
+      /** Date Of Birth */
+      date_of_birth?: string | null;
+      /** Date Of Retirement */
+      date_of_retirement?: string | null;
+      /**
+       * Email
+       * @description The judge's sign-in email: Court Room shows their hearings as Lead Judge
+       * @default
+       */
+      email: string;
+      /**
+       * Is Chief Justice
+       * @default false
+       */
+      is_chief_justice: boolean;
+      /** Name */
+      name: string;
     };
     /** JudgementRead */
     JudgementRead: {
@@ -1340,10 +2499,56 @@ export interface components {
        */
       state: string;
     };
+    /**
+     * MaterialRead
+     * @description How much material the chosen folders hold, and what Automatic will do with it.
+     */
+    MaterialRead: {
+      /**
+       * Automatic Sends
+       * @description What Automatic does with this material: all or search
+       */
+      automatic_sends: string;
+      /** Document Count */
+      document_count: number;
+      /** Send All Max Chars */
+      send_all_max_chars: number;
+      /** Send All Under Chars */
+      send_all_under_chars: number;
+      /**
+       * Summary Count
+       * @description Saved summaries (what 'from Summary' searches)
+       * @default 0
+       */
+      summary_count: number;
+      /** Total Chars */
+      total_chars: number;
+      /**
+       * Uncounted Count
+       * @description Documents whose size isn't known (couldn't be read)
+       */
+      uncounted_count: number;
+      /**
+       * Unsummarized Count
+       * @description Documents with no saved summary
+       * @default 0
+       */
+      unsummarized_count: number;
+    };
     /** MetaRead */
     MetaRead: {
+      /**
+       * Analysis Passage Count
+       * @description Related passages Analyze Judgement adds to the judgement
+       */
+      analysis_passage_count: number;
       /** Audio Max Bytes */
       audio_max_bytes: number;
+      /**
+       * Causelist Types
+       * @description Roster: the cause list a hearing is on
+       */
+      causelist_types: string[];
       chunk_count: components["schemas"]["RangeRead"];
       /** @description Chunking settings: overlap; must be below the size */
       chunk_overlap_chars: components["schemas"]["RangeRead"];
@@ -1355,11 +2560,25 @@ export interface components {
       courts: string[];
       /** Default Model Id */
       default_model_id: string;
+      /**
+       * Filed By Categories
+       * @description Folders whose uploads record who filed them
+       */
+      filed_by_categories: string[];
+      /** @description Roster: how long a hearing is set down for */
+      hearing_duration_minutes: components["schemas"]["RangeRead"];
       /** Judgement Category */
       judgement_category: string;
       max_output_tokens: components["schemas"]["RangeRead"];
+      mmr_variety: components["schemas"]["RangeRead"];
       /** Models */
       models: components["schemas"]["ModelRead"][];
+      /**
+       * Read Pages Models
+       * @description Enabled Read Pages models for Chunking settings -> 'Read pages with'
+       * @default []
+       */
+      read_pages_models: components["schemas"]["ModelRead"][];
       /**
        * Rerank Models
        * @description Enabled Rank models for 'Rank passages with'
@@ -1367,6 +2586,11 @@ export interface components {
       rerank_models: components["schemas"]["ModelRead"][];
       /** Short Case Name Max Chars */
       short_case_name_max_chars: number;
+      /**
+       * Transcribe Model Label
+       * @description The enabled Transcribe model; None: recordings go to OpenAI Whisper
+       */
+      transcribe_model_label: string | null;
       /** Upload Max Bytes */
       upload_max_bytes: number;
     };
@@ -1399,7 +2623,7 @@ export interface components {
        * @description chat: the model picker; rerank (shown as Rank): Retrieval settings -> Rank passages with
        * @enum {string}
        */
-      model_type: "chat" | "embed" | "rerank";
+      model_type: "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages";
       /**
        * Pricing
        * @description Per-token lines (billing per_token)
@@ -1445,7 +2669,7 @@ export interface components {
        * Model Type
        * @enum {string}
        */
-      model_type: "chat" | "embed" | "rerank";
+      model_type: "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages";
       /**
        * Pricing
        * @description Per-token lines, oldest first (billing per_token)
@@ -1524,7 +2748,7 @@ export interface components {
        * @description chat: the model picker; rerank (shown as Rank): Retrieval settings -> Rank passages with
        * @enum {string}
        */
-      model_type: "chat" | "embed" | "rerank";
+      model_type: "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages";
       /**
        * Pricing
        * @description Per-token lines (billing per_token)
@@ -1570,6 +2794,59 @@ export interface components {
       items: components["schemas"]["TurnRead"][];
       /** Next Cursor */
       next_cursor: string | null;
+    };
+    /**
+     * Participant
+     * @description Who the signed-in account is in this hearing: a judge on the bench or an advocate.
+     */
+    Participant: {
+      /** Name */
+      name: string;
+      /**
+       * Side
+       * @enum {string}
+       */
+      side: "bench" | "petitioner" | "respondent";
+    };
+    /**
+     * PassageRead
+     * @description One passage the search found for an answer, with the scores that placed it.
+     */
+    PassageRead: {
+      /** Category */
+      category: string;
+      /**
+       * Citation Number
+       * @description Its [n] in the answer when sent; None: not sent
+       */
+      citation_number: number | null;
+      /** Filename */
+      filename: string;
+      /**
+       * Mmr Order
+       * @description MMR's pick order (search type MMR only)
+       */
+      mmr_order: number | null;
+      /**
+       * Position
+       * @description Its place in the search results (1 = most similar)
+       */
+      position: number;
+      /**
+       * Rerank Score
+       * @description The reranker's relevance score
+       */
+      rerank_score: number | null;
+      /**
+       * Similarity
+       * @description Cosine similarity to the question
+       */
+      similarity: number | null;
+      /**
+       * Text
+       * @description The passage, cut to TURN_PASSAGE_MAX_CHARS
+       */
+      text: string;
     };
     /** PaymentFailure */
     PaymentFailure: {
@@ -1707,10 +2984,38 @@ export interface components {
       /** Output Usd Per Million Tokens */
       output_usd_per_million_tokens: number;
     };
+    /**
+     * ProceedingPeopleUpdate
+     * @description Who was in a court proceeding: judges (Judges master) and each side's advocates (the case's).
+     */
+    ProceedingPeopleUpdate: {
+      /**
+       * Hearing Date
+       * @description None: read from the document's text
+       */
+      hearing_date?: string | null;
+      /** Judges */
+      judges?: string[];
+      /** Petitioner Advocates */
+      petitioner_advocates?: string[];
+      /** Respondent Advocates */
+      respondent_advocates?: string[];
+    };
     /** ProfileUpdate */
     ProfileUpdate: {
       /** Full Name */
       full_name: string;
+    };
+    /** PromptMessage */
+    PromptMessage: {
+      /** Content */
+      content: string;
+      /**
+       * Role
+       * @description system: instructions; human/ai: the turns
+       * @enum {string}
+       */
+      role: "system" | "human" | "ai";
     };
     /** RangeRead */
     RangeRead: {
@@ -1720,6 +3025,142 @@ export interface components {
       max: number;
       /** Min */
       min: number;
+    };
+    /**
+     * RetrievalSettingsCreate
+     * @description Retrieval settings (Ask AI, and the Court Room's AI, where the Lead Judge sets them for the hearing).
+     */
+    RetrievalSettingsCreate: {
+      /**
+       * Chunk Count
+       * @description Passages sent to the model (Chunks pulled per Query)
+       * @default 8
+       */
+      chunk_count: number;
+      /**
+       * Material Mode
+       * @description One of auto, search, summaries. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries
+       * @default auto
+       */
+      material_mode: string;
+      /**
+       * Max Output Tokens
+       * @description Longest answer; capped by the model's own output limit
+       * @default 2048
+       */
+      max_output_tokens: number;
+      /**
+       * Mmr Variety
+       * @description MMR only: 0 = relevance only, 100 = as varied as possible (lambda_mult = 1 - variety/100)
+       * @default 50
+       */
+      mmr_variety: number;
+      /**
+       * Rerank Model Id
+       * @description A Rank model that reorders the passages; empty: similarity order
+       */
+      rerank_model_id?: string | null;
+      /**
+       * Search Type
+       * @description One of similarity, mmr. similarity: the closest chunks; mmr: close to the question but unlike each other
+       * @default similarity
+       */
+      search_type: string;
+    };
+    /**
+     * RetrievalSettingsRead
+     * @description The settings as saved (e.g. on a hearing).
+     */
+    RetrievalSettingsRead: {
+      /**
+       * Chunk Count
+       * @description Passages sent to the model (Chunks pulled per Query)
+       * @default 8
+       */
+      chunk_count: number;
+      /**
+       * Material Mode
+       * @description One of auto, search, summaries. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries
+       * @default auto
+       */
+      material_mode: string;
+      /**
+       * Max Output Tokens
+       * @description Longest answer; capped by the model's own output limit
+       * @default 2048
+       */
+      max_output_tokens: number;
+      /**
+       * Mmr Variety
+       * @description MMR only: 0 = relevance only, 100 = as varied as possible (lambda_mult = 1 - variety/100)
+       * @default 50
+       */
+      mmr_variety: number;
+      /**
+       * Rerank Model Id
+       * @description A Rank model that reorders the passages; empty: similarity order
+       */
+      rerank_model_id?: string | null;
+      /**
+       * Search Type
+       * @description One of similarity, mmr. similarity: the closest chunks; mmr: close to the question but unlike each other
+       * @default similarity
+       */
+      search_type: string;
+    };
+    /**
+     * RetrievalUsed
+     * @description The retrieval settings an answer was made with (LangChain §5.11): to compare and reproduce.
+     *     When everything was sent (material_sent "all") there was no search: the search fields are empty.
+     */
+    RetrievalUsed: {
+      /** Chunk Count */
+      chunk_count: number | null;
+      /**
+       * Material Chars
+       * @description Characters in the chosen folders' documents
+       */
+      material_chars: number | null;
+      /**
+       * Material Mode
+       * @description The choice: auto, search or summaries (all: older)
+       * @default search
+       */
+      material_mode: string;
+      /**
+       * Material Sent
+       * @description What happened: all (no search), search, or summaries (searched summaries only)
+       * @default search
+       */
+      material_sent: string;
+      /** Mmr Variety */
+      mmr_variety: number | null;
+      /** Rerank Model Id */
+      rerank_model_id: string | null;
+      /** Rerank Model Label */
+      rerank_model_label: string | null;
+      /**
+       * Rerank Pool Count
+       * @description Passages the reranker chose from
+       */
+      rerank_pool_count: number | null;
+      /** Search Type */
+      search_type: string | null;
+      /**
+       * Searched Count
+       * @description Candidates fetched from the indexes
+       */
+      searched_count: number | null;
+      /**
+       * Sent Chars
+       * @description Characters sent when everything was sent
+       */
+      sent_chars: number | null;
+      /**
+       * Summary Count
+       * @description Saved summaries searched (summaries only)
+       */
+      summary_count: number | null;
     };
     /**
      * SearchPriceRate
@@ -1780,6 +3221,154 @@ export interface components {
       id: string;
       /** Name */
       name: string;
+    };
+    /** SummaryCreate */
+    SummaryCreate: {
+      /** Model Id */
+      model_id: string;
+    };
+    /**
+     * SummaryPromptCall
+     * @description One model call behind a summary: its prompt as sent (document text cut for viewing).
+     */
+    "SummaryPromptCall-Input": {
+      /**
+       * Is Truncated
+       * @description Cut to SUMMARY_PROMPT_VIEW_MAX_CHARS for viewing
+       * @default false
+       */
+      is_truncated: boolean;
+      /**
+       * Label
+       * @description The document / Part 2 of 5 of the document / The overview
+       */
+      label: string;
+      /** Messages */
+      messages: components["schemas"]["PromptMessage"][];
+    };
+    /**
+     * SummaryPromptCall
+     * @description One model call behind a summary: its prompt as sent (document text cut for viewing).
+     */
+    "SummaryPromptCall-Output": {
+      /**
+       * Is Truncated
+       * @description Cut to SUMMARY_PROMPT_VIEW_MAX_CHARS for viewing
+       * @default false
+       */
+      is_truncated: boolean;
+      /**
+       * Label
+       * @description The document / Part 2 of 5 of the document / The overview
+       */
+      label: string;
+      /** Messages */
+      messages: components["schemas"]["PromptMessage"][];
+    };
+    /**
+     * SummaryPromptRead
+     * @description A saved summary's prompt: each model call, in order.
+     */
+    SummaryPromptRead: {
+      /** Calls */
+      calls: components["schemas"]["SummaryPromptCall-Output"][];
+      /** Filename */
+      filename: string;
+    };
+    /**
+     * SummaryRead
+     * @description A summary of one document. Not saved: copy it if you want to keep it.
+     */
+    SummaryRead: {
+      /** Cost Micro Usd */
+      cost_micro_usd: number;
+      /**
+       * Document Chars
+       * @description Characters in the document's text
+       */
+      document_chars: number;
+      /** Filename */
+      filename: string;
+      /** Input Tokens */
+      input_tokens: number;
+      /**
+       * Is Cut Off
+       * @description The summary reached its limit and may end mid-sentence
+       */
+      is_cut_off: boolean;
+      /**
+       * Max Output Tokens
+       * @description Each part's limit: SUMMARY_PART_MAX_OUTPUT_TOKENS, within the model's own
+       */
+      max_output_tokens: number;
+      /** Model Label */
+      model_label: string;
+      /** Output Tokens */
+      output_tokens: number;
+      /**
+       * Part Count
+       * @description Parts the document was written up in (1: a short document)
+       * @default 1
+       */
+      part_count: number;
+      /**
+       * Prompt
+       * @description Each model call's prompt, in order
+       */
+      prompt: components["schemas"]["SummaryPromptCall-Output"][];
+      /**
+       * Sent Chars
+       * @description Characters summarised (less when a very long document was cut)
+       */
+      sent_chars: number;
+      /** Summary */
+      summary: string;
+      /**
+       * Thinking Label
+       * @description The thinking level used: its name, "model's default" (no levels set) or "none"
+       */
+      thinking_label: string;
+      /** Warnings */
+      warnings: string[];
+    };
+    /**
+     * SummarySave
+     * @description Save a summary as a text document under its original (and embed it), with its prompt.
+     */
+    SummarySave: {
+      /**
+       * Chunk Overlap Chars
+       * @description Characters shared by neighbouring chunks; must be less than chunk_size_chars
+       */
+      chunk_overlap_chars?: number;
+      /**
+       * Chunk Size Chars
+       * @description Characters per chunk
+       */
+      chunk_size_chars?: number;
+      /**
+       * Model Label
+       * @default
+       */
+      model_label: string;
+      /**
+       * Prompt
+       * @description The prompt it was written with (from the summary), kept for its Prompt button
+       */
+      prompt?: components["schemas"]["SummaryPromptCall-Input"][];
+      /**
+       * Read Model Id
+       * @description The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one
+       */
+      read_model_id?: string | null;
+      /** Summary */
+      summary: string;
+      /**
+       * Thinking Label
+       * @description e.g. Low, none
+       * @default
+       */
+      thinking_label: string;
     };
     /** ThinkingLevelItem */
     ThinkingLevelItem: {
@@ -1872,11 +3461,27 @@ export interface components {
       chunk_size_chars?: number;
       /** Label */
       label: string;
+      /**
+       * Read Model Id
+       * @description The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one
+       */
+      read_model_id?: string | null;
       /** Text */
       text: string;
     };
     /** TranscriptionRead */
     TranscriptionRead: {
+      /**
+       * Has Speakers
+       * @description Written as 'Speaker 1: ...' paragraphs
+       * @default false
+       */
+      has_speakers: boolean;
+      /**
+       * Model Label
+       * @description The model that transcribed it
+       */
+      model_label: string;
       /** Text */
       text: string;
     };
@@ -1891,11 +3496,23 @@ export interface components {
        */
       chunk_count: number;
       /**
+       * Material Mode
+       * @description One of auto, search, summaries. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries
+       * @default auto
+       */
+      material_mode: string;
+      /**
        * Max Output Tokens
        * @description Longest answer; capped by the model's own output limit
        * @default 2048
        */
       max_output_tokens: number;
+      /**
+       * Mmr Variety
+       * @description MMR only: 0 = relevance only, 100 = as varied as possible (lambda_mult = 1 - variety/100)
+       * @default 50
+       */
+      mmr_variety: number;
       /** Model Id */
       model_id: string;
       /** Question */
@@ -1905,6 +3522,12 @@ export interface components {
        * @description A Rank model that reorders the passages; empty: similarity order
        */
       rerank_model_id?: string | null;
+      /**
+       * Search Type
+       * @description One of similarity, mmr. similarity: the closest chunks; mmr: close to the question but unlike each other
+       * @default similarity
+       */
+      search_type: string;
       /**
        * Thinking Level
        * @description A level name of the model; empty: the model's own default
@@ -1917,6 +3540,46 @@ export interface components {
        */
       turn_id: string;
     };
+    /**
+     * TurnPassagesRead
+     * @description Every passage found for one answer, in search order.
+     */
+    TurnPassagesRead: {
+      /** Items */
+      items: components["schemas"]["PassageRead"][];
+      /**
+       * Material Sent
+       * @description all: everything was sent, no search
+       * @default search
+       */
+      material_sent: string;
+      /** Mmr Variety */
+      mmr_variety: number | null;
+      /**
+       * Rank Warning
+       * @description Why ranking failed (search order was kept)
+       */
+      rank_warning: string | null;
+      /** Rerank Model Label */
+      rerank_model_label: string | null;
+      /** Search Type */
+      search_type: string | null;
+    };
+    /**
+     * TurnPromptRead
+     * @description The prompt sent to the model for one answer: instructions, earlier questions and
+     *     answers (as history), then case details, retrieved passages and the question.
+     */
+    TurnPromptRead: {
+      /**
+       * Is Truncated
+       * @description Cut to fit storage (very long context)
+       * @default false
+       */
+      is_truncated: boolean;
+      /** Messages */
+      messages: components["schemas"]["PromptMessage"][];
+    };
     /** TurnRead */
     TurnRead: {
       /** Answer */
@@ -1925,6 +3588,18 @@ export interface components {
       answered_at: string | null;
       /** Created At */
       created_at: string;
+      /**
+       * Has Passages
+       * @description Every passage found was kept (answers from Dec 8, 2026)
+       * @default false
+       */
+      has_passages: boolean;
+      /**
+       * Has Prompt
+       * @description The prompt sent was kept (answers from Dec 2026 on)
+       * @default false
+       */
+      has_prompt: boolean;
       /** Id */
       id: string;
       /**
@@ -1938,6 +3613,8 @@ export interface components {
       model_label: string | null;
       /** Question */
       question: string;
+      /** @description Settings used (answers from Dec 2026 on) */
+      retrieval: components["schemas"]["RetrievalUsed"] | null;
       /** Sources */
       sources: components["schemas"]["SourceRead"][];
     };
@@ -2474,6 +4151,42 @@ export interface operations {
       };
     };
   };
+  update_proceeding_people_api_v1_cases__case_id__documents_court_proceedings__filename__people_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        filename: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ProceedingPeopleUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   download_document_api_v1_cases__case_id__documents__category___filename__get: {
     parameters: {
       query?: never;
@@ -2536,6 +4249,39 @@ export interface operations {
       };
     };
   };
+  download_cleaned_document_api_v1_cases__case_id__documents__category___filename__cleaned_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        category: string;
+        filename: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/pdf": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   embed_document_api_v1_cases__case_id__documents__category___filename__embedding_post: {
     parameters: {
       query?: never;
@@ -2562,6 +4308,152 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["JobRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  update_filed_by_api_v1_cases__case_id__documents__category___filename__filed_by_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        category: string;
+        filename: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FiledByUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_summary_prompt_api_v1_cases__case_id__documents__category___filename__prompt_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        category: string;
+        filename: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SummaryPromptRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  summarize_document_api_v1_cases__case_id__documents__category___filename__summary_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        category: string;
+        filename: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SummaryCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SummaryRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  save_summary_api_v1_cases__case_id__documents__category___filename__summary_save_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "Idempotency-Key"?: string | null;
+      };
+      path: {
+        category: string;
+        filename: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SummarySave"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentUploadRead"];
         };
       };
       /** @description Validation Error */
@@ -2849,9 +4741,11 @@ export interface operations {
       };
     };
   };
-  delete_turns_api_v1_cases__case_id__turns_delete: {
+  get_material_api_v1_cases__case_id__turns_material_get: {
     parameters: {
-      query?: never;
+      query: {
+        categories: string[];
+      };
       header?: never;
       path: {
         case_id: string;
@@ -2861,11 +4755,13 @@ export interface operations {
     requestBody?: never;
     responses: {
       /** @description Successful Response */
-      204: {
+      200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          "application/json": components["schemas"]["MaterialRead"];
+        };
       };
       /** @description Validation Error */
       422: {
@@ -2941,6 +4837,38 @@ export interface operations {
       };
     };
   };
+  get_passages_api_v1_cases__case_id__turns__turn_id__passages_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        turn_id: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TurnPassagesRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   get_turn_pdf_api_v1_cases__case_id__turns__turn_id__pdf_get: {
     parameters: {
       query?: never;
@@ -2960,6 +4888,38 @@ export interface operations {
         };
         content: {
           "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_turn_prompt_api_v1_cases__case_id__turns__turn_id__prompt_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        turn_id: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TurnPromptRead"];
         };
       };
       /** @description Validation Error */
@@ -3022,6 +4982,123 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_hearing_api_v1_court_room_hearings__hearing_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        hearing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtRoomHearing"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  end_hearing_api_v1_court_room_hearings__hearing_id__end_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        hearing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtArguments"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  save_retrieval_api_v1_court_room_hearings__hearing_id__retrieval_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        hearing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RetrievalSettingsCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RetrievalSettingsRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_today_api_v1_court_room_today_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtRoomToday"];
         };
       };
     };
@@ -3098,6 +5175,442 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["JobRead"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_join_info_api_v1_join__token__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JoinInfo"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  join_hearing_api_v1_join__token__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JoinInfo"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_arguments_api_v1_join__token__arguments_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtArguments"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_argument_api_v1_join__token__arguments_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_add_argument_api_v1_join__token__arguments_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtArguments"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_argument_audio_api_v1_join__token__arguments__argument_id__audio_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        argument_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_documents_api_v1_join__token__documents_get: {
+    parameters: {
+      query: {
+        category: string;
+      };
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentRead"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  download_document_api_v1_join__token__documents__category___filename__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        category: string;
+        filename: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_folders_api_v1_join__token__folders_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FolderRead"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_messages_api_v1_join__token__messages_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtMessage"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  ask_api_v1_join__token__messages_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CourtMessageCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtMessage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_judges_api_v1_judges_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JudgeRead"][];
+        };
+      };
+    };
+  };
+  add_judge_api_v1_judges_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["JudgeCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JudgeRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  update_judge_api_v1_judges__judge_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        judge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["JudgeUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JudgeRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_judge_api_v1_judges__judge_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        judge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {
@@ -3706,6 +6219,174 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PaymentRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_hearings_api_v1_roster_get: {
+    parameters: {
+      query?: {
+        /** @description YYYY-MM */
+        month?: string | null;
+        /** @description YYYY-MM-DD */
+        date?: string | null;
+        /** @description A saved case's id */
+        case_id?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HearingRead"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  schedule_hearing_api_v1_roster_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HearingCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HearingRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  update_hearing_api_v1_roster__hearing_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        hearing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HearingUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HearingRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_hearing_api_v1_roster__hearing_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        hearing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  reschedule_hearing_api_v1_roster__hearing_id__reschedule_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        hearing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HearingReschedule"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HearingRead"];
         };
       };
       /** @description Validation Error */

@@ -5,6 +5,7 @@ import { readSseJson } from "@/shared/lib/sse";
 import { userKeys } from "@/features/users/hooks";
 import { turnsApi } from "./api";
 import type { PendingTurn, StreamEvent } from "./types";
+import type { MaterialMode } from "@/features/preferences/preferencesContext";
 
 export const turnKeys = { list: (caseId: string) => ["turns", caseId] as const };
 
@@ -26,14 +27,6 @@ export function useDeleteTurn(caseId: string) {
   });
 }
 
-export function useDeleteTurns(caseId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => turnsApi.deleteAll(caseId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: turnKeys.list(caseId) }),
-  });
-}
-
 export type AskInput = {
   question: string;
   modelId: string;
@@ -41,6 +34,9 @@ export type AskInput = {
   categories: string[];
   chunkCount: number;
   rerankModelId: string | null;
+  materialMode: MaterialMode;
+  searchType: "similarity" | "mmr";
+  mmrVariety: number;
   maxOutputTokens: number;
 };
 
@@ -84,6 +80,9 @@ export function useTurnStream(caseId: string) {
             categories: input.categories,
             chunk_count: input.chunkCount,
             rerank_model_id: input.rerankModelId,
+            material_mode: input.materialMode,
+            search_type: input.searchType,
+            mmr_variety: input.mmrVariety,
             max_output_tokens: input.maxOutputTokens,
           },
           abortController.signal,

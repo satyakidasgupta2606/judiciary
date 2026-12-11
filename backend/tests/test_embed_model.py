@@ -177,3 +177,33 @@ async def test_other_gemini_embedding_models_get_task_types_and_plain_text(monke
     await embedder.embed_query("Article 14?")
     assert documents.documents == ["Section 21"] and queries.queries == ["Article 14?"]
     assert config.EMBED_INSTRUCTION_MODEL_PREFIXES == ("gemini-embedding-2",)
+
+
+async def test_re_embedding_one_legacy_document_does_not_mark_the_others_embedded(
+    client: AsyncClient, case: dict[str, Any], services: Any
+) -> None:
+    """The re-embed icon on one row: it starts the folder's index afresh with the new model.
+    The other documents' old records name no model; they must not borrow the new index's
+    model and show "Embedded" when they are no longer in the index."""
+    services.embedders.use(FakeEmbedder(EMBEDDING_DIMENSIONS, "gemini-embedding-001"))
+    names = ("Day 26.pdf", "Day 27.pdf", "Day 28.pdf")
+    for name in names:
+        await wait_job(client, (await upload(client, "acts", name, ACT_LINES))["job"]["id"])
+    for name in names:  # records from before the model was stored on them
+        doc_ref = services.db.collection("documents").document(f"{CASE_ID}__acts__{name}")
+        record = (await doc_ref.get()).to_dict()
+        record.pop("embedding_model")
+        await doc_ref.set(record)
+
+    services.embedders.use(FakeEmbedder(EMBEDDING_DIMENSIONS, "gemini-embedding-2"))
+    assert set((await _statuses(client, "acts")).values()) == {"outdated"}
+    job = await wait_job(client, (await client.post(f"{BASE_PATH}/documents/acts/Day 26.pdf/embedding")).json()["id"])
+    assert job["status"] == "done"
+    assert services.embedders.embedder.titles == ["Day 26.pdf"]  # only the one document was embedded
+    assert await _statuses(client, "acts") == {
+        "Day 26.pdf": "embedded",
+        "Day 27.pdf": "outdated",
+        "Day 28.pdf": "outdated",
+    }
+    manage = (await client.get(f"{BASE_PATH}/document-embeddings")).json()
+    assert (manage["embedded_count"], manage["pending_count"]) == (1, 2)

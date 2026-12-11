@@ -120,8 +120,59 @@ UPLOAD_MAX_BYTES: int = 50 * 1024 * 1024
 AUDIO_MAX_BYTES: int = 25 * 1024 * 1024  # Whisper's own limit
 CONTENT_TYPES: dict[str, str] = {".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8"}
 PDF_MAGIC_BYTES: bytes = b"%PDF-"
-NO_TEXT_MESSAGE: str = "No text could be extracted (scanned PDFs are not supported: there is no OCR)."
-TRANSCRIPTION_MODEL: str = "whisper-1"
+NO_TEXT_MESSAGE: str = (
+    "No text could be extracted. If it is scanned, choose a model under Chunking settings -> Read pages with "
+    "and embed it again."
+)
+TRANSCRIPTION_MODEL: str = "whisper-1"  # used when no Transcribe model is enabled in the master (not charged)
+# Reading PDF pages that are images (scanned annexures, photos, handwritten Hindi minutes) or whose
+# text layer is garbled (a scanner's text over stamps, old non-Unicode Hindi fonts like Kruti Dev):
+# on embedding, each such page is rendered at READ_PAGES_DPI and sent to the enabled Read Pages
+# model, which transcribes it (Indian languages in their own script, with an English translation)
+# and describes photos and charts. The result, with "[Page n]" markers, is kept as the document's
+# text for embedding, summaries and Ask AI, so pages are read once. Charged to whoever embeds.
+READ_PAGES_MIN_IMAGE_COVERAGE: float = 0.5  # pictures cover this much of the page: a scan or a photo page
+READ_PAGES_MIN_LETTERS: int = 80  # fewer letters than this (stamped page numbers aside): an image page
+READ_PAGES_MIN_LETTER_RATIO: float = 0.6  # letters among non-space characters below this: garbled
+READ_PAGES_MAX_CONSONANT_WORD_RATIO: float = 0.35  # Latin words with no vowel above this: an old Hindi font
+READ_PAGES_DPI: int = 150
+READ_PAGES_CONCURRENCY: int = 8
+READ_PAGES_MAX_PAGES: int = 1_000
+READ_PAGES_MAX_OUTPUT_TOKENS: int = 4_000
+READ_PAGES_TIMEOUT_SECONDS: float = 180.0
+# A page the model returns nothing for is asked again; still nothing, its own text is kept with a
+# note, the rest of the document goes on, and embedding again retries just those pages.
+READ_PAGES_ATTEMPTS: int = 2
+# The cleaned PDF (Documents -> Download -> Cleaned PDF): the text that is embedded and summarized,
+# one original page per page, built when first downloaded and kept until the text changes.
+READ_PAGES_NONE: str = "none"  # Chunking settings -> Read pages with: no model (the text layer as it is)
+CLEANED_PDF_MARGIN_MM: float = 18.0
+CLEANED_PDF_TITLE_PT: int = 15
+CLEANED_PDF_HEADING_PT: int = 11
+CLEANED_PDF_BODY_PT: int = 11
+CLEANED_PDF_NOTE_PT: int = 9
+# PDF annotation types that are notes written on a page (pen ink, typed notes, stamps): such a
+# page is read as an image, so the notes are written out with the page.
+READ_PAGES_NOTE_ANNOTATIONS: tuple[str, ...] = ("FPDF_ANNOT_INK", "FPDF_ANNOT_FREETEXT", "FPDF_ANNOT_STAMP")
+# Gemini 3.5 Transcribe. Google bills audio at 25 tokens per second; the text out as output tokens.
+AUDIO_TOKENS_PER_SECOND: int = 25
+# Gemini 3.5 Transcribe (file and live) is offered under the v1beta API only; google-genai uses
+# v1 unless told otherwise, which answers 404 "model not found".
+GEMINI_SPEECH_API_VERSION: str = "v1beta"
+# The case's judges, advocates and parties, sent as custom vocabulary so names come out right
+# (Google: up to 1,000 terms, best results around 100). Not sent with speaker labels (unsupported).
+TRANSCRIBE_VOCABULARY_MAX_COUNT: int = 100
+# Indian English and Hindi; the model still follows a switch between them mid-sentence.
+TRANSCRIBE_LANGUAGE_CODES: tuple[str, ...] = ("en-IN", "hi-IN")
+TRANSCRIBE_SPEAKER_LABEL: str = "Speaker {number}"  # "spk_2" is written "Speaker 2: ..."
+# Court Room -> Dictate with Gemini live: 16 kHz 16-bit mono PCM through the server, which meters it.
+LIVE_DICTATION_SAMPLE_RATE: int = 16_000
+LIVE_DICTATION_BYTES_PER_SECOND: int = LIVE_DICTATION_SAMPLE_RATE * 2
+LIVE_DICTATION_MAX_SECONDS: int = 30 * 60  # one dictation; the microphone stops after this
+LIVE_SESSION_MAX_SECONDS: int = 9 * 60  # Google ends a live session at 10 minutes: start a new one before
+LIVE_DICTATION_FRAME_MAX_BYTES: int = 64 * 1024  # one audio message from the browser (~2 s)
+LIVE_DICTATION_AUTH_TIMEOUT_SECONDS: float = 10.0  # the browser's first message signs it in
+LIVE_DICTATION_FINISH_TIMEOUT_SECONDS: float = 3.0  # after Stop, wait this long at most for the last words
 TRANSCRIPTION_TIMEOUT_SECONDS: float = 300.0
 ALLOWED_AUDIO_TYPES: frozenset[str] = frozenset(
     {
@@ -151,8 +202,19 @@ TRANSCRIPT_TEXT_MAX_CHARS: int = 500_000
 LLM_TIMEOUT_SECONDS: float = 120.0
 LLM_MAX_RETRIES: int = 2  # the ONE retry layer for model calls (client-level)
 LLM_REQUESTS_PER_MINUTE: int = 10  # per user, per process
+# The prompt kept for each answer (Ask AI -> Prompt) is cut to this, to stay well inside a
+# Firestore document (1 MiB; Indian-language text takes up to 3 bytes a character).
+TURN_PROMPT_MAX_CHARS: int = 300_000
+# The Passages view of an answer: every passage the search found, with its scores. Kept apart
+# from the answer (like the prompt), at most this many, each cut to this length.
+TURN_PASSAGES_MAX_COUNT: int = 400
+TURN_PASSAGE_MAX_CHARS: int = 2_000
+# Earlier questions and answers sent with each Ask AI question, as conversation history.
+# 0: none. Each question is answered on its own, from the passages found for it; the answers
+# are still saved and listed. Raise it (e.g. 50, with CHAT_HISTORY_MAX_TOKENS) for follow-ups
+# like "and the second ground?" to work.
+CHAT_HISTORY_MAX_TURNS: int = 0
 CHAT_HISTORY_MAX_TOKENS: int = 12_000
-CHAT_HISTORY_MAX_TURNS: int = 50
 ANALYSIS_MAP_MAX_OUTPUT_TOKENS: int = 2048
 ANALYSIS_MAP_CONCURRENCY: int = 4
 # "Max Token" (Retrieval settings): the longest answer one call may write, for Ask AI and the
@@ -163,6 +225,7 @@ MAX_OUTPUT_TOKENS_DEFAULT: int = 2048
 # Temperatures, set deliberately per step (drafting vs. note extraction).
 CHAT_TEMPERATURE: float = 0.2
 ANALYSIS_TEMPERATURE: float = 0.2
+SUMMARY_TEMPERATURE: float = 0.2
 EXTRACTION_TEMPERATURE: float = 0.0
 # Thinking level for calls no user chose one for (Analyze Judgement's part-by-part notes);
 # a model without a level of this name uses its first level.
@@ -182,11 +245,34 @@ PROVIDER_KEY_SETTINGS: dict[str, str] = {
     "cohere": "COHERE_API_KEY",
 }
 # "rerank" is shown as "Rank": models listed under Retrieval settings -> Rank passages with.
-MODEL_TYPES: tuple[str, ...] = ("chat", "embed", "rerank")
+# "transcribe": Documents -> Transcribe recording; "live_transcribe": Court Room -> Dictate with
+# Gemini live. One of each may be enabled; Google models only.
+# "read_pages": reads PDF pages that are images (scans, photos, handwriting) or whose text is garbled.
+MODEL_TYPES: tuple[str, ...] = ("chat", "embed", "rerank", "transcribe", "live_transcribe", "read_pages")
 # Model Type values saved before "embed" was the name; read as their new value.
 LEGACY_MODEL_TYPES: dict[str, str] = {"embedding": "embed"}
-MODEL_TYPE_LABELS: dict[str, str] = {"chat": "chat", "embed": "Embed", "rerank": "Rank"}
-MODEL_ID_SUFFIXES: dict[str, str] = {"embed": "embed", "rerank": "rank"}  # chat ids have none
+MODEL_TYPE_LABELS: dict[str, str] = {
+    "chat": "chat",
+    "embed": "Embed",
+    "rerank": "Rank",
+    "transcribe": "Transcribe",
+    "live_transcribe": "Live Transcribe",
+    "read_pages": "Read Pages",
+}
+# Added to a model's id unless its name already ends so (gemini-3.5-transcribe-live stays as is).
+MODEL_ID_SUFFIXES: dict[str, str] = {  # chat ids have none
+    "embed": "embed",
+    "rerank": "rank",
+    "transcribe": "transcribe",
+    "live_transcribe": "live",
+    "read_pages": "read",
+}
+# Model types of which only one may be enabled: it is the one used, nobody picks it.
+# Read Pages isn't here: several can be enabled and Chunking settings chooses one per upload.
+SINGLE_ENABLED_MODEL_TYPES: tuple[str, ...] = ("embed", "transcribe", "live_transcribe")
+READ_PAGES_PROVIDERS: tuple[str, ...] = ("google_genai", "openai")  # chat models that read images
+TRANSCRIBE_MODEL_TYPES: tuple[str, ...] = ("transcribe", "live_transcribe")
+TRANSCRIBE_PROVIDERS: tuple[str, ...] = ("google_genai",)  # Gemini 3.5 Transcribe (file and live)
 # How a model is billed. Per search only for hosted rerankers (Cohere), which bill per search.
 BILLING_TYPES: tuple[str, ...] = ("per_token", "per_search")
 # Cohere counts one search per query with up to 100 documents; more count as more searches.
@@ -323,6 +409,9 @@ EMBED_NO_TITLE: str = "none"  # Google's value when a passage has no title
 EMBED_RETRY_ATTEMPTS: int = 4  # tries per batch when Google is busy (429) or failing (5xx)
 EMBED_RETRY_FIRST_WAIT_SECONDS: float = 15.0  # doubles after each try: 15, 30, 60 s (outlasts a per-minute quota)
 EMBED_BATCH_SIZE: int = 100  # texts per embedding request (Gemini's limit is 100)
+# A document is embedded this many chunks at a time, and its progress ("120/512") saved after
+# each batch, so the Documents page can show it. Smaller: finer progress, more requests.
+EMBED_PROGRESS_BATCH_SIZE: int = 25
 INTERRUPTED_EMBEDDING_MESSAGE: str = "The server restarted while this was being embedded. Press Embed to try again."
 ERROR_CHAIN_DEPTH: int = 5  # how far to follow wrapped exceptions to find the provider's error
 ERROR_DETAIL_MAX_CHARS: int = 300  # provider message kept in a user-facing error
@@ -338,14 +427,40 @@ NO_CONTEXT_TEXT: str = "No supporting documents were found in the selected categ
 DUPLICATE_PROBE_CHARS: int = 200  # leading characters compared to drop duplicate passages
 VECTOR_INDEX_METADATA_VERSION: int = 3
 VECTOR_INDEX_CACHE_MAX_COUNT: int = 16
-# Retrieval defaults and bounds for Ask AI.
-# "Chunks pulled per Query" (Retrieval settings): passages sent to the model with a question.
+# Retrieval settings (LangChain §5.11 "Retrieval settings"): N, the search type, and fetch
+# pools that scale with N: pool = max(N, min(MAX, max(MIN, N x MULTIPLIER))) (rag/retrieval.pool_size).
+# N, "Chunks pulled per Query": passages sent to the model with a question (people's setting).
 CHUNK_COUNT_RANGE: tuple[int, int] = (4, 200)
 CHUNK_COUNT_DEFAULT: int = 8
-# Reranking (LangChain §5.15.4): fetch more than will be sent, rerank, keep the best.
+# Reranking (§5.15.4): fetch a pool larger than N, rerank, keep the best N.
 RERANK_FETCH_MULTIPLIER: int = 3  # candidates fetched per passage kept...
 RERANK_FETCH_MIN_COUNT: int = 20  # ...but at least this many
 RERANK_FETCH_MAX_COUNT: int = 300  # ...and at most this many (cost: you pay per passage or token)
+# How Ask AI searches (Retrieval settings -> Search). "similarity": the chunks closest to the
+# question. "mmr" (maximal marginal relevance, LangChain's search_type="mmr"): from a wider
+# pool, pick chunks one at a time that are close to the question but unlike those already
+# picked, so a broad question gets passages from more places instead of near-repeats.
+# Material sent with each question (Ask AI -> Retrieval settings). "Material" is the full text of
+# every document in the folders chosen for the question.
+#   auto:   everything if the material is at most SEND_ALL_UNDER_CHARS, otherwise search.
+#   search:    always search (the settings below: chunks, Similarity/MMR, re-ranker).
+#   summaries: the same search, but only in the documents' saved summaries ("<file> - Summary.txt");
+#              documents without one aren't searched (the answer warns which).
+# (Automatic's "everything" sends whole documents, up to SEND_ALL_MAX_CHARS in all.)
+MATERIAL_MODES: tuple[str, ...] = ("auto", "search", "summaries")
+MATERIAL_MISSING_SUMMARIES_LISTED: int = 10  # documents named in "no saved summary" warnings
+MATERIAL_MODE_DEFAULT: str = "auto"
+SEND_ALL_UNDER_CHARS: int = 25_000
+SEND_ALL_MAX_CHARS: int = 60_000
+RETRIEVAL_SEARCH_TYPES: tuple[str, ...] = ("similarity", "mmr")
+RETRIEVAL_SEARCH_DEFAULT: str = "similarity"
+MMR_FETCH_MULTIPLIER: int = 4  # pool searched per chunk MMR keeps (LangChain's fetch_k)...
+MMR_FETCH_MIN_COUNT: int = 20  # ...but at least this many
+MMR_FETCH_MAX_COUNT: int = 400  # ...and at most this many (search is local: no per-passage cost)
+# "Variety" (percent): 0 = pure relevance (same as similarity), 100 = as varied as possible.
+# LangChain's lambda_mult is 1 - variety/100; its default 0.5 is variety 50.
+MMR_VARIETY_RANGE_PCT: tuple[int, int] = (0, 100)
+MMR_VARIETY_DEFAULT_PCT: int = 50
 RERANK_PASSAGE_CHARS: int = 6_000  # passage length sent to a reranker: the largest chunk, whole
 RERANK_TIMEOUT_SECONDS: float = 30.0  # Cohere
 RERANK_LLM_BATCH_SIZE: int = 25  # passages graded per LLM call (shorter replies are more reliable)
@@ -402,6 +517,38 @@ COURT_PROCEEDINGS_CATEGORY: str = "court-proceedings"
 JUDGEMENT_CATEGORY: str = "judgement"
 # Court dropdown; each court's folder is its kebab-case form ('Supreme Court' -> supreme-court).
 COURT_OPTIONS: tuple[str, ...] = ("Supreme Court", "High Court", "District Court")
+# Master -> Judges: name and court required; dates optional (in order when given).
+JUDGE_NAME_MAX_CHARS: int = 200
+JUDGE_ABOUT_MAX_CHARS: int = 5000
+JUDGE_ID_MAX_CHARS: int = 160
+
+# Court Room: a judge's hearings today, and the advocates' join link for each.
+COURT_UTC_OFFSET_MINUTES: int = 330  # India Standard Time (no daylight saving): what "today" means
+JOIN_TOKEN_BYTES: int = 16  # the join link's secret: 22 URL-safe characters, unguessable
+JOIN_RATE_LIMIT_PER_MINUTE: int = 30  # per join link, for the no-sign-in join page
+JUDGE_EMAIL_MAX_CHARS: int = 254
+COLLECTION_HEARING_MESSAGES: str = "messages"  # roster/{hearing_id}/messages: the hearing's conversation
+COURT_QUESTION_MAX_CHARS: int = 4000
+COLLECTION_HEARING_ARGUMENTS: str = "arguments"  # roster/{hearing_id}/arguments: spoken/typed arguments
+ARGUMENT_MAX_CHARS: int = 20_000  # one argument (a few minutes of dictation)
+# Each argument's text and recording, kept in the case's storage (not a document folder):
+# <case prefix>/court-room/<case no> <date> <time> Court <no>/<speaker> (<side>)/<time said>.txt|.webm
+COURT_ROOM_STORAGE_FOLDER: str = "court-room"
+ARGUMENT_AUDIO_MAX_BYTES: int = 25 * 1024 * 1024
+# The conversation remembers every turn (no trimming). Past this many history tokens it stops
+# taking questions rather than silently forget early turns.
+COURT_CHAT_HISTORY_MAX_TOKENS: int = 400_000
+
+# Roster: hearings scheduled on a calendar (shared by every allowed user, like cases).
+ROSTER_CAUSELIST_TYPES: tuple[str, ...] = ("Miscellaneous", "Regular", "Single Judge", "Chamber", "Review/Curative")
+ROSTER_CASE_ID_MAX_CHARS: int = 200
+ROSTER_COURT_NO_MAX_CHARS: int = 20
+ROSTER_DURATION_MINUTES_RANGE: tuple[int, int] = (5, 480)  # 5 minutes to a full 8-hour day
+ROSTER_DURATION_MINUTES_DEFAULT: int = 30
+ROSTER_MAX_JUDGES: int = 15  # the largest bench sits 13; room to spare
+ROSTER_REASON_MAX_CHARS: int = 500
+ROSTER_TIME_PATTERN: str = r"^([01]\d|2[0-3]):[0-5]\d$"  # 24-hour HH:MM
+ROSTER_MONTH_PATTERN: str = r"^\d{4}-(0[1-9]|1[0-2])$"  # YYYY-MM
 SHORT_CASE_NAME_MAX_CHARS: int = 15
 CASE_NUMBER_MAX_CHARS: int = 120
 CASE_NAME_MAX_CHARS: int = 500
@@ -585,6 +732,9 @@ COLLECTION_ANALYSES: str = "analyses"
 COLLECTION_MODELS: str = "models"
 COLLECTION_THREADS: str = "threads"
 COLLECTION_THREAD_TURNS: str = "turns"
+COLLECTION_THREAD_PASSAGES: str = "passages"  # threads/{id}/passages/{turn_id}: every passage found
+COLLECTION_THREAD_PROMPTS: str = "prompts"  # threads/{id}/prompts/{turn_id}: the prompt sent, kept apart so
+# listing turns doesn't read it
 COLLECTION_JOBS: str = "jobs"
 COLLECTION_USAGE_SUMMARIES: str = "usage_summaries"
 COLLECTION_USAGE_CALLS: str = "calls"
@@ -596,4 +746,31 @@ COLLECTION_RAZORPAY_ORDERS: str = "razorpay_orders"  # order id -> user and paym
 COLLECTION_RAZORPAY_EVENTS: str = "razorpay_events"  # webhook event ids already handled
 COLLECTION_LAWYERS: str = "lawyers"  # Master -> Advocates: names to pick from on a case
 COLLECTION_STATES: str = "states"  # Master -> States: an advocate's State dropdown
+COLLECTION_JUDGES: str = "judges"  # Master -> Judges
+COLLECTION_ROSTER: str = "roster"  # Roster: scheduled hearings
 CHARGES_DOCUMENT_ID: str = "charges"
+
+# Summarize a document (the summarize icon on Documents and Court Proceedings): every document,
+# big or small, is written up section by section from its raw text (no retrieval). It is split at
+# paragraph breaks into parts of up to SUMMARY_PART_CHARS (~22,000 tokens; a short document is one
+# part), each part written up with its own budget of up to SUMMARY_PART_MAX_OUTPUT_TOKENS (capped
+# by the model's Output Token Limit), joined in order under headings with no combining step, and a
+# short overview on top when there are several parts. Beyond SUMMARY_MAX_DOCUMENT_CHARS
+# (~1,000 pages) the rest is left out, and the summary says so.
+SUMMARY_PART_CHARS: int = 88_000
+SUMMARY_PART_OVERLAP_CHARS: int = 2_000
+SUMMARY_PART_MAX_OUTPUT_TOKENS: int = 10_000
+SUMMARY_OVERVIEW_MAX_OUTPUT_TOKENS: int = 1_500
+SUMMARY_CONCURRENCY: int = 8  # parts written at once (a 110k-token petition: 5 parts, one wave)
+SUMMARY_TIMEOUT_SECONDS: float = 600.0  # one part's 10,000 tokens can take minutes on a slow model
+SUMMARY_MAX_DOCUMENT_CHARS: int = 4_000_000
+# The Prompt view of a summary: each model call's prompt, cut to this (the document text is the long part).
+SUMMARY_PROMPT_VIEW_MAX_CHARS: int = 100_000
+SUMMARY_PROMPT_MAX_CALLS: int = 60  # a saved summary's prompt: its calls (4,000,000 characters = ~46 parts + overview)
+SUMMARY_MAX_CHARS: int = 2_000_000  # a saved summary (Save in the summary dialog): ~10k tokens a part
+SUMMARY_FILENAME_SUFFIX: str = " - Summary"  # "Day 26.pdf" -> "Day 26 - Summary.txt", in the same folder
+
+# Folders whose uploads record who filed them: the petitioner(s) or the respondent(s), never
+# both, chosen from the case's own parties (split from its Petitioners / Respondents text).
+FILED_BY_CATEGORIES: tuple[str, ...] = ("writ-petition", "affidavit")
+FILED_BY_SIDES: tuple[str, ...] = ("petitioner", "respondent")

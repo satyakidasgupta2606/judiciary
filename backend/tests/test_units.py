@@ -17,14 +17,14 @@ from app.services.proceeding_parser import parse_court_proceeding
 from tests.fakes import FakeEmbedder, FakeEmbedderProvider
 
 
-def test_parse_court_proceeding_with_coram_and_date_label_extracts_both() -> None:
+def test_parse_court_proceeding_reads_the_header_and_date_but_not_judges() -> None:
     text = (
         "IN THE HIGH COURT\nCORAM:\nHON'BLE MR. JUSTICE A. B. SHAH\n"
         "HON'BLE MS. JUSTICE C. RAO\n\nORDER\nDated: 5 May 2024"
     )
     parsed = parse_court_proceeding(text)
     assert parsed["header"] == "IN THE HIGH COURT"
-    assert parsed["judges"] == ["A. B. SHAH", "C. RAO"]
+    assert "judges" not in parsed  # judges are chosen in the app, never read from the text
     assert parsed["hearing_date"] == "5 May 2024"
 
 

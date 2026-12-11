@@ -8,6 +8,8 @@ export const META: Meta = {
   court_proceedings_category: "court-proceedings",
   judgement_category: "judgement",
   courts: ["Supreme Court", "High Court", "District Court"],
+  causelist_types: ["Miscellaneous", "Regular", "Single Judge", "Chamber", "Review/Curative"],
+  hearing_duration_minutes: { min: 5, max: 480, default: 30 },
   short_case_name_max_chars: 15,
   models: [
     {
@@ -38,12 +40,26 @@ export const META: Meta = {
       thinking_levels: [],
     },
   ],
+  read_pages_models: [
+    {
+      id: "gemini-3.5-flash-lite-read",
+      label: "Gemini 3.5 Flash Lite",
+      provider: "google_genai",
+      is_available: true,
+      missing_setting: null,
+      thinking_levels: [],
+    },
+  ],
   chunk_count: { min: 4, max: 200, default: 8 },
+  mmr_variety: { min: 0, max: 100, default: 50 },
   chunk_size_chars: { min: 50, max: 6000, default: 2000 },
   chunk_overlap_chars: { min: 0, max: 2000, default: 350 },
   max_output_tokens: { min: 1000, max: 20000, default: 2048 },
   upload_max_bytes: 52428800,
+  analysis_passage_count: 24,
+  filed_by_categories: ["writ-petition", "affidavit"],
   audio_max_bytes: 26214400,
+  transcribe_model_label: null,
 };
 
 export const server = setupServer(http.get(`${API}/meta`, () => HttpResponse.json(META)));

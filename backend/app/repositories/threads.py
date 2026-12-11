@@ -55,19 +55,27 @@ class ThreadRepository(Repository):
         except AlreadyExists as error:
             raise AppError(409, "duplicate_turn", "This message was already sent.") from error
 
+    def _prompts(self, thread_id: str) -> Any:
+        return self._thread(thread_id).collection(config.COLLECTION_THREAD_PROMPTS)
+
+    async def save_prompt(self, thread_id: str, turn_id: str, data: dict[str, Any]) -> None:
+        await self._prompts(thread_id).document(turn_id).set(data)
+
+    async def get_prompt(self, thread_id: str, turn_id: str) -> dict[str, Any] | None:
+        snapshot = await self._prompts(thread_id).document(turn_id).get()
+        return snapshot.to_dict() if snapshot.exists else None
+
+    def _passages(self, thread_id: str) -> Any:
+        return self._thread(thread_id).collection(config.COLLECTION_THREAD_PASSAGES)
+
+    async def save_passages(self, thread_id: str, turn_id: str, data: dict[str, Any]) -> None:
+        await self._passages(thread_id).document(turn_id).set(data)
+
+    async def get_passages(self, thread_id: str, turn_id: str) -> dict[str, Any] | None:
+        snapshot = await self._passages(thread_id).document(turn_id).get()
+        return snapshot.to_dict() if snapshot.exists else None
+
     async def delete_turn(self, thread_id: str, turn_id: str) -> None:
         await self._turns(thread_id).document(turn_id).delete()
-
-    async def delete_all_turns(self, thread_id: str) -> int:
-        deleted = 0
-        while True:
-            snapshots = [
-                snapshot async for snapshot in self._turns(thread_id).limit(config.FIRESTORE_DELETE_BATCH_SIZE).stream()
-            ]
-            if not snapshots:
-                return deleted
-            batch = self.db.batch()
-            for snapshot in snapshots:
-                batch.delete(snapshot.reference)
-            await batch.commit()
-            deleted += len(snapshots)
+        await self._prompts(thread_id).document(turn_id).delete()
+        await self._passages(thread_id).document(turn_id).delete()

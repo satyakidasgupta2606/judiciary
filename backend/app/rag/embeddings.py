@@ -9,8 +9,9 @@ at indexing time and retrieval_query at search time.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from functools import partial
 from pathlib import PurePath
 from typing import Any, Protocol, TypeVar
@@ -20,12 +21,23 @@ from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 from app import config
 from app.core.errors import AppError
-from app.llm.errors import is_retryable_embedding_error
+from app.llm.errors import describe_embedding_error, is_retryable_embedding_error
 
 logger = logging.getLogger(__name__)
 
 
 T = TypeVar("T")
+
+
+@contextlib.contextmanager
+def _reporting_embedding_errors() -> Iterator[None]:
+    """After the retries: a 502 saying why embedding failed (e.g. a retired Embed model)."""
+    try:
+        yield
+    except AppError:
+        raise
+    except Exception as error:
+        raise AppError(502, "embedding_failed", describe_embedding_error(error)) from error
 
 
 async def _with_retries(call: Callable[[], Awaitable[T]], what: str) -> T:
@@ -102,7 +114,8 @@ class GeminiEmbedder:
         # One request per batch, so a busy moment only repeats that batch.
         for start in range(0, len(texts), config.EMBED_BATCH_SIZE):
             batch = texts[start : start + config.EMBED_BATCH_SIZE]
-            vectors.extend(await _with_retries(partial(client.aembed_documents, batch), "document chunks"))
+            with _reporting_embedding_errors():
+                vectors.extend(await _with_retries(partial(client.aembed_documents, batch), "document chunks"))
         return np.asarray(vectors, dtype="float32")
 
     async def embed_query(self, text: str) -> np.ndarray:
@@ -111,9 +124,10 @@ class GeminiEmbedder:
             text = config.EMBED_QUERY_TEMPLATE.format(text=text)
         else:
             client = self._client("retrieval_query")
-        vector: np.ndarray = np.asarray(
-            await _with_retries(lambda: client.aembed_query(text), "search question"), dtype="float32"
-        )
+        with _reporting_embedding_errors():
+            vector: np.ndarray = np.asarray(
+                await _with_retries(lambda: client.aembed_query(text), "search question"), dtype="float32"
+            )
         return vector
 
 

@@ -26,6 +26,7 @@ from tests.fakes import (
     FakeModelFactory,
     FakePaymentGateway,
     FakeRerankerFactory,
+    FakeSpeech,
 )
 
 EMBEDDING_DIMENSIONS = 64
@@ -93,6 +94,7 @@ def build_services() -> Services:
         job_runner=JobRunner(JobRepository(db), max_runtime_seconds=30, stale_after_seconds=300),  # type: ignore[arg-type]
         verify_token=verify_token,
         transcriber=transcribe_fake,
+        speech=FakeSpeech(),
         llm_rate_limiter=RateLimiter(config.LLM_REQUESTS_PER_MINUTE),
         cpu_executor=None,
     )

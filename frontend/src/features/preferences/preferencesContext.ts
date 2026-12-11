@@ -1,6 +1,10 @@
 import { createContext } from "react";
 
 export type ThemePreference = "system" | "light" | "dark";
+/** How Ask AI searches: the closest chunks, or MMR (close to the question but unlike each other). */
+export type SearchType = "similarity" | "mmr";
+/** Material sent with each Ask AI question: decide by size, always search, or always send it all. */
+export type MaterialMode = "auto" | "search" | "summaries";
 
 export type Preferences = {
   modelId: string | null;
@@ -17,18 +21,35 @@ export type Preferences = {
   /** The Rank model that reorders passages, or null for similarity order. */
   rerankModelId: string | null;
   setRerankModelId: (id: string | null) => void;
+  materialMode: MaterialMode;
+  setMaterialMode: (mode: MaterialMode) => void;
+  searchType: SearchType;
+  setSearchType: (type: SearchType) => void;
+  /** MMR only: 0 = relevance only, 100 = as varied as possible. */
+  mmrVariety: number;
+  setMmrVariety: (percent: number) => void;
   /** The longest answer one call may write ("Max Token"). */
   maxOutputTokens: number;
   setMaxOutputTokens: (tokens: number) => void;
+  /** Analyze Judgement's own Max Token (not shared with Ask AI). */
+  analysisMaxOutputTokens: number;
+  setAnalysisMaxOutputTokens: (tokens: number) => void;
   /** Chunking settings (Documents): characters per chunk when a document is embedded. */
   chunkSizeChars: number;
   setChunkSizeChars: (chars: number) => void;
   /** Characters neighbouring chunks share; always below the chunk size. */
   chunkOverlapChars: number;
   setChunkOverlapChars: (chars: number) => void;
+  /** Chunking settings -> Read pages with: a Read Pages model id, READ_PAGES_NONE, or null
+   *  until the models are known (the server then uses its first enabled one). */
+  readModelId: string | null;
+  setReadModelId: (id: string) => void;
   theme: ThemePreference;
   setTheme: (theme: ThemePreference) => void;
 };
+
+/** "Read pages with: None" (the API's config.READ_PAGES_NONE). */
+export const READ_PAGES_NONE = "none";
 
 export const PreferencesContext = createContext<Preferences>({
   modelId: null,
@@ -41,12 +62,22 @@ export const PreferencesContext = createContext<Preferences>({
   setChunkCount: () => undefined,
   rerankModelId: null,
   setRerankModelId: () => undefined,
+  materialMode: "auto",
+  setMaterialMode: () => undefined,
+  searchType: "similarity",
+  setSearchType: () => undefined,
+  mmrVariety: 50,
+  setMmrVariety: () => undefined,
   maxOutputTokens: 2048,
   setMaxOutputTokens: () => undefined,
+  analysisMaxOutputTokens: 2048,
+  setAnalysisMaxOutputTokens: () => undefined,
   chunkSizeChars: 2000,
   setChunkSizeChars: () => undefined,
   chunkOverlapChars: 350,
   setChunkOverlapChars: () => undefined,
+  readModelId: null,
+  setReadModelId: () => undefined,
   theme: "system",
   setTheme: () => undefined,
 });

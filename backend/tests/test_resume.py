@@ -1,0 +1,152 @@
+"""An embedding that fails part-way resumes from where it stopped: chunk vectors and pages read
+are kept after each batch, and nothing is embedded, read or charged twice."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from httpx import AsyncClient
+
+from app import config
+from app.infra.blob_store import LocalBlobStore
+from app.rag.vector_store import VectorStore
+from tests.conftest import CASE_ID, wait_job
+from tests.fakes import FakeEmbedder, FakeEmbedderProvider
+from tests.test_read_pages import PickyReader, add_read_pages_model, make_scanned_pdf
+
+WORDS = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet"]
+CHUNKS = [f"{word} electoral rolls" for word in WORDS]
+
+
+def has_checkpoint(root: Path) -> bool:
+    return any(root.rglob("in-progress/*.npz"))
+
+
+class FlakyEmbedder(FakeEmbedder):
+    """Fails on the n-th call to embed_documents (1-based), like a rate limit part-way."""
+
+    def __init__(self, fail_on_call: int | None, dim: int = 32) -> None:
+        super().__init__(dim)
+        self.fail_on_call = fail_on_call
+        self.texts_seen: list[str] = []
+
+    async def embed_documents(self, texts: list[str], *, title: str | None = None) -> np.ndarray:
+        if self.fail_on_call is not None and self.document_calls + 1 == self.fail_on_call:
+            self.document_calls += 1
+            raise RuntimeError("429 RESOURCE_EXHAUSTED")
+        self.texts_seen.extend(texts)
+        return await super().embed_documents(texts, title=title)
+
+
+async def test_an_interrupted_embedding_resumes_after_the_last_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config, "EMBED_PROGRESS_BATCH_SIZE", 3)
+    embedder = FlakyEmbedder(fail_on_call=3)  # batches: 0-2, 3-5 done; 6-8 fails
+    store = VectorStore(LocalBlobStore(tmp_path), FakeEmbedderProvider(embedder), dimensions=32)
+    with pytest.raises(RuntimeError):
+        await store.upsert_document("C/S", "acts", document_id="1", filename="a.pdf", chunks=CHUNKS)
+    assert embedder.texts_seen == CHUNKS[:6] and (await store.load("C/S", "acts")).size == 0
+    assert has_checkpoint(tmp_path)  # the six vectors are kept
+
+    embedder.fail_on_call = None
+    embedder.texts_seen.clear()
+    progress: list[tuple[int, int]] = []
+
+    async def note(done: int, total: int) -> None:
+        progress.append((done, total))
+
+    count = await store.upsert_document(
+        "C/S", "acts", document_id="1", filename="a.pdf", chunks=CHUNKS, on_progress=note
+    )
+    assert count == 10 and embedder.texts_seen == CHUNKS[6:]  # only the rest
+    assert progress[0] == (6, 10) and progress[-1] == (10, 10)
+    assert (await store.load("C/S", "acts")).size == 10
+    assert not has_checkpoint(tmp_path)  # done: the checkpoint is gone
+    hits = (await store.search("C/S", ["acts"], "hotel", top_k_per_category=1, top_k_overall=1)).hits
+    assert hits[0].text == CHUNKS[7]  # resumed vectors line up with their chunks
+
+
+async def test_different_chunks_start_over(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "EMBED_PROGRESS_BATCH_SIZE", 3)
+    embedder = FlakyEmbedder(fail_on_call=2)
+    store = VectorStore(LocalBlobStore(tmp_path), FakeEmbedderProvider(embedder), dimensions=32)
+    with pytest.raises(RuntimeError):
+        await store.upsert_document("C/S", "acts", document_id="1", filename="a.pdf", chunks=CHUNKS)
+    embedder.fail_on_call = None
+    embedder.texts_seen.clear()
+    other = [chunk.upper() for chunk in CHUNKS]  # e.g. a new chunk size: the saved vectors don't fit
+    await store.upsert_document("C/S", "acts", document_id="1", filename="a.pdf", chunks=other)
+    assert embedder.texts_seen == other
+
+
+async def test_a_failed_embedding_is_charged_for_what_it_did_and_resumed_from_there(
+    client: AsyncClient, case: dict[str, Any], services: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config, "EMBED_PROGRESS_BATCH_SIZE", 2)
+    embedder = FlakyEmbedder(fail_on_call=3, dim=services.embedders.embedder.dim)
+    services.embedders.embedder = embedder
+    lines = [f"Paragraph {n}: the Commission published the draft roll on 1st August 2025." for n in range(30)]
+    response = await client.post(
+        f"/api/v1/cases/{CASE_ID}/documents",
+        data={"category": "orders", "chunk_size_chars": "200", "chunk_overlap_chars": "0"},
+        files={"file": ("Order.pdf", make_scanned_pdf(lines, 0), "application/pdf")},
+    )
+    job = await wait_job(client, response.json()["job"]["id"])
+    assert job["status"] == "error"
+    first_run = list(embedder.texts_seen)
+    assert len(first_run) == 4  # two batches done before the failure
+
+    async def embedded_charges() -> list[int]:
+        calls = (await client.get("/api/v1/me/usage")).json()["recent_calls"]
+        return [call["input_tokens"] for call in calls if call["kind"] == "document_embedding"]
+
+    assert len(await embedded_charges()) == 1  # what was embedded is charged
+
+    embedder.fail_on_call = None
+    embedder.texts_seen.clear()
+    again = await client.post(f"/api/v1/cases/{CASE_ID}/documents/orders/Order.pdf/embedding")
+    assert (await wait_job(client, again.json()["id"]))["status"] == "done"
+    assert embedder.texts_seen and not set(embedder.texts_seen) & set(first_run)  # only the rest
+    assert len(await embedded_charges()) == 2
+
+
+async def test_pages_read_before_an_interruption_are_not_read_again(
+    client: AsyncClient, case: dict[str, Any], services: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await add_read_pages_model(client)
+    monkeypatch.setattr(config, "READ_PAGES_CONCURRENCY", 2)
+    reader = PickyReader(empty_pages=set())
+    monkeypatch.setattr(services, "model_factory", reader)
+    dim = services.embedders.embedder.dim
+    services.embedders.embedder = FlakyEmbedder(fail_on_call=1, dim=dim)  # reading finishes, embedding fails
+    response = await client.post(
+        f"/api/v1/cases/{CASE_ID}/documents",
+        data={"category": "orders"},
+        files={"file": ("Scan.pdf", make_scanned_pdf(["Typed first page"] * 3, 4), "application/pdf")},
+    )
+    assert (await wait_job(client, response.json()["job"]["id"]))["status"] == "error"
+    assert sorted(reader.pages_asked) == [1, 2, 3, 4, 5]  # page 1 too: it has under 80 letters
+
+    services.embedders.embedder = FlakyEmbedder(fail_on_call=None, dim=dim)
+    reader.pages_asked.clear()
+    again = await client.post(f"/api/v1/cases/{CASE_ID}/documents/orders/Scan.pdf/embedding")
+    assert (await wait_job(client, again.json()["id"]))["status"] == "done"
+    assert reader.pages_asked == []  # every page was kept from the first run
+
+
+async def test_search_can_be_limited_to_some_documents(tmp_path: Path) -> None:
+    store = VectorStore(LocalBlobStore(tmp_path), FakeEmbedderProvider(FakeEmbedder(32)), dimensions=32)
+    await store.upsert_document("C/S", "acts", document_id="1", filename="a.pdf", chunks=CHUNKS[:5])
+    await store.upsert_document("C/S", "acts", document_id="2", filename="a - Summary.txt", chunks=CHUNKS[5:])
+    found = await store.search(
+        "C/S", ["acts"], "alpha", top_k_per_category=3, top_k_overall=3, with_vectors=True, document_ids={"2"}
+    )
+    assert len(found.hits) == 3 and {hit.document_id for hit in found.hits} == {"2"}
+    assert all(hit.vector is not None for hit in found.hits)
+    assert [hit.score for hit in found.hits] == sorted((hit.score for hit in found.hits), reverse=True)
+    none = await store.search("C/S", ["acts"], "alpha", top_k_per_category=3, top_k_overall=3, document_ids=set())
+    assert none.hits == []

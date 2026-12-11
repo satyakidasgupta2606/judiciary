@@ -27,6 +27,9 @@ const ASK_INPUT = {
   categories: ["orders"],
   chunkCount: 8,
   rerankModelId: "gemini-2.5-flash-lite-rank",
+  materialMode: "search" as const,
+  searchType: "mmr" as const,
+  mmrVariety: 60,
   maxOutputTokens: 3000,
 };
 
@@ -57,6 +60,9 @@ describe("useTurnStream", () => {
       thinking_level: "Low",
       chunk_count: 8,
       rerank_model_id: "gemini-2.5-flash-lite-rank",
+      material_mode: "search",
+      search_type: "mmr",
+      mmr_variety: 60,
       max_output_tokens: 3000,
       question: "Draft an order",
       model_id: "gemini-2.5-flash-lite",

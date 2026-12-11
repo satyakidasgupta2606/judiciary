@@ -28,6 +28,8 @@ describe("MenuBar", () => {
     expect(screen.getByRole("link", { name: "Documents" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Ask AI" })).toHaveAttribute("href", "/cases/c1/assistant");
     expect(screen.getByRole("link", { name: "Payment" })).toHaveAttribute("href", "/payment");
+    expect(screen.getByRole("link", { name: "Roster" })).toHaveAttribute("href", "/roster");
+    expect(screen.getByRole("link", { name: "Court Room" })).toHaveAttribute("href", "/court-room");
   });
 
   it("shows Add Model, Update Model, Thinking Levels and Charges to admins only", async () => {
@@ -48,6 +50,7 @@ describe("MenuBar", () => {
       "Thinking Levels",
       "Charges",
       "Advocates",
+      "Judges",
       "States",
       "Profile",
     ]);

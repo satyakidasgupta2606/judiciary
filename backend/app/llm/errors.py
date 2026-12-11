@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
+import logging
 import re
+from collections.abc import Iterator
 from typing import Any
 
 import groq
@@ -11,6 +14,12 @@ import openai
 from google.genai import errors as google_errors
 
 from app import config
+from app.core.errors import AppError
+
+logger = logging.getLogger(__name__)
+
+PROVIDER_NAMES: dict[str, str] = {"google_genai": "Google", "openai": "OpenAI", "groq": "Groq", "cohere": "Cohere"}
+MASTER_HINT = "update its Model Id in Master → Models"
 
 
 def is_provider_unreachable(error: BaseException) -> bool:
@@ -98,7 +107,10 @@ def describe_embedding_error(error: BaseException) -> str:
     if api_error.code in (401, 403) or "API_KEY" in str(api_error.details) or "API key" in detail:
         return f"Google refused GOOGLE_API_KEY: check the key and that the Gemini API is enabled. ({detail})"
     if api_error.code == 404:
-        return f"Google doesn't offer the Embed model chosen under Master to this key: check its model name. ({detail})"
+        return (
+            "The Embed model is no longer available from Google, or its Model Id is wrong — "
+            f"{MASTER_HINT}. (Google says: {detail})"
+        )
     if api_error.code >= 500:
         return f"Google's embedding service had an error, even after retrying. Try again later. ({detail})"
     return f"Google rejected the embedding request ({api_error.code}): {detail}"
@@ -109,3 +121,69 @@ def _shorten(text: str) -> str:
     if len(text) <= config.ERROR_DETAIL_MAX_CHARS:
         return text
     return text[: config.ERROR_DETAIL_MAX_CHARS - 1] + "…"
+
+
+def find_status(error: BaseException) -> tuple[int | None, str]:
+    """The HTTP status and the provider's message behind `error` (Google, OpenAI, Groq, Cohere),
+    following the chain LangChain wraps them in. (None, "") when it wasn't a provider's answer."""
+    api_error = find_google_api_error(error)
+    if api_error is not None:
+        return api_error.code, str(api_error.message or api_error.status or "")
+    current: BaseException | None = error
+    for _ in range(config.ERROR_CHAIN_DEPTH):
+        if current is None:
+            break
+        status = getattr(current, "status_code", None)
+        if isinstance(status, int):
+            body = getattr(current, "body", None)
+            message = getattr(current, "message", None) or (body.get("message") if isinstance(body, dict) else body)
+            return status, str(message or current)
+        current = current.__cause__ or current.__context__
+    return None, ""
+
+
+def describe_model_error(error: BaseException, label: str, provider: str) -> tuple[str, str]:
+    """(code, message) for a model call that failed: which model, what went wrong, and what to
+    do, e.g. a model the provider has retired. Never includes a key."""
+    name = PROVIDER_NAMES.get(provider, provider)
+    if is_provider_unreachable(error):
+        return "model_unavailable", f"{label} didn't respond ({name} timed out or the connection failed). Try again."
+    status, message = find_status(error)
+    detail = _shorten(message)
+    said = f" ({name} says: {detail})" if detail else ""
+    if status == 404:
+        return (
+            "model_retired",
+            f"{label} is no longer available from {name}, or its Model Id is wrong — {MASTER_HINT}.{said}",
+        )
+    if status in (401, 403):
+        key = config.PROVIDER_KEY_SETTINGS.get(provider, "its API key")
+        return "model_key_refused", f"{name} refused {key} for {label}: check the key on the server.{said}"
+    if status == 429:
+        return (
+            "model_rate_limited",
+            f"{label} is over its {name} rate limit or quota. Wait a minute and try again, or raise the limit.{said}",
+        )
+    if status is not None and status >= 500:
+        return "model_unavailable", f"{name} had an error with {label}. Try again later.{said}"
+    if status is not None:
+        return (
+            "model_rejected_request",
+            f"{name} rejected the request to {label} ({status}): check its settings under Master "
+            f"(Model Id, Thinking Levels).{said}",
+        )
+    return "model_failed", f"{label} failed ({type(error).__name__}). The server log has the details."
+
+
+@contextlib.contextmanager
+def reporting_model_errors(label: str, provider: str) -> Iterator[None]:
+    """Turns a failed model call into a 502 that names the model and the reason (our own
+    AppErrors pass through). The full error goes to the server log."""
+    try:
+        yield
+    except AppError:
+        raise
+    except Exception as error:
+        code, message = describe_model_error(error, label, provider)
+        logger.warning("Model call failed", extra={"fields": {"model": label, "code": code}}, exc_info=True)
+        raise AppError(502, code, message) from error

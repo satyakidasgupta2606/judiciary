@@ -1,3 +1,4 @@
+import { DateField } from "@/shared/components/DateField";
 import { useId } from "react";
 import { Button } from "@/shared/components/Button";
 import { IconButton } from "@/shared/components/IconButton";
@@ -75,12 +76,11 @@ export function PricingSchedule({
                   />
                 );
               })}
-              <TextField
+              <DateField
                 label="Effective Date"
-                type="date"
                 value={row.effective_date}
-                aria-invalid={rowErrors[row.key] ? true : undefined}
-                onChange={(event) => onChange(row.key, "effective_date", event.target.value)}
+                isInvalid={Boolean(rowErrors[row.key])}
+                onChange={(value) => onChange(row.key, "effective_date", value)}
               />
               <IconButton
                 icon="close"
