@@ -5,7 +5,7 @@ import { readSseJson } from "@/shared/lib/sse";
 import { userKeys } from "@/features/users/hooks";
 import { turnsApi } from "./api";
 import type { PendingTurn, StreamEvent } from "./types";
-import type { MaterialMode } from "@/features/preferences/preferencesContext";
+import type { DocumentSource, MaterialMode } from "@/features/preferences/preferencesContext";
 
 export const turnKeys = { list: (caseId: string) => ["turns", caseId] as const };
 
@@ -35,6 +35,7 @@ export type AskInput = {
   chunkCount: number;
   rerankModelId: string | null;
   materialMode: MaterialMode;
+  documentSource: DocumentSource;
   searchType: "similarity" | "mmr";
   mmrVariety: number;
   maxOutputTokens: number;
@@ -64,6 +65,7 @@ export function useTurnStream(caseId: string) {
         question: input.question,
         answer: "",
         stage: "retrieving",
+        group: null,
         sources: [],
         warnings: [],
         error: null,
@@ -81,6 +83,7 @@ export function useTurnStream(caseId: string) {
             chunk_count: input.chunkCount,
             rerank_model_id: input.rerankModelId,
             material_mode: input.materialMode,
+            document_source: input.documentSource,
             search_type: input.searchType,
             mmr_variety: input.mmrVariety,
             max_output_tokens: input.maxOutputTokens,
@@ -89,7 +92,11 @@ export function useTurnStream(caseId: string) {
         );
         let answer = "";
         for await (const event of readSseJson<StreamEvent>(body)) {
-          if (event.type === "status") update({ stage: event.stage });
+          if (event.type === "status")
+            update({
+              stage: event.stage,
+              group: event.stage === "reading" ? { done: event.group, total: event.group_count } : null,
+            });
           else if (event.type === "sources") update({ sources: event.sources, warnings: event.warnings });
           else if (event.type === "token") {
             answer += event.text;

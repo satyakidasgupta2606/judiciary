@@ -17,6 +17,8 @@ const DOCUMENT: Document = {
   embedding_status: "pending",
   embedding_error: null,
   chunk_count: null,
+  chunk_size_chars: null,
+  chunk_overlap_chars: null,
   char_count: null,
   header: null,
   hearing_date: null,
@@ -34,6 +36,9 @@ const DOCUMENT: Document = {
   read_page_done: null,
   read_page_total: null,
   pages_failed: [],
+  cleaning_status: "not_required",
+  cleaning_error: null,
+  cleaned_pages: [],
   pages_failed_reason: null,
   filed_by_side: null,
   filed_by: [],
@@ -68,7 +73,7 @@ function renderList(documents: Document[]) {
 }
 
 describe("DocumentList downloads", () => {
-  it("downloads the cleaned PDF of an embedded PDF, and waits while it is being read", async () => {
+  it("downloads the cleaned copy of a cleaned PDF beside the original", async () => {
     let fetched = "";
     server.use(
       http.get(`${API}/cases/c1/documents/acts/:filename/cleaned`, ({ params }) => {
@@ -80,18 +85,27 @@ describe("DocumentList downloads", () => {
     );
     URL.createObjectURL = () => "blob:cleaned";
     URL.revokeObjectURL = () => undefined;
-    renderList([{ ...DOCUMENT, embedding_status: "embedded" }]);
+    renderList([
+      { ...DOCUMENT, embedding_status: "embedded", cleaning_status: "cleaned", cleaned_pages: [2] },
+    ]);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Download the cleaned PDF of Aadhaar Act, 2016.pdf" }),
+      await screen.findByRole("button", { name: "Download the cleaned copy of Aadhaar Act, 2016.pdf" }),
     );
     await expect.poll(() => fetched).toBe("Aadhaar Act, 2016.pdf");
     expect(screen.getByRole("button", { name: "Download Aadhaar Act, 2016.pdf" })).toBeInTheDocument();
   });
 
+  it("has no cleaned copy to download when cleaning wasn't required", async () => {
+    renderList([{ ...DOCUMENT, embedding_status: "embedded", cleaning_status: "not_required" }]);
+    expect(await screen.findByText("Cleaning not required")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /cleaned copy/ })).not.toBeInTheDocument();
+  });
+
   it("offers no cleaned copy of a transcript", async () => {
     renderList([{ ...DOCUMENT, filename: "Day 1.txt", embedding_status: "embedded" }]);
     await screen.findByRole("button", { name: "Download Day 1.txt" });
-    expect(screen.queryByRole("button", { name: /cleaned PDF/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /clean/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cleaning/)).not.toBeInTheDocument();
   });
 });
 
@@ -131,44 +145,51 @@ describe("DocumentList embed button", () => {
     expect(embedded).toEqual(["Aadhaar Act, 2016.pdf"]);
   });
 
-  it("says how many pages were read from images, and which were left unread", async () => {
+  it("cleans with the scanner icon, and won't embed a PDF until it is cleaned", async () => {
+    let cleaned: unknown = null;
+    server.use(
+      http.post(`${API}/cases/c1/documents/acts/:filename/cleaning`, async ({ request }) => {
+        cleaned = await request.json();
+        return HttpResponse.json({ id: "j1", status: "queued" }, { status: 202 });
+      }),
+    );
+    renderList([{ ...DOCUMENT, cleaning_status: "not_done" }]);
+    expect(await screen.findByText("Cleaning not done")).toBeInTheDocument();
+    const embed = screen.getByRole("button", { name: "Embed Aadhaar Act, 2016.pdf" });
+    expect(embed).toHaveAttribute("aria-disabled", "true");
+    const summarize = screen.getByRole("button", { name: "Summarize Aadhaar Act, 2016.pdf" });
+    expect(summarize).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Clean Aadhaar Act, 2016.pdf" }));
+    await expect.poll(() => cleaned).toEqual({});
+  });
+
+  it("says which pages were cleaned, and which couldn't be read", async () => {
     renderList([
       {
         ...DOCUMENT,
         embedding_status: "embedded",
-        chunk_count: 40,
+        cleaning_status: "cleaned",
+        cleaned_pages: [2, 3, 4, 9],
         page_count: 93,
-        pages_read_count: 91,
+        pages_failed: [5],
+        pages_failed_reason: "RECITATION",
         read_model_label: "Gemini 3.5 Flash Lite",
       },
       {
         ...DOCUMENT,
         id: "d2",
         filename: "Scanned order.pdf",
-        embedding_status: "embedded",
-        pages_unread_count: 4,
-      },
-      {
-        ...DOCUMENT,
-        id: "d3",
-        filename: "Additional affidavit.pdf",
-        embedding_status: "embedded",
-        pages_read_count: 90,
-        pages_failed: [5],
-        pages_failed_reason: "RECITATION",
+        cleaning_status: "cleaning",
+        read_page_done: 12,
+        read_page_total: 91,
       },
     ]);
+    expect(await screen.findByText("Cleaned · 4 pages")).toBeInTheDocument();
+    expect(screen.getByText(/Pages 2–4, 9 of 93 cleaned by Gemini 3.5 Flash Lite/)).toBeInTheDocument();
     expect(
-      await screen.findByText(
-        /Page 5 couldn't be read \(RECITATION\): kept with their own text; embed again to retry it/,
-      ),
+      screen.getByText(/Page 5 couldn't be read \(RECITATION\): kept as it is; clean again to retry/),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByText(/91 of 93 pages read from images by Gemini 3.5 Flash Lite/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/4 pages are images and weren't read: enable a Read Pages model/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Cleaning… 12/91 pages")).toBeInTheDocument();
   });
 
   it("shows the document's characters, with no chunk estimate beside the real count", async () => {
@@ -181,12 +202,14 @@ describe("DocumentList embed button", () => {
 describe("SummaryDialog", () => {
   it("summarises a document with the chosen model and shows the summary, its limit and cost", async () => {
     let sent: unknown = null;
+    let summaryCalls = 0;
     server.use(
       http.get(`${API}/cases/c1/documents`, () =>
         HttpResponse.json({ items: [{ ...DOCUMENT, char_count: 1000 }], next_cursor: null }),
       ),
       http.post(`${API}/cases/c1/documents/acts/:filename/summary`, async ({ request, params }) => {
         sent = { filename: params.filename, body: await request.json() };
+        summaryCalls += 1;
         return HttpResponse.json({
           filename: "Aadhaar Act, 2016.pdf",
           summary: "The Act provides for Aadhaar numbers.",
@@ -226,7 +249,7 @@ describe("SummaryDialog", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Summarize Aadhaar Act, 2016.pdf" }));
     const dialog = await screen.findByRole("dialog", { name: "Summary" });
     expect(await within(dialog).findByText("The Act provides for Aadhaar numbers.")).toBeInTheDocument();
-    expect(within(dialog).getByText(/limit 2,048 tokens/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/up to 2,048 tokens \(the model's limit\)/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Gemini 2.5 Flash Lite · thinking Low/)).toBeInTheDocument();
 
     // Prompt: what was sent to the model, then back to the summary.
@@ -285,6 +308,18 @@ describe("SummaryDialog", () => {
       ],
     });
     expect(screen.queryByRole("dialog", { name: "Summary" })).not.toBeInTheDocument();
+    // Saving refreshed the list but didn't write (and charge for) a second summary; reopening
+    // shows the one already written.
+    await userEvent.click(await screen.findByRole("button", { name: "Summarize Aadhaar Act, 2016.pdf" }));
+    expect(
+      await within(await screen.findByRole("dialog", { name: "Summary" })).findByText(
+        "The Act provides for Aadhaar numbers.",
+      ),
+    ).toBeInTheDocument();
+    expect(summaryCalls).toBe(1);
+    // Summarize again: a fresh summary is written (and charged).
+    await userEvent.click(screen.getByRole("button", { name: "Summarize again" }));
+    await expect.poll(() => summaryCalls).toBe(2);
     // Only the model goes with the request: no Max Token, no length choice.
     expect(sent).toEqual({ filename: "Aadhaar Act, 2016.pdf", body: { model_id: "gemini-2.5-flash-lite" } });
   });

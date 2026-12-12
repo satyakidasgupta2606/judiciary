@@ -6,7 +6,7 @@ import pytest
 from httpx import AsyncClient
 
 from tests.conftest import CASE, CASE_ID, make_pdf, wait_job
-from tests.test_documents import PROCEEDING_LINES
+from tests.test_documents import PROCEEDING_LINES, clean_and_embed
 
 BASE = f"/api/v1/cases/{CASE_ID}"
 JUDGES = ("Surya Kant", "Joymalya Bagchi")
@@ -36,24 +36,24 @@ async def test_upload_records_the_judges_and_each_sides_advocates(client: AsyncC
         petitioner_advocates="Mr. A",
         respondent_advocates="Mr. B",
     )
-    assert response.status_code == 202, response.text
-    await wait_job(client, response.json()["job"]["id"])
+    assert response.status_code == 201, response.text
+    await clean_and_embed(client, "court-proceedings", "Day 1.pdf")
     item = (await client.get(f"{BASE}/documents", params={"category": "court-proceedings"})).json()["items"][0]
     assert item["judges"] == ["Surya Kant", "Joymalya Bagchi"]  # as chosen
     assert (item["petitioner_advocates"], item["respondent_advocates"]) == (["Mr. A"], ["Mr. B"])
 
 
 async def test_judges_are_never_read_from_the_text(client: AsyncClient, people: None) -> None:
-    response = await _upload(client, "court-proceedings")
-    await wait_job(client, response.json()["job"]["id"])
+    await _upload(client, "court-proceedings")
+    await clean_and_embed(client, "court-proceedings", "Day 1.pdf")
     item = (await client.get(f"{BASE}/documents", params={"category": "court-proceedings"})).json()["items"][0]
     assert item["judges"] == []  # PROCEEDING_LINES says "Judges: Surya Kant, ...": not used
     assert item["petitioner_advocates"] == [] and item["respondent_advocates"] == []
 
 
 async def test_people_can_be_changed_later_without_re_embedding(client: AsyncClient, people: None) -> None:
-    response = await _upload(client, "court-proceedings")
-    await wait_job(client, response.json()["job"]["id"])
+    await _upload(client, "court-proceedings")
+    await clean_and_embed(client, "court-proceedings", "Day 1.pdf")
     url = f"{BASE}/documents/court-proceedings/Day 1.pdf/people"
     changed = await client.put(url, json={"judges": ["Joymalya Bagchi"], "respondent_advocates": ["Mr. B"]})
     assert changed.status_code == 200, changed.text
@@ -83,8 +83,8 @@ async def test_people_can_be_changed_later_without_re_embedding(client: AsyncCli
 async def test_people_must_come_from_the_lists(
     client: AsyncClient, people: None, fields: dict[str, list[str]], code: str
 ) -> None:
-    response = await _upload(client, "court-proceedings")
-    await wait_job(client, response.json()["job"]["id"])
+    await _upload(client, "court-proceedings")
+    await clean_and_embed(client, "court-proceedings", "Day 1.pdf")
     refused = await client.put(f"{BASE}/documents/court-proceedings/Day 1.pdf/people", json=fields)
     assert refused.status_code == 422 and refused.json()["code"] == code
 
@@ -115,8 +115,8 @@ def test_parse_hearing_date(text: str, iso: str | None) -> None:
 
 async def test_hearing_date_chosen_on_upload_and_edited_later(client: AsyncClient, people: None) -> None:
     response = await _upload(client, "court-proceedings", hearing_date="2026-01-22")
-    assert response.status_code == 202, response.text
-    await wait_job(client, response.json()["job"]["id"])
+    assert response.status_code == 201, response.text
+    await clean_and_embed(client, "court-proceedings", "Day 1.pdf")
     item = (await client.get(f"{BASE}/documents", params={"category": "court-proceedings"})).json()["items"][0]
     assert (item["hearing_date"], item["hearing_date_iso"]) == ("22 January 2026", "2026-01-22")
 

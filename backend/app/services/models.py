@@ -97,6 +97,12 @@ class ModelService:
         limit = int(current["output_token_limit"]) if current and current.get("output_token_limit") else requested
         return min(requested, limit)
 
+    async def get_output_token_limit(self, spec: ModelSpec) -> int | None:
+        """The model's Output Token Limit (its current pricing line), or None if none is recorded."""
+        record = await self.repo.get_record(spec.id) or {}
+        current = get_current_rate(record.get("pricing") or [], get_latest_today())
+        return int(current["output_token_limit"]) if current and current.get("output_token_limit") else None
+
     async def get_enabled_spec(self, model_id: str) -> ModelSpec:
         return await self.repo.get_enabled_spec(model_id)
 

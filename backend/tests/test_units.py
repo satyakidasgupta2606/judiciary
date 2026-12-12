@@ -121,3 +121,20 @@ def test_get_usage_reads_thinking_tokens_inside_output() -> None:
 def test_get_usage_without_thinking_details_counts_none() -> None:
     message = AIMessage(content="answer", usage_metadata={"input_tokens": 5, "output_tokens": 7, "total_tokens": 12})
     assert get_usage(message, prompt_chars=0).thinking_tokens == 0
+
+
+def test_chunking_joins_scraps_and_drops_dividers() -> None:
+    from app.rag.text import join_scraps, split_text
+
+    big = "The Court directed the Election Commission to display the lists. " * 24  # ~1,600 characters
+    text = f"Summary of 19 January order.pdf\n\n{big}\n\n---\n\n### Order\n\n{big}\n\n*(Signed by the Registrar.)*"
+    chunks = split_text(text, chunk_size_chars=1677, chunk_overlap_chars=170)
+    assert len(chunks) == 2  # not heading / body / divider+heading / body / signature
+    assert chunks[0].startswith("Summary of 19 January order.pdf\n\nThe Court")  # the heading goes with what follows
+    assert chunks[1].startswith("### Order") and chunks[1].endswith("*(Signed by the Registrar.)*")  # signature: before
+    assert not any("---" in chunk for chunk in chunks)
+    assert join_scraps(["Heading", "Heading\n\nBody text that already carries it"], 50) == [
+        "Heading\n\nBody text that already carries it"
+    ]  # carried there as overlap: not repeated
+    assert join_scraps(["Only a short document."], 200) == ["Only a short document."]
+    assert join_scraps(["***", "§ 1 text"], 2) == ["§ 1 text"]  # nothing but symbols: dropped

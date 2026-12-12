@@ -3,8 +3,8 @@ import { useMeta } from "@/shared/hooks/useMeta";
 import {
   PreferencesContext,
   type Preferences,
+  type DocumentSource,
   type MaterialMode,
-  READ_PAGES_NONE,
   type SearchType,
   type ThemePreference,
 } from "../preferencesContext";
@@ -12,7 +12,7 @@ import { preferenceStorage } from "../storage";
 
 const THEMES: ThemePreference[] = ["system", "light", "dark"];
 const SEARCH_TYPES: SearchType[] = ["similarity", "mmr"];
-const MATERIAL_MODES: MaterialMode[] = ["auto", "search", "summaries"]; // a stored "all" (dropped) -> auto
+const MATERIAL_MODES: MaterialMode[] = ["auto", "search", "summaries", "documents"]; // a stored "all" (dropped) -> auto
 
 function readMaterialMode(): MaterialMode {
   const stored = preferenceStorage.readMaterialMode();
@@ -46,6 +46,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [rerankModelId, setRerankModelIdState] = useState<string | null>(preferenceStorage.readRerankModelId);
   const [readModelId, setReadModelIdState] = useState<string | null>(preferenceStorage.readReadModelId);
   const [materialMode, setMaterialModeState] = useState<MaterialMode>(readMaterialMode);
+  const [documentSource, setDocumentSourceState] = useState<DocumentSource>(() =>
+    preferenceStorage.readDocumentSource() === "summaries" ? "summaries" : "cleaned",
+  );
   const [searchType, setSearchTypeState] = useState<SearchType>(readSearchType);
   const [mmrVariety, setMmrVarietyState] = useState<number | null>(preferenceStorage.readMmrVariety);
   const [maxOutputTokens, setMaxOutputTokensState] = useState<number | null>(
@@ -81,11 +84,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       (option) => option.id === rerankModelId && option.is_available,
     );
     const chunkSize = resolveInRange(chunkSizeChars, meta.data?.chunk_size_chars);
-    // Read pages with: the chosen model while it is enabled, else the first one; "none" stays none.
+    // Read pages with: the chosen model while it is enabled, else the first one.
     const readModels = (meta.data?.read_pages_models ?? []).filter((option) => option.is_available);
-    const readModel =
-      readModels.find((option) => option.id === readModelId) ??
-      (readModelId === READ_PAGES_NONE ? undefined : readModels[0]);
+    const readModel = readModels.find((option) => option.id === readModelId) ?? readModels[0];
     return {
       chunkSizeChars: chunkSize,
       setChunkSizeChars: (chars: number) => {
@@ -106,7 +107,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         setChunkCountState(count);
         preferenceStorage.writeChunkCount(count);
       },
-      readModelId: meta.data ? (readModel?.id ?? READ_PAGES_NONE) : null,
+      readModelId: readModel?.id ?? null,
       setReadModelId: (id: string) => {
         setReadModelIdState(id);
         preferenceStorage.writeReadModelId(id);
@@ -120,6 +121,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       setMaterialMode: (mode: MaterialMode) => {
         setMaterialModeState(mode);
         preferenceStorage.writeMaterialMode(mode);
+      },
+      documentSource,
+      setDocumentSource: (source: DocumentSource) => {
+        setDocumentSourceState(source);
+        preferenceStorage.writeDocumentSource(source);
       },
       searchType,
       setSearchType: (type: SearchType) => {
@@ -171,6 +177,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     maxOutputTokens,
     analysisMaxOutputTokens,
     materialMode,
+    documentSource,
     meta.data,
     mmrVariety,
     readModelId,

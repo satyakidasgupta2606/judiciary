@@ -1,4 +1,4 @@
-import { useChunking } from "@/features/preferences/hooks";
+import { useChunking, usePreferences } from "@/features/preferences/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { documentsApi, foldersApi, type UploadDocumentInput } from "./api";
 import type { Document, Folder } from "./types";
@@ -38,9 +38,11 @@ export function useCreateFolder(caseId: string) {
 }
 
 export const isEmbedding = (document: Document) =>
-  document.embedding_status === "queued" || document.embedding_status === "embedding";
+  document.embedding_status === "queued" ||
+  document.embedding_status === "embedding" ||
+  document.cleaning_status === "cleaning";
 
-/** One category's documents; polls while any of them is still being embedded. */
+/** One category's documents; polls while any of them is being cleaned or embedded. */
 export function useDocuments(caseId: string, category: string) {
   return useQuery({
     queryKey: documentKeys.list(caseId, category),
@@ -62,9 +64,19 @@ export function useInvalidateDocuments(caseId: string) {
 
 export function useUploadDocument(caseId: string, category: string) {
   const invalidate = useInvalidateDocuments(caseId);
-  const chunking = useChunking();
   return useMutation({
-    mutationFn: (input: UploadDocumentInput) => documentsApi.upload(caseId, category, input, chunking),
+    mutationFn: (input: UploadDocumentInput) => documentsApi.upload(caseId, category, input),
+    onSuccess: invalidate,
+  });
+}
+
+/** The scanner icon: clean a PDF with the Read Pages model chosen in Chunking settings. */
+export function useCleanDocument(caseId: string) {
+  const invalidate = useInvalidateDocuments(caseId);
+  const { readModelId } = usePreferences();
+  return useMutation({
+    mutationFn: ({ category, filename }: { category: string; filename: string }) =>
+      documentsApi.clean(caseId, category, filename, readModelId),
     onSuccess: invalidate,
   });
 }

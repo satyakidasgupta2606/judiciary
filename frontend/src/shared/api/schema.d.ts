@@ -120,7 +120,7 @@ export interface paths {
     /** Documents of one category in this case */
     get: operations["list_documents_api_v1_cases__case_id__documents_get"];
     put?: never;
-    /** Upload a PDF; it is embedded in a background job */
+    /** Upload a PDF. Nothing else happens: clean it (scanner icon), then embed it */
     post: operations["upload_document_api_v1_cases__case_id__documents_post"];
     delete?: never;
     options?: never;
@@ -170,10 +170,27 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Download the cleaned PDF: the text that is embedded and summarized, page by page */
+    /** Download the cleaned copy: the PDF with only its cleaned pages replaced */
     get: operations["download_cleaned_document_api_v1_cases__case_id__documents__category___filename__cleaned_get"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cases/{case_id}/documents/{category}/{filename}/cleaning": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Check a PDF for pages that need cleaning and clean them (scanner icon), in a background job */
+    post: operations["clean_document_api_v1_cases__case_id__documents__category___filename__cleaning_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1229,10 +1246,6 @@ export interface components {
     Body_upload_document_api_v1_cases__case_id__documents_post: {
       /** Category */
       category: string;
-      /** Chunk Overlap Chars */
-      chunk_overlap_chars?: number | null;
-      /** Chunk Size Chars */
-      chunk_size_chars?: number | null;
       /** File */
       file: string;
       /**
@@ -1254,11 +1267,6 @@ export interface components {
       judges?: string | null;
       /** Petitioner Advocates */
       petitioner_advocates?: string | null;
-      /**
-       * Read Model Id
-       * @description Read Pages model; 'none': read none
-       */
-      read_model_id?: string | null;
       /** Respondent Advocates */
       respondent_advocates?: string | null;
     };
@@ -1491,9 +1499,15 @@ export interface components {
        * @description Characters per chunk
        */
       chunk_size_chars?: number;
+    };
+    /**
+     * CleaningCreate
+     * @description The scanner icon: check a PDF's pages and clean those that need it.
+     */
+    CleaningCreate: {
       /**
        * Read Model Id
-       * @description The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one
+       * @description The Read Pages model (Chunking settings -> Read pages with); omitted: the first enabled one
        */
       read_model_id?: string | null;
     };
@@ -1751,7 +1765,7 @@ export interface components {
        * Status
        * @enum {string}
        */
-      status: "embedded" | "pending";
+      status: "embedded" | "pending" | "not_cleaned";
     };
     /** DocumentEmbeddingsRead */
     DocumentEmbeddingsRead: {
@@ -1759,6 +1773,12 @@ export interface components {
       embedded_count: number;
       /** Items */
       items: components["schemas"]["DocumentEmbeddingRead"][];
+      /**
+       * Not Cleaned Count
+       * @description PDFs not cleaned yet: not embedded until they are
+       * @default 0
+       */
+      not_cleaned_count: number;
       /** Pending Count */
       pending_count: number;
       /** Total Count */
@@ -1775,6 +1795,33 @@ export interface components {
       char_count: number | null;
       /** Chunk Count */
       chunk_count: number | null;
+      /**
+       * Chunk Overlap Chars
+       * @description The Chunk Overlap it was embedded with
+       */
+      chunk_overlap_chars: number | null;
+      /**
+       * Chunk Size Chars
+       * @description The Chunk Size it was embedded with (None: embedded before this was recorded)
+       */
+      chunk_size_chars: number | null;
+      /**
+       * Cleaned Pages
+       * @description Pages (1-based) replaced in the cleaned copy
+       */
+      cleaned_pages: number[];
+      /**
+       * Cleaning Error
+       * @description Why the last cleaning failed
+       */
+      cleaning_error: string | null;
+      /**
+       * Cleaning Status
+       * @description not_done: a PDF not checked yet (not embedded until it is); cleaning; cleaned: a copy with its scanned, handwritten or garbled pages written out is embedded; not_required: the original is embedded
+       * @default not_done
+       * @enum {string}
+       */
+      cleaning_status: "not_done" | "cleaning" | "cleaned" | "not_required";
       /**
        * Embedded Chunk Count
        * @description While embedding: chunks embedded so far (with total_chunk_count, e.g. 120/512)
@@ -1823,7 +1870,7 @@ export interface components {
       judges: string[];
       /**
        * Page Count
-       * @description A PDF's pages (known once embedded)
+       * @description A PDF's pages (known once checked)
        */
       page_count: number | null;
       /**
@@ -1860,12 +1907,12 @@ export interface components {
       read_model_label: string | null;
       /**
        * Read Page Done
-       * @description While embedding: image pages read so far by the Read Pages model
+       * @description While cleaning: pages read so far by the Read Pages model
        */
       read_page_done: number | null;
       /**
        * Read Page Total
-       * @description While embedding: image pages to read
+       * @description While cleaning: pages to read
        */
       read_page_total: number | null;
       /**
@@ -1901,7 +1948,8 @@ export interface components {
     /** DocumentUploadRead */
     DocumentUploadRead: {
       document: components["schemas"]["DocumentRead"];
-      job: components["schemas"]["JobRead"];
+      /** @description None: nothing runs on upload (clean it, then embed it) */
+      job: components["schemas"]["JobRead"] | null;
     };
     /** EmbeddingJobCreate */
     EmbeddingJobCreate: {
@@ -1926,11 +1974,6 @@ export interface components {
        * @enum {string}
        */
       mode: "pending" | "all";
-      /**
-       * Read Model Id
-       * @description The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one
-       */
-      read_model_id?: string | null;
     };
     /**
      * FiledByUpdate
@@ -2207,7 +2250,7 @@ export interface components {
        * Type
        * @enum {string}
        */
-      type: "embed_document" | "embed_pending" | "reembed_all" | "analyze_judgement";
+      type: "embed_document" | "embed_pending" | "reembed_all" | "analyze_judgement" | "clean_document";
       /** Updated At */
       updated_at: string;
     };
@@ -3038,8 +3081,14 @@ export interface components {
        */
       chunk_count: number;
       /**
+       * Document Source
+       * @description Sending whole documents: cleaned (each document's cleaned text, or the original's if it needed no cleaning) or summaries (the saved summaries)
+       * @default cleaned
+       */
+      document_source: string;
+      /**
        * Material Mode
-       * @description One of auto, search, summaries. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries
+       * @description One of auto, search, summaries, documents. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries
        * @default auto
        */
       material_mode: string;
@@ -3079,8 +3128,14 @@ export interface components {
        */
       chunk_count: number;
       /**
+       * Document Source
+       * @description Sending whole documents: cleaned (each document's cleaned text, or the original's if it needed no cleaning) or summaries (the saved summaries)
+       * @default cleaned
+       */
+      document_source: string;
+      /**
        * Material Mode
-       * @description One of auto, search, summaries. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries
+       * @description One of auto, search, summaries, documents. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries
        * @default auto
        */
       material_mode: string;
@@ -3114,8 +3169,33 @@ export interface components {
      *     When everything was sent (material_sent "all") there was no search: the search fields are empty.
      */
     RetrievalUsed: {
+      /**
+       * Cached Tokens
+       * @description Whole documents: input tokens the provider read from its prompt cache
+       */
+      cached_tokens: number | null;
       /** Chunk Count */
       chunk_count: number | null;
+      /**
+       * Document Count
+       * @description Whole documents: documents sent
+       */
+      document_count: number | null;
+      /**
+       * Document Source
+       * @description Whole documents: cleaned or summaries
+       */
+      document_source: string | null;
+      /**
+       * Group Count
+       * @description Whole documents: groups (one model call each)
+       */
+      group_count: number | null;
+      /**
+       * Input Tokens
+       * @description Whole documents: input tokens over every call
+       */
+      input_tokens: number | null;
       /**
        * Material Chars
        * @description Characters in the chosen folders' documents
@@ -3298,7 +3378,7 @@ export interface components {
       is_cut_off: boolean;
       /**
        * Max Output Tokens
-       * @description Each part's limit: SUMMARY_PART_MAX_OUTPUT_TOKENS, within the model's own
+       * @description Each part's limit: the model's own Output Token Limit (no cap of the app's own)
        */
       max_output_tokens: number;
       /** Model Label */
@@ -3356,11 +3436,6 @@ export interface components {
        * @description The prompt it was written with (from the summary), kept for its Prompt button
        */
       prompt?: components["schemas"]["SummaryPromptCall-Input"][];
-      /**
-       * Read Model Id
-       * @description The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one
-       */
-      read_model_id?: string | null;
       /** Summary */
       summary: string;
       /**
@@ -3461,11 +3536,6 @@ export interface components {
       chunk_size_chars?: number;
       /** Label */
       label: string;
-      /**
-       * Read Model Id
-       * @description The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one
-       */
-      read_model_id?: string | null;
       /** Text */
       text: string;
     };
@@ -3496,8 +3566,14 @@ export interface components {
        */
       chunk_count: number;
       /**
+       * Document Source
+       * @description Sending whole documents: cleaned (each document's cleaned text, or the original's if it needed no cleaning) or summaries (the saved summaries)
+       * @default cleaned
+       */
+      document_source: string;
+      /**
        * Material Mode
-       * @description One of auto, search, summaries. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries
+       * @description One of auto, search, summaries, documents. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries
        * @default auto
        */
       material_mode: string;
@@ -4117,9 +4193,7 @@ export interface operations {
   upload_document_api_v1_cases__case_id__documents_post: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string | null;
-      };
+      header?: never;
       path: {
         case_id: string;
       };
@@ -4132,7 +4206,7 @@ export interface operations {
     };
     responses: {
       /** @description Successful Response */
-      202: {
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -4269,6 +4343,45 @@ export interface operations {
         };
         content: {
           "application/pdf": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  clean_document_api_v1_cases__case_id__documents__category___filename__cleaning_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "Idempotency-Key"?: string | null;
+      };
+      path: {
+        category: string;
+        filename: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CleaningCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobRead"];
         };
       };
       /** @description Validation Error */

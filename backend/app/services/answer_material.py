@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from app import config
 from app.core.errors import AppError
 from app.deps import CaseContext, User
 from app.infra.container import Services
@@ -83,6 +84,8 @@ async def gather_answer_material(
     )
     if missing_warning:
         result.warnings.insert(0, missing_warning)
+    if settings.material_mode == "documents":  # only Ask AI reads whole documents (group by group)
+        result.warnings.insert(0, config.DOCUMENTS_NOT_IN_COURT_MESSAGE)
     if result.settings:
         used.update(
             result.settings.to_record(),

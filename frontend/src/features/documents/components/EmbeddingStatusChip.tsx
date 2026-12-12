@@ -9,7 +9,10 @@ export function EmbeddingStatusChip({ document }: { document: Document }) {
         <StatusChip
           tone="success"
           icon="checkCircle"
-          label={`Embedded · ${document.chunk_count} chunk${document.chunk_count === 1 ? "" : "s"}`}
+          // "Embedded · 5 chunks of 1,677": the Chunk Size it was embedded with (unknown for old ones).
+          label={`Embedded · ${document.chunk_count} chunk${document.chunk_count === 1 ? "" : "s"}${
+            document.chunk_size_chars ? ` of ${formatNumber(document.chunk_size_chars)}` : ""
+          }`}
         />
       ) : (
         <StatusChip tone="warning" icon="warning" label="No text found" />
@@ -30,9 +33,7 @@ export function EmbeddingStatusChip({ document }: { document: Document }) {
           label={
             document.total_chunk_count
               ? `Embedding… ${formatNumber(document.embedded_chunk_count ?? 0)}/${formatNumber(document.total_chunk_count)}`
-              : document.read_page_total
-                ? `Reading pages… ${formatNumber(document.read_page_done ?? 0)}/${formatNumber(document.read_page_total)}`
-                : "Embedding…"
+              : "Embedding…"
           }
         />
       );

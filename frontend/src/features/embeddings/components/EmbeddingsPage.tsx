@@ -73,11 +73,18 @@ export function EmbeddingsPage() {
         title="Embed / Manage"
         supportingText="Embed this case's stored documents into the assistant's search index."
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 medium:grid-cols-4">
         <EmbeddingStat label="Total" value={summary.total_count} />
         <EmbeddingStat label="Embedded" value={summary.embedded_count} />
         <EmbeddingStat label="Pending" value={summary.pending_count} />
+        <EmbeddingStat label="Not cleaned" value={summary.not_cleaned_count} />
       </div>
+      {summary.not_cleaned_count ? (
+        <p className="text-body-small text-on-surface-variant">
+          PDFs not cleaned yet aren&apos;t embedded, here or by re-embedding everything: click the scanner
+          icon on each in Documents first.
+        </p>
+      ) : null}
 
       <ChunkingSettingsPanel />
       <Card className="flex flex-col gap-3">

@@ -4,7 +4,9 @@ export type ThemePreference = "system" | "light" | "dark";
 /** How Ask AI searches: the closest chunks, or MMR (close to the question but unlike each other). */
 export type SearchType = "similarity" | "mmr";
 /** Material sent with each Ask AI question: decide by size, always search, or always send it all. */
-export type MaterialMode = "auto" | "search" | "summaries";
+export type MaterialMode = "auto" | "search" | "summaries" | "documents";
+/** "Send whole documents": each document's cleaned text, or its saved summary. */
+export type DocumentSource = "cleaned" | "summaries";
 
 export type Preferences = {
   modelId: string | null;
@@ -23,6 +25,8 @@ export type Preferences = {
   setRerankModelId: (id: string | null) => void;
   materialMode: MaterialMode;
   setMaterialMode: (mode: MaterialMode) => void;
+  documentSource: DocumentSource;
+  setDocumentSource: (source: DocumentSource) => void;
   searchType: SearchType;
   setSearchType: (type: SearchType) => void;
   /** MMR only: 0 = relevance only, 100 = as varied as possible. */
@@ -40,16 +44,13 @@ export type Preferences = {
   /** Characters neighbouring chunks share; always below the chunk size. */
   chunkOverlapChars: number;
   setChunkOverlapChars: (chars: number) => void;
-  /** Chunking settings -> Read pages with: a Read Pages model id, READ_PAGES_NONE, or null
-   *  until the models are known (the server then uses its first enabled one). */
+  /** Chunking settings -> Read pages with: the Read Pages model the scanner icon cleans with;
+   *  null when none is enabled (or until the models are known). */
   readModelId: string | null;
   setReadModelId: (id: string) => void;
   theme: ThemePreference;
   setTheme: (theme: ThemePreference) => void;
 };
-
-/** "Read pages with: None" (the API's config.READ_PAGES_NONE). */
-export const READ_PAGES_NONE = "none";
 
 export const PreferencesContext = createContext<Preferences>({
   modelId: null,
@@ -64,6 +65,8 @@ export const PreferencesContext = createContext<Preferences>({
   setRerankModelId: () => undefined,
   materialMode: "auto",
   setMaterialMode: () => undefined,
+  documentSource: "cleaned",
+  setDocumentSource: () => undefined,
   searchType: "similarity",
   setSearchType: () => undefined,
   mmrVariety: 50,

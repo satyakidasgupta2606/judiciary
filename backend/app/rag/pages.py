@@ -32,16 +32,17 @@ def drop_page_numbers(text: str) -> str:
     return "\n".join(line for line in text.splitlines() if not PAGE_NUMBER_LINE.match(line))
 
 
-def get_page_marks(data: bytes) -> list[tuple[float, bool]]:
+def get_page_marks(data: bytes) -> list[tuple[float, bool, int]]:
     """For each page, the share of it covered by pictures (1.0: a scanned page, even one the
-    scanner put a text layer on), and whether notes are written on it (pen ink, typed notes or
-    stamps added as annotations, e.g. a judge's handwritten remarks on a typed order)."""
+    scanner put a text layer on), whether notes are written on it (pen ink, typed notes or
+    stamps added as annotations, e.g. a judge's handwritten remarks on a typed order), and how
+    many shapes are drawn on it (pen strokes, text drawn as outlines; a few for rules and boxes)."""
     import pypdfium2 as pdfium
     import pypdfium2.raw as pdfium_raw
 
     note_types = {getattr(pdfium_raw, name) for name in config.READ_PAGES_NOTE_ANNOTATIONS}
     document = pdfium.PdfDocument(data)
-    marks: list[tuple[float, bool]] = []
+    marks: list[tuple[float, bool, int]] = []
     try:
         for index in range(len(document)):
             page = document[index]
@@ -55,7 +56,8 @@ def get_page_marks(data: bytes) -> list[tuple[float, bool]]:
                 annotation = pdfium_raw.FPDFPage_GetAnnot(page.raw, position)
                 has_notes = has_notes or pdfium_raw.FPDFAnnot_GetSubtype(annotation) in note_types
                 pdfium_raw.FPDFPage_CloseAnnot(annotation)
-            marks.append((min(1.0, area / max(width * height, 1.0)), has_notes))
+            drawings = sum(1 for _ in page.get_objects(filter=[pdfium_raw.FPDF_PAGEOBJ_PATH], max_depth=3))
+            marks.append((min(1.0, area / max(width * height, 1.0)), has_notes, drawings))
             page.close()
     finally:
         document.close()
@@ -68,23 +70,27 @@ def find_pages_to_read(data: bytes) -> tuple[list[str], list[bool]]:
     try:
         marks = get_page_marks(data)
     except Exception:  # a PDF pdfium can't open: judge by the text alone
-        marks = [(0.0, False)] * len(pages)
-    marks += [(0.0, False)] * (len(pages) - len(marks))
+        marks = [(0.0, False, 0)] * len(pages)
+    marks += [(0.0, False, 0)] * (len(pages) - len(marks))
     return pages, [
-        has_notes or needs_reading(text, share) for text, (share, has_notes) in zip(pages, marks, strict=False)
+        has_notes or needs_reading(text, share, drawings)
+        for text, (share, has_notes, drawings) in zip(pages, marks, strict=False)
     ]
 
 
-def needs_reading(text: str, image_coverage: float = 0.0) -> bool:
-    """True for a scanned or photo page (pictures cover most of it), a page with almost no text
-    besides a stamped page number, or one whose text is garbled: mostly symbols, or Latin
-    "words" without vowels (Hindi typed in an old non-Unicode font such as Kruti Dev)."""
+def needs_reading(text: str, image_coverage: float = 0.0, drawing_count: int | None = None) -> bool:
+    """True for a scanned or photo page (pictures cover most of it); a page with almost no text
+    besides a stamped page number but something drawn on it (a picture, handwriting or text
+    drawn as shapes); or one whose text is garbled: mostly symbols, or Latin "words" without
+    vowels (Hindi typed in an old non-Unicode font such as Kruti Dev). A page with almost no
+    text and nothing drawn is blank: nothing to read. `drawing_count` None: not known (count it)."""
     if image_coverage >= config.READ_PAGES_MIN_IMAGE_COVERAGE:
         return True
     body = drop_page_numbers(text)
     letters = sum(character.isalpha() for character in body)
     if letters < config.READ_PAGES_MIN_LETTERS:
-        return True
+        has_drawing = drawing_count is None or image_coverage > 0 or drawing_count >= config.READ_PAGES_MIN_DRAWINGS
+        return has_drawing
     visible = sum(not character.isspace() for character in body)
     if letters / max(visible, 1) < config.READ_PAGES_MIN_LETTER_RATIO:
         return True

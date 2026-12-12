@@ -23,7 +23,13 @@ export function PendingTurnView({ turn, modelLabel, isStreaming, onDismiss }: Pe
         {isStreaming && !turn.answer ? (
           <p role="status" className="flex items-center gap-3 text-body-medium text-on-surface-variant">
             <CircularProgress className="size-5 text-primary" />
-            {turn.stage === "retrieving" ? "Searching the case documents…" : `Writing with ${modelLabel}…`}
+            {turn.stage === "retrieving"
+              ? "Searching the case documents…"
+              : turn.stage === "reading" && turn.group
+                ? turn.group.done === turn.group.total
+                  ? `Group ${turn.group.done} of ${turn.group.total}: writing the final answer with ${modelLabel}…`
+                  : `Reading group ${turn.group.done} of ${turn.group.total} with ${modelLabel}, revising the answer…`
+                : `Writing with ${modelLabel}…`}
           </p>
         ) : null}
         {turn.answer ? <Markdown>{turn.answer}</Markdown> : null}

@@ -3,7 +3,6 @@ import { SelectField } from "@/shared/components/SelectField";
 import { Slider } from "@/shared/components/Slider";
 import { useMeta } from "@/shared/hooks/useMeta";
 import { usePreferences } from "../hooks";
-import { READ_PAGES_NONE } from "../preferencesContext";
 
 // Used only until the server's limits arrive (GET /meta).
 const DEFAULT_SIZE_RANGE = { min: 50, max: 6000 };
@@ -19,7 +18,7 @@ function ChunkingSummary() {
       Chunking settings
       <span className="text-body-small text-on-surface-variant">
         {chunkSizeChars.toLocaleString("en-IN")} characters · {chunkOverlapChars.toLocaleString("en-IN")}{" "}
-        overlap{readModelId ? ` · ${reader ? `Read pages: ${reader}` : "No page reading"}` : ""}
+        overlap{reader ? ` · Read pages: ${reader}` : ""}
       </span>
     </span>
   );
@@ -67,26 +66,25 @@ export function ChunkingSettingsForm() {
       <div className="max-w-2xl">
         <SelectField
           label="Read pages with"
-          value={readModelId ?? READ_PAGES_NONE}
+          value={readModelId ?? ""}
+          disabled={!readModels.length}
           onChange={(event) => setReadModelId(event.target.value)}
           supportingText={
-            readModelId && readModelId !== READ_PAGES_NONE
-              ? "As soon as a PDF is uploaded, its scanned or photographed pages, pages with handwritten notes and pages whose text is garbled are written out by this model; the cleaned text is what is embedded and summarized. The scanner icon on a document downloads it as the cleaned PDF. Charged per page read; each page is read once."
-              : readModels.length
-                ? "No page is read: the PDF's own text is embedded as it is, so scanned, handwritten and garbled pages add little or nothing."
-                : "No Read Pages model is enabled (Master → Add Model), so the PDF's own text is embedded as it is."
+            readModels.length
+              ? "The scanner icon on a PDF checks its pages: scanned or photographed pages, handwritten notes and garbled text are written out by this model into a cleaned copy (only those pages change). Charged per page read; each page is read once."
+              : "No Read Pages model is enabled (Master → Add Model): PDFs whose pages need cleaning can't be cleaned until one is."
           }
         >
+          {readModels.length ? null : <option value="">None enabled</option>}
           {readModels.map((model) => (
             <option key={model.id} value={model.id}>
               {model.label}
             </option>
           ))}
-          <option value={READ_PAGES_NONE}>None: keep the PDF&apos;s own text</option>
         </SelectField>
       </div>
       <p className="text-body-small text-on-surface-variant">
-        Used for every upload, recorded hearing and Embed in this browser. Documents already embedded keep
+        Used for every cleaning, recorded hearing and Embed in this browser. Documents already embedded keep
         their chunks until you embed them again.
       </p>
     </div>

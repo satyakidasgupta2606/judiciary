@@ -25,6 +25,7 @@ export function AssistantPage() {
     chunkCount,
     rerankModelId,
     materialMode,
+    documentSource,
     searchType,
     mmrVariety,
     maxOutputTokens,
@@ -54,7 +55,9 @@ export function AssistantPage() {
     ? "Choose an available model in Settings."
     : !selectedCategories.length
       ? "Select at least one document folder."
-      : null;
+      : materialMode === "documents" && selectedCategories.length > 1
+        ? "Sending whole documents reads one folder at a time: select just one folder."
+        : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -126,6 +129,7 @@ export function AssistantPage() {
                 chunkCount,
                 rerankModelId,
                 materialMode,
+                documentSource,
                 searchType,
                 mmrVariety,
                 maxOutputTokens,

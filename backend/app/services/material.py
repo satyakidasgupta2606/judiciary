@@ -52,7 +52,7 @@ class WholeDocuments:
 def choose_material(mode: str, summary: MaterialSummary) -> Sent:
     """What `mode` means for this material: auto sends everything only when its size is known
     and at most SEND_ALL_UNDER_CHARS (and there is something to send)."""
-    if mode in ("search", "summaries"):
+    if mode in ("search", "summaries", "documents"):  # documents here: the Court Room, which searches
         return "summaries" if mode == "summaries" else "search"
     is_small = 0 < summary.total_chars <= config.SEND_ALL_UNDER_CHARS
     return "all" if is_small and summary.uncounted_count == 0 else "search"

@@ -14,6 +14,7 @@ from app.deps import ActiveCase, AppServices, CurrentUser, RequireLlmQuota
 from app.schemas.common import Page
 from app.schemas.documents import (
     ChunkingCreate,
+    CleaningCreate,
     DocumentEmbeddingsRead,
     DocumentRead,
     DocumentUploadRead,
@@ -62,9 +63,9 @@ async def list_documents(
     return Page[DocumentRead](items=items)  # small per-case lists, capped server-side
 
 
-def read_chunking_form(size: int | None, overlap: int | None, read_model_id: str | None = None) -> ChunkingCreate:
+def read_chunking_form(size: int | None, overlap: int | None) -> ChunkingCreate:
     """Chunking settings sent as upload form fields; missing ones take the defaults."""
-    values = {"chunk_size_chars": size, "chunk_overlap_chars": overlap, "read_model_id": read_model_id}
+    values = {"chunk_size_chars": size, "chunk_overlap_chars": overlap}
     try:
         return ChunkingCreate.model_validate({key: value for key, value in values.items() if value is not None})
     except ValidationError as error:
@@ -74,8 +75,8 @@ def read_chunking_form(size: int | None, overlap: int | None, read_model_id: str
 @router.post(
     "/documents",
     response_model=DocumentUploadRead,
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Upload a PDF; it is embedded in a background job",
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload a PDF. Nothing else happens: clean it (scanner icon), then embed it",
 )
 async def upload_document(
     case: ActiveCase,
@@ -83,11 +84,6 @@ async def upload_document(
     user: CurrentUser,
     category: Annotated[str, Form(min_length=1, max_length=config.CATEGORY_MAX_CHARS)],
     file: Annotated[UploadFile, File()],
-    chunk_size_chars: Annotated[int | None, Form()] = None,
-    chunk_overlap_chars: Annotated[int | None, Form()] = None,
-    read_model_id: Annotated[
-        str | None, Form(max_length=config.MODEL_ID_MAX_CHARS, description="Read Pages model; 'none': read none")
-    ] = None,
     filed_by_side: Annotated[str | None, Form(max_length=config.CATEGORY_MAX_CHARS)] = None,
     filed_by: Annotated[
         str | None, Form(max_length=config.CASE_PARTY_TEXT_MAX_CHARS, description="Names, one per line")
@@ -96,14 +92,10 @@ async def upload_document(
     petitioner_advocates: Annotated[str | None, Form(max_length=config.CASE_PARTY_TEXT_MAX_CHARS)] = None,
     respondent_advocates: Annotated[str | None, Form(max_length=config.CASE_PARTY_TEXT_MAX_CHARS)] = None,
     hearing_date: Annotated[dt.date | None, Form(description="Court proceedings: YYYY-MM-DD")] = None,
-    idempotency_key: IdempotencyKey = None,
 ) -> DocumentUploadRead:
-    chunking = read_chunking_form(chunk_size_chars, chunk_overlap_chars, read_model_id)
-    document, job = await DocumentService(services, case, user).upload_document(
+    document, _ = await DocumentService(services, case, user).upload_document(
         category,
         file,
-        chunking,
-        idempotency_key,
         filed_by_side=filed_by_side or None,
         filed_by=(filed_by or "").split("\n"),
         judges=(judges or "").split("\n"),
@@ -111,7 +103,7 @@ async def upload_document(
         respondent_advocates=(respondent_advocates or "").split("\n"),
         hearing_date=hearing_date,
     )
-    return DocumentUploadRead(document=document, job=to_job_read(job))
+    return DocumentUploadRead(document=document, job=None)
 
 
 @router.get(
@@ -126,11 +118,30 @@ async def download_document(
     return build_streaming_file_response(stream, filename, media_type)
 
 
+@router.post(
+    "/documents/{category}/{filename}/cleaning",
+    response_model=JobRead,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Check a PDF for pages that need cleaning and clean them (scanner icon), in a background job",
+)
+async def clean_document(
+    case: ActiveCase,
+    services: AppServices,
+    user: CurrentUser,
+    category: str,
+    filename: str,
+    body: CleaningCreate,
+    idempotency_key: IdempotencyKey = None,
+) -> JobRead:
+    job = await DocumentService(services, case, user).start_cleaning(category, filename, body, idempotency_key)
+    return to_job_read(job)
+
+
 @router.get(
     "/documents/{category}/{filename}/cleaned",
     response_class=Response,
     responses={200: {"content": {"application/pdf": {}}}},
-    summary="Download the cleaned PDF: the text that is embedded and summarized, page by page",
+    summary="Download the cleaned copy: the PDF with only its cleaned pages replaced",
 )
 async def download_cleaned_document(
     case: ActiveCase, services: AppServices, user: CurrentUser, category: str, filename: str

@@ -232,11 +232,19 @@ panel under the upload box on Documents, on Court proceedings and on Embed / Man
   uses more of the embedding quota.
 * **Chunk Overlap** (0–2,000 characters, default 350; about 1/6 of the size): text shared by
   neighbouring chunks. It is always kept below the chunk size.
+* Both are limits, not targets: the splitter keeps whole paragraphs together up to the Chunk
+  Size (cutting at a line or space only inside a longer one), and the overlap is counted inside
+  the size and carries over whole pieces up to that length. A scrap it would leave on its own —
+  under 200 characters (`CHUNK_MIN_CHARS`, or a quarter of the size), like a heading line or a
+  signature — is joined to the chunk beside it (a heading to the next, the last scrap to the one
+  before), and Markdown dividers (`---`) are dropped, so no chunk wastes a search slot. A joined
+  chunk can pass the size by under 200 characters. Applies to documents embedded from now on.
 * Rankers see each passage whole (up to 6,000 characters). Cohere bills a passage over 500
   tokens (about 2,000 characters) as several documents, and the app charges it the same way.
 
 Each document row shows its **characters** (the extracted text that is chunked), e.g. "48,210
-characters", beside the real chunk count on its *Embedded* chip; there is no estimate (the
+characters", beside the real chunk count and the Chunk Size it was embedded with on its *Embedded* chip
+("Embedded · 5 chunks of 1,677"); there is no estimate (the
 splitter breaks at paragraphs and lines, so real chunks run shorter than the chunk size). A saved
 summary's row also shows the model and thinking level that wrote it ("By Gemini 3.5 Flash Lite ·
 thinking Low"). The character count is kept when a document is embedded; documents embedded before
@@ -301,13 +309,13 @@ has no summarize icon of its own; if its original is deleted, it stays as an ord
 Every document, big or small, is written up **section by section** from its raw text (no
 retrieval, no chunks): it is split at paragraph breaks into parts of about 22,000 tokens
 (`SUMMARY_PART_CHARS` = 88,000 characters, overlapping 2,000; a short document is one part), each
-part written up with its own budget of up to 10,000 tokens (`SUMMARY_PART_MAX_OUTPUT_TOKENS`,
-capped by the model's Output Token Limit in Master → Models), all parts at once, joined in order
+part written up with the model's whole Output Token Limit (its pricing line in Master → Models;
+no cap of the app's own, so a dense part is never cut short), all parts at once, joined in order
 under "Part n of N" headings with no combining step, and a short overview (up to 1,500 tokens) on
 top when there are several parts. There is no Max Token setting and no word count. A
-437,743-character writ petition gives 5 parts, up to ~50,000 tokens; beyond 4,000,000 characters
+437,743-character writ petition gives 5 parts, each with the model's full output allowance; beyond 4,000,000 characters
 (`SUMMARY_MAX_DOCUMENT_CHARS`, about 1,000 pages) the rest is left out. Each call is charged; a
-part may take minutes on a slow model (600 s timeout), so on Cloud Run set the request timeout to
+part may take minutes on a slow model (900 s timeout), so on Cloud Run set the request timeout to
 at least 15 minutes. The instructions (`SUMMARY_RULES` in `prompts.py`) tell
 the model to copy names, provisions, dates and figures exactly (e.g. Rule 21A is not Section 21A),
 cover every part of a paper book (petition, annexures, applications), list every judgment relied
@@ -435,57 +443,44 @@ the question, with character counts and
 300,000 characters if ever longer) and deleted with it. It is kept for questions asked from this
 version on; older answers show the button disabled.
 
-## Scanned pages, photos and Hindi: Read Pages
+## Upload, clean, embed
 
-A PDF's text layer misses whatever is a picture: scanned annexures (where the only text may be
-a stamped page number, so a page "extracts" as "8"), photos, charts, handwritten minutes in
-Hindi, and pages whose text is garbled — a scanner's text over stamps and signatures, or Hindi
-typed in an old non-Unicode font (Kruti Dev and the like), and notes written on a typed page.
+Three separate steps, each a click:
 
-Enable one or more **Read Pages** models in Master → Models (a Google or OpenAI model that reads
-images, e.g. `google_genai:gemini-3.5-flash-lite`) and choose one under **Documents → Chunking
-settings → Read pages with** (also on Court Proceedings and Embed; remembered in this browser,
-first enabled model by default, or *None: keep the PDF's own text*). It is sent with every
-upload and Embed (`read_model_id`; `none` reads nothing). As soon as a PDF is uploaded, its
-embedding job:
+1. **Upload** (Documents → choose one or several PDFs → Upload). Nothing else happens: the PDF
+   is saved with **Cleaning not done** and **Not embedded yet**. Uploading the same name again
+   replaces it (and its chunks) and starts over.
+2. **Clean** — the scanner icon on the row (`POST .../documents/{folder}/{file}/cleaning`, a
+   background job; "Cleaning… n/N pages"). Every page is checked (`app/rag/pages.py`): a page
+   needs cleaning if it is scanned or photographed (pictures cover half of it or more), has notes
+   written on it (pen ink, typed notes, stamps), has almost no text but something drawn on it
+   (handwriting, text drawn as shapes), or its text is garbled (mostly symbols, or Hindi typed in
+   an old non-Unicode font such as Kruti Dev). A page with almost no text and nothing drawn is
+   blank: nothing to clean.
+   * **No page needs it → Cleaning not required.** No copy is made; the original is embedded.
+   * **Some do → Cleaned.** The Read Pages model chosen under **Chunking settings → Read pages
+     with** (Master → Models; several can be enabled) writes those pages out, and a copy of the
+     PDF is saved with **only those pages replaced** (same page size, headed "Page n: written out
+     from the page's image by <model>"; Indian scripts drawn with the bundled Noto fonts, SIL
+     Open Font License). Every other page is the original page, untouched. The row says "Pages
+     2–4 of 93 cleaned by <model>"; the PDF icon beside Download gives the cleaned copy, and
+     Download still gives the original.
+   * A page the model returns nothing for (e.g. RECITATION) is tried once more, then kept as it
+     is in the copy; the row names it, and cleaning again retries only those pages. Pages already
+     read by the same model are never read (or charged) twice — also after a cleaning that
+     stopped part-way or a server restart. Another model reads them afresh.
+   * Cleaning that changes the text takes the document out of the index ("Not embedded yet").
+   * Charged per page read, like before. Needs `fpdf2` and `uharfbuzz` on the server; without
+     them the scanner icon says what to install.
+3. **Embed** — enabled only once cleaning is done: *Cleaned* embeds the cleaned copy's text,
+   *Cleaning not required* the original's. *Cleaning not done* can't be embedded ("Clean it first:
+   the scanner icon"); Embed / Manage counts these as **Not cleaned** and leaves them out, even
+   when re-embedding everything.
 
-1. finds the pages to read (`app/rag/pages.py`): pictures cover at least half the page
-   (`READ_PAGES_MIN_IMAGE_COVERAGE`, which catches every scan, even one with the scanner's text
-   on it), fewer than 80 letters besides a stamped page number, mostly symbols, or Latin "words"
-   without vowels (an old Hindi font), or notes added on it — pen ink, typed notes or stamps
-   (`READ_PAGES_NOTE_ANNOTATIONS`), e.g. a judge's handwritten remarks on a typed order;
-2. renders each at 150 dpi (pypdfium2) and sends it to the model, 8 at a time, with
-   `READ_PAGE_SYSTEM_PROMPT`: transcribe everything exactly (Hindi and other Indian languages in
-   their own script, then `[English: …]`), tables row by row, a bracketed line for each photo,
-   chart, stamp or signature, `[illegible]` rather than guesses, and the paper book's own page
-   number;
-3. keeps the result — every page in order under `[Page n]` markers — as the document's text
-   (`<case>/document-text/<folder>/<file>.txt`), used for chunking, summaries, Ask AI's material
-   and Analyze Judgement — the **cleaned text** is what gets embedded and summarized. Pages are
-   read once per model: embedding again with the same model reuses it; another model reads them
-   afresh; *None* embeds the text layer (the earlier reads are kept in case you switch back).
-   Uploading a new file of the same name or deleting the document removes it.
-
-**Original and cleaned PDF.** Each PDF row has two downloads: the download icon gives the
-original as uploaded; the scanner icon gives `<file> - cleaned.pdf` — the cleaned text, one
-original page per page, each headed "Page n — written out from the image by <model>" where the
-model read it, with a first-page note of which pages were read. It is built when first
-downloaded (`app/rag/cleaned_pdf.py`, fpdf2 with HarfBuzz shaping and the bundled Noto Sans
-fonts for Latin, Devanagari, Bengali, Gujarati, Gurmukhi, Oriya, Tamil, Telugu, Kannada and
-Malayalam, `app/assets/fonts`, SIL Open Font License) and kept until the text changes.
-
-The chip shows "Reading pages… 24/91" while it works, and the row "91 of 93 pages read from
-images by Gemini 3.5 Flash Lite". Each page is charged to whoever embeds ("Reading page images"
-in Token usage; about ₹10–15 for 90 scanned pages with Flash Lite). With no Read Pages model the
-text layer is used as before and the row warns "N pages are images and weren't read"; choose
-one under Read pages with and click **Embed** to read them.
-
-If the model returns nothing for a page (Gemini can stop with a finish reason such as
-`RECITATION` when a page matches text it has seen, or `SAFETY`), the page is asked once more
-(`READ_PAGES_ATTEMPTS`); if it is still empty, the page keeps its own text under a note, the
-rest of the document is embedded, and the row says "Page 5 couldn't be read (RECITATION)…".
-Embedding again retries only those pages (`<file>.pages.json` beside the text records which
-were read); pages already read aren't read or charged again.
+The summary, Ask AI and Analyze Judgement use the cleaned text once a PDF is cleaned. Transcripts,
+saved summaries and Court Room arguments are text the app made itself: they need no cleaning and
+are embedded as before. Documents uploaded before this change show *Cleaning not done*; their
+existing chunks stay searchable, but they must be cleaned before they can be embedded again.
 
 ## When embedding fails part-way: resume
 
@@ -661,6 +656,27 @@ its files can be imported back but aren't readable.
       picker counts them ("searching 12 saved summaries…; 66 without one won't be searched") and
       the answer warns with their names. With no saved summary in the chosen folders the question
       is refused with a message. Details a summary left out can't be found this way.
+    * *Send whole documents, no search (one folder, in groups)*: for broad questions ("what are
+      the chances of the writ petition?") that a passage search can't answer. Choose **one**
+      folder and, under **Send**, *Cleaned documents* (each document's cleaned text, or the
+      original's when no page needed cleaning; PDFs not cleaned yet are left out and named) or
+      *Saved summaries*. Nothing is embedded or searched: the documents are packed in order into
+      groups of up to 100,000 characters (`DOCUMENTS_GROUP_CHARS`; a longer document is cut at
+      paragraph breaks into labelled parts), and the model reads them group after group
+      (`app/services/group_answer.py`): from the first group it writes a draft answer, and each
+      later group gets the question, the group and the answer so far, and revises it; the last
+      writes the final answer, streamed. Each document is cited [n] throughout. No Max Token:
+      each call may write the model's whole Output Token Limit. Progress shows "Reading group 3
+      of 35…". Every group is a model call, one after another, so a 3,500,000-character folder
+      (35 groups) takes many minutes and costs roughly its ~870,000 input tokens plus a draft per
+      group; the saved summaries are far fewer groups. At most 60 groups (`DOCUMENTS_MAX_GROUPS`).
+      **Caching:** each group's prompt starts with fixed instructions, the case details and the
+      group's documents, and only then the question and the answer so far, so the start of every
+      call is the same from one question to the next. OpenAI and Gemini cache such repeated
+      prompt starts automatically and bill the cached part at a lower rate; the answer records
+      how many input tokens were read from the cache ("… · 600,000 of 900,000 input tokens
+      cached"). The app's own charges still count them at the full input rate. The Court Room
+      doesn't offer this option (a hearing's set to it searches instead, with a note).
     (*Always send everything* was dropped; a browser that had it chosen falls back to Automatic.
     Automatic still sends small material whole, up to `SEND_ALL_MAX_CHARS`.)
     Each answer records which was used ("Sent everything, chosen automatically: 19,893 characters",

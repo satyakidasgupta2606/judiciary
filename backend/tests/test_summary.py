@@ -6,7 +6,7 @@ import pytest
 from httpx import AsyncClient
 
 from app import config
-from app.services.summary import split_into_parts
+from app.rag.parts import split_into_parts
 from tests.conftest import CASE_ID, wait_job
 from tests.test_documents import PROCEEDING_LINES, upload
 
@@ -25,10 +25,10 @@ async def test_a_short_document_is_written_up_section_by_section_in_one_call(
     body = response.json()
     assert body["summary"] == "Section written up."  # one part: no overview, no headings
     assert body["sent_chars"] == body["document_chars"] > 0 and body["part_count"] == 1
-    # Its own ~10,000-token budget (no Max Token from the browser), capped by the model's limit.
-    assert body["max_output_tokens"] == config.SUMMARY_PART_MAX_OUTPUT_TOKENS
+    # The model's whole Output Token Limit (GPT-4.1's pricing line: 32,768), no cap of the app's own.
+    assert body["max_output_tokens"] == 32_768
     model_id, max_tokens, _ = services.model_factory.calls[-1]
-    assert (model_id, max_tokens) == ("gpt-4.1", config.SUMMARY_PART_MAX_OUTPUT_TOKENS)
+    assert (model_id, max_tokens) == ("gpt-4.1", 32_768)
     assert body["warnings"] == [] and body["is_cut_off"] is False
     assert body["thinking_label"] == "none"  # GPT-4.1 doesn't think
     (call,) = body["prompt"]
@@ -166,3 +166,15 @@ async def test_the_prompt_is_saved_with_the_summary_and_goes_with_it(
     await client.delete(f"{BASE}/court-proceedings/Day 1 - Summary.txt")
     assert (await client.get(prompt_url)).status_code == 404
     assert (await client.get(f"{BASE}/court-proceedings/Day 1.pdf/prompt")).status_code == 404  # not a summary
+
+
+async def test_a_pdf_not_cleaned_yet_cant_be_summarized(client: AsyncClient, case: dict[str, Any]) -> None:
+    from tests.test_documents import clean
+
+    await upload(client, "court-proceedings", "Day 1.pdf", PROCEEDING_LINES, should_embed=False)
+    path = f"/api/v1/cases/{CASE_ID}/documents/court-proceedings/Day 1.pdf/summary"
+    refused = await client.post(path, json={"model_id": "gpt-4.1"})
+    assert refused.status_code == 409 and refused.json()["code"] == "not_cleaned"
+    assert "summaries then use the cleaned copy" in refused.json()["message"]
+    await clean(client, "court-proceedings", "Day 1.pdf")  # no page needs it: the original is summarized
+    assert (await client.post(path, json={"model_id": "gpt-4.1"})).status_code == 200

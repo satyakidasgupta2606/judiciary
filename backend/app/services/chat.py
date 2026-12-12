@@ -41,6 +41,7 @@ from app.services.answer_material import check_summaries, gather_answer_material
 from app.services.billing import BillingService
 from app.services.cases import format_case_block
 from app.services.documents import DocumentService
+from app.services.group_answer import DocumentGroups, GroupAnswer, answer_in_groups, gather_document_groups
 from app.services.models import ModelService
 from app.services.sse import format_sse
 
@@ -55,6 +56,7 @@ class StreamPlan:
     spec: ModelSpec
     reranker: Reranker | None
     max_output_tokens: int
+    document_groups: DocumentGroups | None = None  # material "documents": whole documents in groups
 
 
 def to_turn_read(record: dict[str, Any]) -> TurnRead:
@@ -214,6 +216,17 @@ class ChatService:
         if unknown:
             raise AppError(422, "unknown_category", f"This case has no folder named: {', '.join(unknown)}.")
         await check_summaries(self.services, self.case, self.user, list(body.categories), body)
+        document_groups: DocumentGroups | None = None
+        if body.material_mode == "documents":
+            if len(set(body.categories)) != 1:
+                raise AppError(
+                    422,
+                    "one_folder_only",
+                    "Sending whole documents reads one folder at a time: choose just one folder.",
+                )
+            document_groups = await gather_document_groups(
+                self.services, self.case, self.user, body.categories[0], body.document_source
+            )
         spec = await ModelService(self.services).get_spec_with_level(body.model_id, body.thinking_level)
         await self.ensure_thread()
         if await self.threads.has_turn(self.thread_id, body.turn_id.hex):
@@ -224,14 +237,131 @@ class ChatService:
             if body.rerank_model_id
             else None
         )
-        max_output_tokens = await models.get_max_output_tokens(spec, body.max_output_tokens)
+        if document_groups is not None:  # each call may write the model's whole output limit
+            max_output_tokens = await models.get_output_token_limit(spec) or config.DOCUMENTS_OUTPUT_LIMIT_FALLBACK
+        else:
+            max_output_tokens = await models.get_max_output_tokens(spec, body.max_output_tokens)
         model = self.services.model_factory(
             spec,
             max_tokens=max_output_tokens,
             temperature=config.CHAT_TEMPERATURE,
             thinking_level=body.thinking_level,
         )
-        return StreamPlan(model, spec, reranker, max_output_tokens)
+        return StreamPlan(model, spec, None if document_groups else reranker, max_output_tokens, document_groups)
+
+    async def _stream_group_answer(self, body: TurnCreate, plan: StreamPlan, request: Request) -> AsyncIterator[str]:
+        """Whole documents, no search: the model reads one folder's documents group by group and
+        revises its answer after each (see services/group_answer.py)."""
+        created_at = get_utc_now()
+        spec, material = plan.spec, plan.document_groups
+        assert material is not None
+        sources = [
+            Source(document.citation_number, document.category, document.filename, 0.0, "")
+            for document in material.documents
+        ]
+        result = GroupAnswer()
+        try:
+            yield format_sse(
+                {"type": "sources", "sources": [source.__dict__ for source in sources], "warnings": material.warnings}
+            )
+            run_config = {
+                "run_name": "chat_turn_groups",
+                "tags": ["chat", "documents", spec.id],
+                "metadata": {"user_id": self.user.id, "case_id": self.case.id, "model_id": spec.id},
+            }
+            steps = answer_in_groups(
+                plan.model,
+                spec,
+                material,
+                question=body.question,
+                case_block=format_case_block(self.case.record),
+                history=await self._load_history(),
+                result=result,
+                run_config=run_config,
+            )
+            async with contextlib.aclosing(steps) as events:
+                async for event in events:
+                    if event["type"] == "reading":
+                        yield format_sse(
+                            {
+                                "type": "status",
+                                "stage": "reading",
+                                "group": event["group"],
+                                "group_count": event["group_count"],
+                            }
+                        )
+                    else:
+                        yield format_sse({"type": "token", "text": event["text"]})
+                    if await request.is_disconnected():  # client left: stop reading (and paying)
+                        logger.info("Client disconnected mid-answer", extra={"fields": {"case_id": self.case.id}})
+                        return
+            if not result.answer.strip():
+                raise AppError(502, "empty_answer", "The model returned no answer. Try again or choose another model.")
+            used = {
+                "material_mode": "documents",
+                "material_sent": "documents",
+                "document_source": body.document_source,
+                "document_count": len(material.documents),
+                "group_count": len(material.groups),
+                "material_chars": material.total_chars,
+                "sent_chars": material.total_chars,
+                "input_tokens": result.usage.input_tokens,
+                "cached_tokens": result.usage.cached_tokens,
+            }
+            turn = {
+                "user_id": self.user.id,
+                "question": body.question,
+                "answer": result.answer,
+                "model_id": spec.id,
+                "model_label": spec.label,
+                "created_at": created_at,
+                "answered_at": get_utc_now(),
+                "is_cut_off": result.is_cut_off,
+                "retrieval": used,
+                "warnings": material.warnings + result.warnings,
+                "sources": [
+                    {
+                        "citation_number": source.citation_number,
+                        "category": source.category,
+                        "filename": source.filename,
+                        "score": source.score,
+                    }
+                    for source in sources
+                ],
+                "usage": {
+                    "input_tokens": result.usage.input_tokens,
+                    "output_tokens": result.usage.output_tokens,
+                    "is_estimated": result.usage.is_estimated,
+                },
+                "has_prompt": True,  # the last group's prompt (with the answer so far)
+                "has_passages": False,  # nothing was searched
+            }
+            await self.threads.create_turn(self.thread_id, body.turn_id.hex, turn)
+            await self.threads.save_prompt(self.thread_id, body.turn_id.hex, build_prompt_record(result.last_messages))
+            await self.threads.save_thread(self.thread_id, {"updated_at": turn["answered_at"]})
+            await BillingService(self.services, self.user.id).charge(
+                model_id=spec.id,
+                model_label=spec.label,
+                kind="chat",
+                usage=result.usage,
+                is_cut_off=result.is_cut_off,
+                duration_seconds=result.seconds,
+            )
+            yield format_sse(
+                {
+                    "type": "done",
+                    "turn": to_turn_read({**turn, "id": body.turn_id.hex}).model_dump(),
+                    "output_limit_tokens": plan.max_output_tokens if result.is_cut_off else None,
+                }
+            )
+        except Exception as error:
+            if result.usage.input_tokens:  # the groups already read were paid for
+                await BillingService(self.services, self.user.id).charge(
+                    model_id=spec.id, model_label=spec.label, kind="chat", usage=result.usage
+                )
+            if not isinstance(error, AppError):
+                logger.exception("Chat stream failed", extra={"fields": {"case_id": self.case.id}})
+            yield format_sse(_build_error_event(error))
 
     async def _load_history(self) -> list[BaseMessage]:
         if config.CHAT_HISTORY_MAX_TURNS <= 0:  # earlier questions aren't sent
@@ -250,6 +380,10 @@ class ChatService:
         )
 
     async def stream_answer(self, body: TurnCreate, plan: StreamPlan, request: Request) -> AsyncIterator[str]:
+        if plan.document_groups is not None:
+            async for event in self._stream_group_answer(body, plan, request):
+                yield event
+            return
         created_at = get_utc_now()
         model, spec = plan.model, plan.spec
         try:

@@ -22,7 +22,8 @@ const isSame = (a: RetrievalSettings, b: RetrievalSettings) =>
   a.search_type === b.search_type &&
   a.mmr_variety === b.mmr_variety &&
   (a.rerank_model_id ?? null) === (b.rerank_model_id ?? null) &&
-  a.max_output_tokens === b.max_output_tokens;
+  a.max_output_tokens === b.max_output_tokens &&
+  a.document_source === b.document_source;
 
 /**
  * Retrieval settings in court: the same settings as Ask AI (one setting, remembered in this
@@ -48,6 +49,7 @@ export function HearingRetrievalSettings({
       mmr_variety: mmrVariety,
       rerank_model_id: rerankModelId,
       max_output_tokens: maxOutputTokens,
+      document_source: "cleaned", // the Court Room searches: whole documents aren't offered there
     }),
     [materialMode, chunkCount, searchType, mmrVariety, rerankModelId, maxOutputTokens],
   );
@@ -70,7 +72,7 @@ export function HearingRetrievalSettings({
   return (
     <section aria-label="Retrieval settings" className="flex flex-col gap-1">
       <ExpansionPanel summary={<RetrievalSummary />} icon="tune">
-        <RetrievalSettingsForm />
+        <RetrievalSettingsForm isWholeDocumentsOffered={false} />
       </ExpansionPanel>
       <p className="text-body-small text-on-surface-variant" aria-live="polite">
         {isSaved

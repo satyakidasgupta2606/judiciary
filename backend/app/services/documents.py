@@ -42,8 +42,8 @@ from app.infra.container import Services
 from app.jobs.runner import JobCancelledError, JobContext, build_job_id
 from app.llm.errors import describe_embedding_error
 from app.llm.models import ModelSpec
-from app.rag.cleaned_pdf import CleanedPage, build_cleaned_pdf, split_pages
-from app.rag.pages import drop_page_numbers, extract_pdf_pages
+from app.rag.cleaned_pdf import build_cleaned_pdf, describe_numbers, find_missing_parts
+from app.rag.pages import find_pages_to_read
 from app.rag.text import extract_text, split_text
 from app.rag.vector_store import is_same_model
 from app.repositories.base import get_utc_now
@@ -52,6 +52,7 @@ from app.repositories.judges import JudgeRepository
 from app.schemas.cases import to_case_lawyers
 from app.schemas.documents import (
     ChunkingCreate,
+    CleaningCreate,
     DocumentEmbeddingRead,
     DocumentEmbeddingsRead,
     DocumentRead,
@@ -94,6 +95,8 @@ def to_document_read(
         uploaded_at=record.get("uploaded_at"),
         embedding_status=status,
         chunk_count=record.get("chunk_count"),
+        chunk_size_chars=record.get("chunk_size_chars") if status == "embedded" else None,
+        chunk_overlap_chars=record.get("chunk_overlap_chars") if status == "embedded" else None,
         char_count=record.get("char_count"),
         embedding_error=record.get("embedding_error"),
         source=record.get("source"),
@@ -106,20 +109,32 @@ def to_document_read(
         filed_by_side=record.get("filed_by_side"),
         filed_by=list(record.get("filed_by") or []),
         embedded_chunk_count=record.get("embedded_chunk_count") if status == "embedding" else None,
-        read_page_done=record.get("read_page_done") if status == "embedding" else None,
-        read_page_total=record.get("read_page_total") if status == "embedding" else None,
+        read_page_done=record.get("read_page_done") if record.get("cleaning_status") == "cleaning" else None,
+        read_page_total=record.get("read_page_total") if record.get("cleaning_status") == "cleaning" else None,
         page_count=record.get("page_count"),
         pages_read_count=int(record.get("pages_read_count") or 0),
         pages_unread_count=int(record.get("pages_unread_count") or 0),
         read_model_label=record.get("read_model_label"),
         pages_failed=list(record.get("pages_failed") or []),
         pages_failed_reason=record.get("pages_failed_reason"),
+        cleaning_status=get_cleaning_status(record, record["filename"]),
+        cleaning_error=record.get("cleaning_error"),
+        cleaned_pages=list(record.get("cleaned_pages") or []),
         total_chunk_count=record.get("total_chunk_count") if status == "embedding" else None,
         header=record.get("header"),
         judges=list(record.get("judges") or []),
         hearing_date=record.get("hearing_date"),
         hearing_date_iso=record.get("hearing_date_iso") or parse_hearing_date(record.get("hearing_date")),
     )
+
+
+def get_cleaning_status(record: dict[str, Any], filename: str) -> str:
+    """not_done (a PDF not checked yet), cleaning, cleaned, or not_required (no page needed it;
+    and text the app made itself: transcripts, summaries)."""
+    status = record.get("cleaning_status")
+    if status:
+        return str(status)
+    return "not_done" if filename.lower().endswith(".pdf") else "not_required"
 
 
 def get_extension(filename: str) -> str:
@@ -188,45 +203,150 @@ class DocumentService:
 
     async def get_text(self, folder: str, filename: str) -> str:
         """The document's text as everything uses it (embedding, summaries, Ask AI, analysis):
-        with its image pages read when they were (Read Pages), else its text layer."""
+        the cleaned text once it is cleaned (pages read from their images), else its own text."""
         stored = await self.blob_store.get(self._text_path(folder, filename))
         if stored is not None:
             return stored.decode("utf-8")
         data = await self.read_document(folder, filename)
         return str(await self.services.run_cpu_bound(extract_text, filename, data))
 
-    async def _prepare_text(
-        self, folder: str, filename: str, document_id: str, read_model_id: str | None
-    ) -> tuple[str, dict[str, Any]]:
-        """The text to embed (the cleaned text). A PDF's image, handwritten and garbled pages are
-        read by the Read Pages model chosen in Chunking settings the first time and kept; pages
-        it couldn't read are tried again on the next embedding (the others aren't read or charged
-        twice). Choosing another model reads the pages afresh; choosing none embeds the text
-        layer. The record notes what was read, failed or unread."""
-        spec = await ModelService(self.services).get_read_pages_spec(read_model_id)
-        pages_path = build_document_pages_path(self.case.prefix, folder, filename)
+    async def get_checked_text(self, folder: str, filename: str) -> str:
+        """The text to embed or summarize (see _prepare_text): 409 not_cleaned for a PDF not cleaned yet."""
+        record = await self.repo.get(build_document_id(self.case.id, folder, filename)) or {}
+        return await self._prepare_text(folder, filename, record)
+
+    async def _prepare_text(self, folder: str, filename: str, record: dict[str, Any]) -> str:
+        """The text to embed or summarize: the cleaned PDF's text when it is cleaned, the
+        original's when no cleaning was needed; a PDF not checked for cleaning yet has none."""
+        status = get_cleaning_status(record, filename)
+        if status == "cleaned":
+            stored = await self.blob_store.get(self._text_path(folder, filename))
+            if stored is None:
+                raise AppError(409, "not_cleaned", f"'{filename}''s cleaned text is missing: clean it again.")
+            return stored.decode("utf-8")
+        if status != "not_required":
+            raise AppError(409, "not_cleaned", config.NOT_CLEANED_MESSAGE.format(filename=filename))
+        data = await self.read_document(folder, filename)
+        return str(await self.services.run_cpu_bound(extract_text, filename, data))
+
+    # ---- cleaning (the scanner icon) ------------------------------------------------
+
+    def _cleaned_path(self, folder: str, filename: str) -> str:
+        return build_document_cleaned_path(self.case.prefix, folder, filename)
+
+    async def start_cleaning(
+        self, folder: str, filename: str, body: CleaningCreate, idempotency_key: str | None
+    ) -> dict[str, Any]:
+        """Check a PDF for pages that need cleaning and clean them, in a background job."""
+        await self._require_file(folder, filename)
+        if not filename.lower().endswith(".pdf"):
+            raise AppError(422, "not_a_pdf", "Only uploaded PDFs are cleaned; this is already text.")
+        document_id = build_document_id(self.case.id, folder, filename)
+        record = await self.repo.get(document_id) or {}
+        if record.get("cleaning_status") == "cleaning":
+            raise AppError(409, "already_cleaning", f"'{filename}' is already being cleaned.")
+        if record.get("embedding_status") in ("queued", "embedding"):
+            raise AppError(409, "already_embedding", f"'{filename}' is being embedded: clean it once that is done.")
+        if problem := find_missing_parts():
+            raise AppError(503, "cleaned_pdf_unavailable", problem)
+        spec = await ModelService(self.services).get_read_pages_spec(body.read_model_id)  # 422 if not one
+        await BillingService(self.services, self.user.id).ensure_can_spend()
+        await self.repo.update(
+            document_id,
+            {
+                "case_id": self.case.id,
+                "category": folder,
+                "filename": filename,
+                "cleaning_status": "cleaning",
+                "cleaning_error": None,
+                "read_page_done": None,
+                "read_page_total": None,
+            },
+        )
+        return await self.services.job_runner.submit(
+            job_id=build_job_id(self.user.id, idempotency_key),
+            user_id=self.user.id,
+            case_id=self.case.id,
+            job_type="clean_document",
+            params={"category": folder, "filename": filename, "read_model_id": body.read_model_id},
+            work=lambda job: self._run_clean_job(job, folder, filename, spec, record.get("cleaning_status")),
+        )
+
+    async def _run_clean_job(
+        self, job: JobContext, folder: str, filename: str, spec: ModelSpec | None, previous: str | None
+    ) -> dict[str, Any]:
+        await job.report_progress(0, 1, f"Checking {filename}")
+        document_id = build_document_id(self.case.id, folder, filename)
+        try:
+            result = await self.clean_document(folder, filename, document_id, spec)
+        except Exception as error:
+            await self.repo.update(
+                document_id,
+                {
+                    "cleaning_status": previous if previous in ("cleaned", "not_required") else "not_done",
+                    "cleaning_error": _error_message(error, "Cleaning failed."),
+                    "read_page_done": None,
+                    "read_page_total": None,
+                },
+            )
+            raise
+        await job.report_progress(1, 1, "Done")
+        return result
+
+    async def clean_document(
+        self, folder: str, filename: str, document_id: str, spec: ModelSpec | None
+    ) -> dict[str, Any]:
+        """Find the pages that need cleaning (scanned or photographed, handwritten notes, garbled
+        or old-font text). None: "cleaning not required", no copy is made. Some: the Read Pages
+        model writes them out, and a copy of the PDF is saved with only those pages replaced
+        ("cleaned"). Pages read before by the same model aren't read or charged again; pages it
+        couldn't read are tried again and, meanwhile, kept as they are in the copy."""
+        data = await self.read_document(folder, filename)
+        own_pages, flags = await self.services.run_cpu_bound(find_pages_to_read, data)
         text_path = self._text_path(folder, filename)
-        stored = await self.blob_store.get(text_path)
+        pages_path = build_document_pages_path(self.case.prefix, folder, filename)
+        cleaned_path = self._cleaned_path(folder, filename)
+        record = await self.repo.get(document_id) or {}
+        changed: dict[str, Any] = {
+            "page_count": len(own_pages),
+            "read_page_done": None,
+            "read_page_total": None,
+            "cleaning_error": None,
+            "cleaned_at": get_utc_now(),
+        }
+        if not any(flags):
+            for path in (text_path, pages_path, cleaned_path):
+                await self.blob_store.delete(path)
+            was_cleaned = record.get("cleaning_status") == "cleaned"
+            await self.repo.update(
+                document_id,
+                {
+                    **changed,
+                    "cleaning_status": "not_required",
+                    "pages_read_count": 0,
+                    "cleaned_pages": [],
+                    "pages_failed": [],
+                    "pages_failed_reason": None,
+                    "read_model_label": None,
+                },
+            )
+            if was_cleaned:  # its text is the original's again
+                await self._drop_from_index(folder, filename, document_id)
+            return {"cleaning_status": "not_required", "pages_to_clean": 0}
+        if spec is None:
+            raise AppError(
+                422,
+                "no_read_pages_model",
+                f"{sum(flags)} page(s) need cleaning, but no Read Pages model is enabled (Master -> Models).",
+            )
         saved_pages = await self.blob_store.get(pages_path)
         progress = json.loads(saved_pages) if saved_pages else {}
-        # Pages read by another model don't count for this one (older saves name no model).
-        is_same_reader = spec is not None and progress.get("model_id", spec.id) == spec.id
-        if not is_same_reader:
-            progress = {}
-        if stored is not None and is_same_reader and not progress.get("failed"):
-            return stored.decode("utf-8"), {}  # every page read: nothing to read again
-        data = await self.read_document(folder, filename)
-        if not filename.lower().endswith(".pdf"):
-            return str(await self.services.run_cpu_bound(extract_text, filename, data)), {}
-        if stored is not None:  # read by another model, or now by none: the cleaned text changes
-            await self.blob_store.delete(text_path)
-        await self.blob_store.delete(self._cleaned_path(folder, filename))
+        if progress.get("model_id", spec.id) != spec.id:
+            progress = {}  # read by another model: this one reads them afresh
+        already_read = {int(index): text for index, text in (progress.get("read") or {}).items()}
 
         async def save_read_progress(done: int, total: int) -> None:
             await self.repo.update(document_id, {"read_page_done": done, "read_page_total": total})
-
-        # Pages read before (also by a run that was interrupted) aren't read or charged again.
-        already_read = {int(index): text for index, text in (progress.get("read") or {}).items()}
 
         async def save_pages(read: dict[int, str], failed: dict[int, str]) -> None:
             await self._save_pages(pages_path, spec, read, failed)
@@ -234,21 +354,49 @@ class DocumentService:
         result = await PageReader(self.services, self.user.id).read_pdf(
             filename, data, save_read_progress, already_read, save_pages, spec
         )
-        if result.read_count or result.failed:
-            await self.blob_store.put(text_path, result.text.encode("utf-8"), config.CONTENT_TYPES[".txt"])
-            await self._save_pages(pages_path, spec, result.read, result.failed)
+        await self._save_pages(pages_path, spec, result.read, result.failed)
         failed_pages = sorted(index + 1 for index in result.failed)
-        return result.text, {
-            "page_count": result.page_count,
-            "pages_read_count": result.read_count,
-            "pages_unread_count": result.unread_count,
-            "pages_failed": failed_pages,
-            "pages_failed_reason": next(iter(result.failed.values()), None),
-            "read_model_label": result.model_label,
-            "read_model_id": spec.id if spec and result.model_label else None,
-            "read_page_done": None,
-            "read_page_total": None,
-        }
+        if not result.read:
+            raise AppError(
+                502,
+                "nothing_read",
+                f"{result.model_label} returned nothing for the page(s) that need cleaning "
+                f"({describe_numbers(failed_pages)}): {next(iter(result.failed.values()), 'no reason given')}. "
+                "Try again, or choose another model under Read pages with.",
+            )
+        cleaned = await self.services.run_cpu_bound(
+            build_cleaned_pdf, data, dict(result.read), result.model_label or spec.label
+        )
+        await self.blob_store.put(cleaned_path, bytes(cleaned), config.CONTENT_TYPES[".pdf"])
+        previous_text = await self.blob_store.get(text_path)
+        await self.blob_store.put(text_path, result.text.encode("utf-8"), config.CONTENT_TYPES[".txt"])
+        await self.repo.update(
+            document_id,
+            {
+                **changed,
+                "cleaning_status": "cleaned",
+                "pages_read_count": result.read_count,
+                "cleaned_pages": sorted(index + 1 for index in result.read),
+                "pages_failed": failed_pages,
+                "pages_failed_reason": next(iter(result.failed.values()), None),
+                "read_model_label": result.model_label,
+                "char_count": len(result.text.strip()),
+            },
+        )
+        if previous_text is None or previous_text.decode("utf-8") != result.text:
+            await self._drop_from_index(folder, filename, document_id)  # embed the cleaned text
+        return {"cleaning_status": "cleaned", "pages_cleaned": result.read_count, "pages_failed": failed_pages}
+
+    async def _drop_from_index(self, folder: str, filename: str, document_id: str) -> None:
+        """Its text changed: the old chunks go, and it waits to be embedded again."""
+        record = await self.repo.get(document_id) or {}
+        if record.get("embedding_status") not in ("embedded", "failed", "outdated"):
+            return
+        async with self.services.vector_store.get_lock(self.case.prefix, folder):
+            await self.services.vector_store.delete_document(self.case.prefix, folder, filename)
+        await self.repo.update(
+            document_id, {"embedding_status": "pending", "chunk_count": None, "embedding_error": None}
+        )
 
     async def _save_pages(
         self, pages_path: str, spec: ModelSpec | None, read: dict[int, str], failed: dict[int, str]
@@ -260,45 +408,13 @@ class DocumentService:
         }
         await self.blob_store.put(pages_path, json.dumps(pages).encode("utf-8"), "application/json")
 
-    def _cleaned_path(self, folder: str, filename: str) -> str:
-        return build_document_cleaned_path(self.case.prefix, folder, filename)
-
     async def open_cleaned_pdf(self, folder: str, filename: str) -> bytes:
-        """The cleaned PDF: the text that is embedded and summarized, one original page per page,
-        each marked with whether the Read Pages model wrote it out from its image. Built when
-        first downloaded and kept until the text changes (an Embed with another model)."""
+        """The cleaned copy of the PDF (made by cleaning; only when pages needed it)."""
         await self._require_file(folder, filename)
-        if not filename.lower().endswith(".pdf"):
-            raise AppError(422, "not_a_pdf", "Only uploaded PDFs have a cleaned copy; this is already text.")
-        cleaned_path = self._cleaned_path(folder, filename)
-        cached = await self.blob_store.get(cleaned_path)
-        if cached is not None:
-            return cached
-        data = await self.read_document(folder, filename)
-        stored = await self.blob_store.get(self._text_path(folder, filename))
-        saved_pages = await self.blob_store.get(build_document_pages_path(self.case.prefix, folder, filename))
-        progress = json.loads(saved_pages) if saved_pages and stored is not None else {}
-        record = await self.repo.get(build_document_id(self.case.id, folder, filename)) or {}
-        own_pages = await self.services.run_cpu_bound(extract_pdf_pages, data)
-        texts = split_pages(stored.decode("utf-8")) if stored is not None else {}
-        read = {int(index) + 1 for index in (progress.get("read") or {})}
-        failed = {int(index) + 1 for index in (progress.get("failed") or {})}
-        label = record.get("read_model_label") or "the Read Pages model"
-        pages = [
-            CleanedPage(
-                number=number,
-                text=texts.get(number, "") if stored is not None else drop_page_numbers(own).strip(),
-                read_by=label if number in read else None,
-                is_failed=number in failed,
-            )
-            for number, own in enumerate(own_pages, 1)
-        ]
-        unread = 0 if read else int(record.get("pages_unread_count") or 0)
-        built = bytes(await self.services.run_cpu_bound(build_cleaned_pdf, filename, pages, len(own_pages), unread))
-        await self.blob_store.put(cleaned_path, built, config.CONTENT_TYPES[".pdf"])
-        return built
-
-    # ---- folders ----------------------------------------------------------------
+        cleaned = await self.blob_store.get(self._cleaned_path(folder, filename))
+        if cleaned is None:
+            raise AppError(404, "not_cleaned", f"'{filename}' has no cleaned copy: it isn't cleaned, or needed none.")
+        return cleaned
 
     async def list_folder_names(self) -> list[str]:
         """Built-in folders first (always present), then the case's own, by name."""
@@ -510,8 +626,6 @@ class DocumentService:
         self,
         folder: str,
         file: UploadFile,
-        chunking: ChunkingCreate,
-        idempotency_key: str | None,
         *,
         filed_by_side: str | None = None,
         filed_by: list[str] | None = None,
@@ -519,7 +633,7 @@ class DocumentService:
         petitioner_advocates: list[str] | None = None,
         respondent_advocates: list[str] | None = None,
         hearing_date: dt.date | None = None,
-    ) -> tuple[DocumentRead, dict[str, Any]]:
+    ) -> tuple[DocumentRead, None]:
         await self.validate_folder(folder)
         filed = self.check_filed_by(folder, filed_by_side, filed_by or [])
         people = [
@@ -541,8 +655,6 @@ class DocumentService:
                 "people_not_allowed",
                 "Judges, advocates and the hearing date are recorded only on court proceedings.",
             )
-        await BillingService(self.services, self.user.id).ensure_can_spend()  # it is embedded right away
-        await ModelService(self.services).get_read_pages_spec(chunking.read_model_id)  # 422 if not one
         if file.content_type not in ("application/pdf", "application/x-pdf", "application/octet-stream", None):
             raise AppError(415, "unsupported_media_type", "Only PDF files are accepted.")
         filename = sanitize_filename(file.filename, allowed_extensions=(".pdf",))
@@ -554,10 +666,30 @@ class DocumentService:
             raise AppError(415, "not_a_pdf", "This file is not a valid PDF.")
         # Copied from the spooled upload, not read into memory; same name replaces the file.
         await self.blob_store.put_file(self._path(folder, filename), file.file, config.CONTENT_TYPES[".pdf"])
-        await self.blob_store.delete(self._text_path(folder, filename))  # a new file: its pages are read afresh
+        await self.blob_store.delete(self._text_path(folder, filename))  # a new file: cleaned afresh
         await self.blob_store.delete(build_document_pages_path(self.case.prefix, folder, filename))
         await self.blob_store.delete(self._cleaned_path(folder, filename))
-        return await self._record_and_embed(folder, filename, "upload", chunking, idempotency_key, extra=filed)
+        # Nothing else happens on upload: it is cleaned (scanner icon), then embedded.
+        document_id = build_document_id(self.case.id, folder, filename)
+        if await self.repo.get(document_id):  # the same name again: its old chunks go
+            async with self.services.vector_store.get_lock(self.case.prefix, folder):
+                await self.services.vector_store.delete_document(self.case.prefix, folder, filename)
+            await self.repo.delete(document_id)
+        await self.repo.save(
+            document_id,
+            {
+                "case_id": self.case.id,
+                "category": folder,
+                "filename": filename,
+                "uploaded_at": get_utc_now(),
+                "uploaded_by": self.user.id,
+                "source": "upload",
+                "embedding_status": "pending",
+                "cleaning_status": "not_done",
+                **filed,
+            },
+        )
+        return to_document_read(await self.repo.get(document_id) or {"id": document_id}), None
 
     async def create_transcript(
         self,
@@ -650,6 +782,7 @@ class DocumentService:
                 "embedding_status": "queued",
                 "embedding_error": None,
                 "chunk_count": None,
+                "cleaning_status": "not_required",  # text made here (transcripts, summaries)
                 **(extra or {}),
             },
         )
@@ -681,9 +814,7 @@ class DocumentService:
             },
         )
         try:
-            text, read_fields = await self._prepare_text(folder, filename, document_id, chunking.read_model_id)
-            if read_fields:
-                await self.repo.update(document_id, read_fields)
+            text = await self._prepare_text(folder, filename, await self.repo.get(document_id) or {})
             chunks = split_text(
                 text, chunk_size_chars=chunking.chunk_size_chars, chunk_overlap_chars=chunking.chunk_overlap_chars
             )
@@ -758,8 +889,9 @@ class DocumentService:
         record = await self.repo.get(document_id) or {}
         if record.get("embedding_status") in ("queued", "embedding"):
             raise AppError(409, "already_embedding", f"'{filename}' is already being embedded.")
+        if get_cleaning_status(record, filename) not in ("cleaned", "not_required"):
+            raise AppError(409, "not_cleaned", config.NOT_CLEANED_MESSAGE.format(filename=filename))
         await BillingService(self.services, self.user.id).ensure_can_spend()
-        await ModelService(self.services).get_read_pages_spec(chunking.read_model_id)  # 422 if not one
         await self.repo.update(
             document_id,
             {
@@ -806,28 +938,36 @@ class DocumentService:
     async def list_embeddings(self) -> DocumentEmbeddingsRead:
         items: list[DocumentEmbeddingRead] = []
         current_model = await self.services.embedders.get_model_name()
+
         for category in await self.list_folder_names():
             index = await self.services.vector_store.load(self.case.prefix, category)
+            records = {record["filename"]: record for record in await self.repo.list_for_case(self.case.id, category)}
             # Embedded with another model counts as not embedded: "Embed pending" redoes them.
             is_current = current_model is None or is_same_model(index.embedding_model, current_model)
             embedded = index.documents if is_current else {}
             for filename in await self.list_filenames(category):
                 entry = embedded.get(filename)
+                is_cleaned = get_cleaning_status(records.get(filename, {}), filename) in (
+                    "cleaned",
+                    "not_required",
+                )
                 items.append(
                     DocumentEmbeddingRead(
                         category=category,
                         filename=filename,
-                        status="embedded" if entry else "pending",
+                        status="embedded" if entry else "pending" if is_cleaned else "not_cleaned",
                         chunk_count=entry.chunk_count if entry else 0,
                         embedded_at=entry.embedded_at if entry else None,
                     )
                 )
         embedded_count = sum(item.status == "embedded" for item in items)
+        not_cleaned_count = sum(item.status == "not_cleaned" for item in items)
         return DocumentEmbeddingsRead(
             items=items,
             total_count=len(items),
             embedded_count=embedded_count,
-            pending_count=len(items) - embedded_count,
+            pending_count=len(items) - embedded_count - not_cleaned_count,
+            not_cleaned_count=not_cleaned_count,
         )
 
     async def start_embedding_job(
@@ -838,7 +978,6 @@ class DocumentService:
                 422, "confirmation_required", "Confirm that every category's index will be cleared and rebuilt."
             )
         await BillingService(self.services, self.user.id).ensure_can_spend()
-        await ModelService(self.services).get_read_pages_spec(chunking.read_model_id)  # 422 if not one
         return await self.services.job_runner.submit(
             job_id=build_job_id(self.user.id, idempotency_key),
             user_id=self.user.id,
@@ -858,7 +997,12 @@ class DocumentService:
                 async with self.services.vector_store.get_lock(self.case.prefix, category):
                     await self.services.vector_store.clear_index(self.case.prefix, category)
         embeddings = await self.list_embeddings()
-        todo = embeddings.items if should_rebuild else [item for item in embeddings.items if item.status == "pending"]
+        # PDFs not cleaned yet aren't embedded (a rebuild leaves them out of the index).
+        todo = [
+            item
+            for item in embeddings.items
+            if item.status == "pending" or (should_rebuild and item.status == "embedded")
+        ]
         embedded_count, failures = 0, []
         for index, item in enumerate(todo):
             try:

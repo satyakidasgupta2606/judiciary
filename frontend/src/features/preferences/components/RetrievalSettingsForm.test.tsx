@@ -71,6 +71,41 @@ describe("RetrievalSettingsForm", () => {
     expect(screen.getByText(/the search can miss a passage/)).toBeInTheDocument();
   });
 
+  it("sends whole documents (cleaned or summaries) with no search settings, except in the Court Room", async () => {
+    localStorage.clear();
+    renderWithClient(
+      <PreferencesProvider>
+        <RetrievalSummary />
+        <RetrievalSettingsForm />
+      </PreferencesProvider>,
+    );
+    const material = await screen.findByRole("combobox", { name: "Material sent with each question" });
+    await userEvent.selectOptions(material, "documents");
+    expect(screen.getByText(/every document of the one chosen folder is sent whole/)).toBeInTheDocument();
+    const source = screen.getByRole("combobox", { name: "Send" });
+    expect(source).toHaveValue("cleaned");
+    for (const hidden of ["Chunks pulled per Query", "Search", "Rank passages with", "Max Token"]) {
+      expect(screen.queryByText(hidden, { selector: "label, span, p" })).not.toBeInTheDocument();
+    }
+    await userEvent.selectOptions(source, "summaries");
+    expect(screen.getByText(/Each document's saved summary/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Whole documents · saved summaries · groups of 100,000 characters/),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem("judiciary.document_source")).toBe("summaries");
+  });
+
+  it("doesn't offer whole documents in the Court Room", async () => {
+    localStorage.clear();
+    renderWithClient(
+      <PreferencesProvider>
+        <RetrievalSettingsForm isWholeDocumentsOffered={false} />
+      </PreferencesProvider>,
+    );
+    const material = await screen.findByRole("combobox", { name: "Material sent with each question" });
+    expect(within(material).queryByRole("option", { name: /whole documents/ })).not.toBeInTheDocument();
+  });
+
   it("switches the search to MMR, with a Variety slider, and remembers both", async () => {
     localStorage.clear();
     renderWithClient(

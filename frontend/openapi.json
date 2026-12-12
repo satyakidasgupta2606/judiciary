@@ -217,28 +217,6 @@
             "title": "Category",
             "type": "string"
           },
-          "chunk_overlap_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chunk Overlap Chars"
-          },
-          "chunk_size_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chunk Size Chars"
-          },
           "file": {
             "contentMediaType": "application/octet-stream",
             "title": "File",
@@ -306,19 +284,6 @@
               }
             ],
             "title": "Petitioner Advocates"
-          },
-          "read_model_id": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Read Pages model; 'none': read none",
-            "title": "Read Model Id"
           },
           "respondent_advocates": {
             "anyOf": [
@@ -796,7 +761,14 @@
             "minimum": 50.0,
             "title": "Chunk Size Chars",
             "type": "integer"
-          },
+          }
+        },
+        "title": "ChunkingCreate",
+        "type": "object"
+      },
+      "CleaningCreate": {
+        "description": "The scanner icon: check a PDF's pages and clean those that need it.",
+        "properties": {
           "read_model_id": {
             "anyOf": [
               {
@@ -807,11 +779,11 @@
                 "type": "null"
               }
             ],
-            "description": "The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one",
+            "description": "The Read Pages model (Chunking settings -> Read pages with); omitted: the first enabled one",
             "title": "Read Model Id"
           }
         },
-        "title": "ChunkingCreate",
+        "title": "CleaningCreate",
         "type": "object"
       },
       "CostRead": {
@@ -1358,7 +1330,8 @@
           "status": {
             "enum": [
               "embedded",
-              "pending"
+              "pending",
+              "not_cleaned"
             ],
             "title": "Status",
             "type": "string"
@@ -1387,6 +1360,12 @@
             "title": "Items",
             "type": "array"
           },
+          "not_cleaned_count": {
+            "default": 0,
+            "description": "PDFs not cleaned yet: not embedded until they are",
+            "title": "Not Cleaned Count",
+            "type": "integer"
+          },
           "pending_count": {
             "title": "Pending Count",
             "type": "integer"
@@ -1400,7 +1379,8 @@
           "items",
           "total_count",
           "embedded_count",
-          "pending_count"
+          "pending_count",
+          "not_cleaned_count"
         ],
         "title": "DocumentEmbeddingsRead",
         "type": "object"
@@ -1433,6 +1413,62 @@
               }
             ],
             "title": "Chunk Count"
+          },
+          "chunk_overlap_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Chunk Overlap it was embedded with",
+            "title": "Chunk Overlap Chars"
+          },
+          "chunk_size_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Chunk Size it was embedded with (None: embedded before this was recorded)",
+            "title": "Chunk Size Chars"
+          },
+          "cleaned_pages": {
+            "description": "Pages (1-based) replaced in the cleaned copy",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Cleaned Pages",
+            "type": "array"
+          },
+          "cleaning_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last cleaning failed",
+            "title": "Cleaning Error"
+          },
+          "cleaning_status": {
+            "default": "not_done",
+            "description": "not_done: a PDF not checked yet (not embedded until it is); cleaning; cleaned: a copy with its scanned, handwritten or garbled pages written out is embedded; not_required: the original is embedded",
+            "enum": [
+              "not_done",
+              "cleaning",
+              "cleaned",
+              "not_required"
+            ],
+            "title": "Cleaning Status",
+            "type": "string"
           },
           "embedded_chunk_count": {
             "anyOf": [
@@ -1554,7 +1590,7 @@
                 "type": "null"
               }
             ],
-            "description": "A PDF's pages (known once embedded)",
+            "description": "A PDF's pages (known once checked)",
             "title": "Page Count"
           },
           "pages_failed": {
@@ -1618,7 +1654,7 @@
                 "type": "null"
               }
             ],
-            "description": "While embedding: image pages read so far by the Read Pages model",
+            "description": "While cleaning: pages read so far by the Read Pages model",
             "title": "Read Page Done"
           },
           "read_page_total": {
@@ -1630,7 +1666,7 @@
                 "type": "null"
               }
             ],
-            "description": "While embedding: image pages to read",
+            "description": "While cleaning: pages to read",
             "title": "Read Page Total"
           },
           "respondent_advocates": {
@@ -1719,11 +1755,16 @@
           "uploaded_at",
           "embedding_status",
           "chunk_count",
+          "chunk_size_chars",
+          "chunk_overlap_chars",
           "char_count",
           "embedding_error",
           "source",
           "embedded_chunk_count",
           "total_chunk_count",
+          "cleaning_status",
+          "cleaning_error",
+          "cleaned_pages",
           "read_page_done",
           "read_page_total",
           "page_count",
@@ -1754,7 +1795,15 @@
             "$ref": "#/components/schemas/DocumentRead"
           },
           "job": {
-            "$ref": "#/components/schemas/JobRead"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: nothing runs on upload (clean it, then embed it)"
           }
         },
         "required": [
@@ -1793,19 +1842,6 @@
             ],
             "title": "Mode",
             "type": "string"
-          },
-          "read_model_id": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one",
-            "title": "Read Model Id"
           }
         },
         "required": [
@@ -2401,7 +2437,8 @@
               "embed_document",
               "embed_pending",
               "reembed_all",
-              "analyze_judgement"
+              "analyze_judgement",
+              "clean_document"
             ],
             "title": "Type",
             "type": "string"
@@ -4193,9 +4230,15 @@
             "title": "Chunk Count",
             "type": "integer"
           },
+          "document_source": {
+            "default": "cleaned",
+            "description": "Sending whole documents: cleaned (each document's cleaned text, or the original's if it needed no cleaning) or summaries (the saved summaries)",
+            "title": "Document Source",
+            "type": "string"
+          },
           "material_mode": {
             "default": "auto",
-            "description": "One of auto, search, summaries. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries",
+            "description": "One of auto, search, summaries, documents. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries",
             "maxLength": 64,
             "title": "Material Mode",
             "type": "string"
@@ -4251,9 +4294,15 @@
             "title": "Chunk Count",
             "type": "integer"
           },
+          "document_source": {
+            "default": "cleaned",
+            "description": "Sending whole documents: cleaned (each document's cleaned text, or the original's if it needed no cleaning) or summaries (the saved summaries)",
+            "title": "Document Source",
+            "type": "string"
+          },
           "material_mode": {
             "default": "auto",
-            "description": "One of auto, search, summaries. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries",
+            "description": "One of auto, search, summaries, documents. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries",
             "maxLength": 64,
             "title": "Material Mode",
             "type": "string"
@@ -4301,6 +4350,18 @@
       "RetrievalUsed": {
         "description": "The retrieval settings an answer was made with (LangChain \u00a75.11): to compare and reproduce.\nWhen everything was sent (material_sent \"all\") there was no search: the search fields are empty.",
         "properties": {
+          "cached_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole documents: input tokens the provider read from its prompt cache",
+            "title": "Cached Tokens"
+          },
           "chunk_count": {
             "anyOf": [
               {
@@ -4311,6 +4372,54 @@
               }
             ],
             "title": "Chunk Count"
+          },
+          "document_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole documents: documents sent",
+            "title": "Document Count"
+          },
+          "document_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole documents: cleaned or summaries",
+            "title": "Document Source"
+          },
+          "group_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole documents: groups (one model call each)",
+            "title": "Group Count"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole documents: input tokens over every call",
+            "title": "Input Tokens"
           },
           "material_chars": {
             "anyOf": [
@@ -4441,7 +4550,12 @@
           "rerank_model_id",
           "rerank_model_label",
           "searched_count",
-          "rerank_pool_count"
+          "rerank_pool_count",
+          "document_source",
+          "document_count",
+          "group_count",
+          "input_tokens",
+          "cached_tokens"
         ],
         "title": "RetrievalUsed",
         "type": "object"
@@ -4687,7 +4801,7 @@
             "type": "boolean"
           },
           "max_output_tokens": {
-            "description": "Each part's limit: SUMMARY_PART_MAX_OUTPUT_TOKENS, within the model's own",
+            "description": "Each part's limit: the model's own Output Token Limit (no cap of the app's own)",
             "title": "Max Output Tokens",
             "type": "integer"
           },
@@ -4785,19 +4899,6 @@
             "maxItems": 60,
             "title": "Prompt",
             "type": "array"
-          },
-          "read_model_id": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one",
-            "title": "Read Model Id"
           },
           "summary": {
             "maxLength": 2000000,
@@ -5023,19 +5124,6 @@
             "title": "Label",
             "type": "string"
           },
-          "read_model_id": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none (the text layer as it is); omitted: the first enabled one",
-            "title": "Read Model Id"
-          },
           "text": {
             "maxLength": 500000,
             "minLength": 1,
@@ -5095,9 +5183,15 @@
             "title": "Chunk Count",
             "type": "integer"
           },
+          "document_source": {
+            "default": "cleaned",
+            "description": "Sending whole documents: cleaned (each document's cleaned text, or the original's if it needed no cleaning) or summaries (the saved summaries)",
+            "title": "Document Source",
+            "type": "string"
+          },
           "material_mode": {
             "default": "auto",
-            "description": "One of auto, search, summaries. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries",
+            "description": "One of auto, search, summaries, documents. auto: everything when the chosen folders hold at most 25,000 characters, otherwise search; search: always search; summaries: always search, only in the documents' saved summaries",
             "maxLength": 64,
             "title": "Material Mode",
             "type": "string"
@@ -6317,24 +6411,6 @@
               "title": "Case Id",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 100,
-                  "pattern": "^[A-Za-z0-9._:-]{8,100}$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Idempotency-Key"
-            }
           }
         ],
         "requestBody": {
@@ -6348,7 +6424,7 @@
           "required": true
         },
         "responses": {
-          "202": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6374,7 +6450,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Upload a PDF; it is embedded in a background job",
+        "summary": "Upload a PDF. Nothing else happens: clean it (scanner icon), then embed it",
         "tags": [
           "documents"
         ]
@@ -6623,7 +6699,102 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Download the cleaned PDF: the text that is embedded and summarized, page by page",
+        "summary": "Download the cleaned copy: the PDF with only its cleaned pages replaced",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/documents/{category}/{filename}/cleaning": {
+      "post": {
+        "operationId": "clean_document_api_v1_cases__case_id__documents__category___filename__cleaning_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "title": "Category",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "title": "Filename",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9._:-]{8,100}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CleaningCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check a PDF for pages that need cleaning and clean them (scanner icon), in a background job",
         "tags": [
           "documents"
         ]

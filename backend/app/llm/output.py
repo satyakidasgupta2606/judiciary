@@ -41,6 +41,7 @@ class Usage:
     output_tokens: int = 0  # includes thinking tokens, as providers bill them
     is_estimated: bool = False
     thinking_tokens: int = 0  # the part of output_tokens spent thinking (reasoning models)
+    cached_tokens: int = 0  # the part of input_tokens the provider read from its prompt cache
 
     def __add__(self, other: Usage) -> Usage:
         return Usage(
@@ -48,6 +49,7 @@ class Usage:
             self.output_tokens + other.output_tokens,
             self.is_estimated or other.is_estimated,
             self.thinking_tokens + other.thinking_tokens,
+            self.cached_tokens + other.cached_tokens,
         )
 
 
@@ -59,10 +61,12 @@ def get_usage(message: BaseMessage | Any, *, prompt_chars: int) -> Usage:
     meta = getattr(message, "usage_metadata", None)
     if meta:
         details = meta.get("output_token_details") or {}
+        input_details = meta.get("input_token_details") or {}
         return Usage(
             int(meta.get("input_tokens", 0)),
             int(meta.get("output_tokens", 0)),
             False,
             int(details.get("reasoning", 0) or 0),
+            int(input_details.get("cache_read", 0) or 0),
         )
     return Usage(max(1, prompt_chars // 4), estimate_tokens(get_message_text(message)), True)

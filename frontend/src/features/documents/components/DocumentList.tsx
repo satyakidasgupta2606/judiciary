@@ -8,7 +8,7 @@ import { LoadingState } from "@/shared/components/LoadingState";
 import { Notice } from "@/shared/components/Notice";
 import { useSnackbar } from "@/shared/hooks/useSnackbar";
 import { documentsApi } from "../api";
-import { isEmbedding, useDeleteDocument, useDocuments, useEmbedDocument } from "../hooks";
+import { isEmbedding, useCleanDocument, useDeleteDocument, useDocuments, useEmbedDocument } from "../hooks";
 import type { Document } from "../types";
 import { DocumentRow } from "./DocumentRow";
 import { SummaryDialog } from "./SummaryDialog";
@@ -30,6 +30,7 @@ export function DocumentList({ caseId, category, emptyText, getTitle, renderDeta
   const documents = useDocuments(caseId, category);
   const deleteDocument = useDeleteDocument(caseId);
   const embedDocument = useEmbedDocument(caseId);
+  const cleanDocument = useCleanDocument(caseId);
   const showSnackbar = useSnackbar();
   const queryClient = useQueryClient();
   const [downloadError, setDownloadError] = useState<unknown>(null);
@@ -90,7 +91,7 @@ export function DocumentList({ caseId, category, emptyText, getTitle, renderDeta
         </Notice>
       ) : null}
       <ErrorNotice
-        error={downloadError ?? embedDocument.error ?? deleteDocument.error}
+        error={downloadError ?? cleanDocument.error ?? embedDocument.error ?? deleteDocument.error}
         title="That didn't work"
       />
       <ul className="flex flex-col divide-y divide-outline-variant rounded-medium border border-outline-variant">
@@ -120,6 +121,15 @@ export function DocumentList({ caseId, category, emptyText, getTitle, renderDeta
                     : undefined
               }
               editLabel={isProceedings ? "Edit the hearing details of" : "Edit who filed"}
+              isStartingClean={
+                cleanDocument.isPending && cleanDocument.variables.filename === document.filename
+              }
+              onClean={() =>
+                cleanDocument.mutate(
+                  { category: document.category, filename: document.filename },
+                  { onSuccess: () => showSnackbar(`Checking ${document.filename} for pages to clean…`) },
+                )
+              }
               onEmbed={() =>
                 embedDocument.mutate(
                   { category: document.category, filename: document.filename },

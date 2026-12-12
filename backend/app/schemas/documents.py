@@ -14,6 +14,7 @@ from app.schemas.jobs import JobRead
 # outdated: embedded with an Embed model other than the one now enabled in the model master;
 # it isn't searched until it is embedded again.
 EmbeddingStatus = Literal["pending", "queued", "embedding", "embedded", "outdated", "failed"]
+CleaningStatus = Literal["not_done", "cleaning", "cleaned", "not_required"]
 
 
 class FolderRead(ReadModel):
@@ -39,6 +40,10 @@ class DocumentRead(ReadModel):
     uploaded_at: str | None = None
     embedding_status: EmbeddingStatus
     chunk_count: int | None = None
+    chunk_size_chars: int | None = Field(
+        default=None, description="The Chunk Size it was embedded with (None: embedded before this was recorded)"
+    )
+    chunk_overlap_chars: int | None = Field(default=None, description="The Chunk Overlap it was embedded with")
     char_count: int | None = Field(
         default=None, description="Characters of text extracted (what is chunked); None if it couldn't be read"
     )
@@ -48,11 +53,19 @@ class DocumentRead(ReadModel):
         default=None, description="While embedding: chunks embedded so far (with total_chunk_count, e.g. 120/512)"
     )
     total_chunk_count: int | None = Field(default=None, description="While embedding: chunks in all")
-    read_page_done: int | None = Field(
-        default=None, description="While embedding: image pages read so far by the Read Pages model"
+    cleaning_status: CleaningStatus = Field(
+        default="not_done",
+        description="not_done: a PDF not checked yet (not embedded until it is); cleaning; cleaned: a copy "
+        "with its scanned, handwritten or garbled pages written out is embedded; not_required: the "
+        "original is embedded",
     )
-    read_page_total: int | None = Field(default=None, description="While embedding: image pages to read")
-    page_count: int | None = Field(default=None, description="A PDF's pages (known once embedded)")
+    cleaning_error: str | None = Field(default=None, description="Why the last cleaning failed")
+    cleaned_pages: list[int] = Field(default_factory=list, description="Pages (1-based) replaced in the cleaned copy")
+    read_page_done: int | None = Field(
+        default=None, description="While cleaning: pages read so far by the Read Pages model"
+    )
+    read_page_total: int | None = Field(default=None, description="While cleaning: pages to read")
+    page_count: int | None = Field(default=None, description="A PDF's pages (known once checked)")
     pages_read_count: int = Field(default=0, description="Image or garbled pages read by the Read Pages model")
     pages_unread_count: int = Field(
         default=0, description="Image or garbled pages left unread: no Read Pages model was enabled"
@@ -85,7 +98,19 @@ class DocumentRead(ReadModel):
 
 class DocumentUploadRead(ReadModel):
     document: DocumentRead
-    job: JobRead
+    job: JobRead | None = Field(default=None, description="None: nothing runs on upload (clean it, then embed it)")
+
+
+class CleaningCreate(BaseModel):
+    """The scanner icon: check a PDF's pages and clean those that need it."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    read_model_id: str | None = Field(
+        default=None,
+        max_length=config.MODEL_ID_MAX_CHARS,
+        description="The Read Pages model (Chunking settings -> Read pages with); omitted: the first enabled one",
+    )
 
 
 class ChunkingCreate(BaseModel):
@@ -102,12 +127,6 @@ class ChunkingCreate(BaseModel):
         ge=config.CHUNK_OVERLAP_RANGE[0],
         le=config.CHUNK_OVERLAP_RANGE[1],
         description="Characters shared by neighbouring chunks; must be less than chunk_size_chars",
-    )
-    read_model_id: str | None = Field(
-        default=None,
-        max_length=config.MODEL_ID_MAX_CHARS,
-        description="The Read Pages model for a PDF's image, handwritten and garbled pages; 'none' reads none "
-        "(the text layer as it is); omitted: the first enabled one",
     )
 
     @model_validator(mode="after")
@@ -191,7 +210,7 @@ class SummaryRead(ReadModel):
         description='The thinking level used: its name, "model\'s default" (no levels set) or "none"'
     )
     max_output_tokens: int = Field(
-        description="Each part's limit: SUMMARY_PART_MAX_OUTPUT_TOKENS, within the model's own"
+        description="Each part's limit: the model's own Output Token Limit (no cap of the app's own)"
     )
     input_tokens: int
     output_tokens: int
@@ -210,7 +229,7 @@ class TranscriptionRead(ReadModel):
 class DocumentEmbeddingRead(ReadModel):
     category: str
     filename: str
-    status: Literal["embedded", "pending"]
+    status: Literal["embedded", "pending", "not_cleaned"]
     chunk_count: int
     embedded_at: str | None = None
 
@@ -220,6 +239,7 @@ class DocumentEmbeddingsRead(ReadModel):
     total_count: int
     embedded_count: int
     pending_count: int
+    not_cleaned_count: int = Field(default=0, description="PDFs not cleaned yet: not embedded until they are")
 
 
 class EmbeddingJobCreate(ChunkingCreate):

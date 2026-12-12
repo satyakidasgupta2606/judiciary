@@ -6,7 +6,8 @@ import pytest
 from httpx import AsyncClient
 
 from app.domain.parties import split_party_names
-from tests.conftest import CASE, CASE_ID, make_pdf, wait_job
+from tests.conftest import CASE, CASE_ID, make_pdf
+from tests.test_documents import clean_and_embed
 
 BASE = f"/api/v1/cases/{CASE_ID}"
 
@@ -51,15 +52,15 @@ async def test_the_case_lists_each_partys_names(client: AsyncClient, case: dict[
 async def test_upload_records_who_filed_it(client: AsyncClient, case: dict[str, Any]) -> None:
     await _parties(client, {"petitioners": "1. ADR\n2. PUCL", "respondents": "ECI; Union of India"})
     response = await _upload(client, "writ-petition", filed_by_side="petitioner", filed_by="ADR\nPUCL")
-    assert response.status_code == 202, response.text
-    await wait_job(client, response.json()["job"]["id"])
+    assert response.status_code == 201, response.text
+    await clean_and_embed(client, "writ-petition", "Petition.pdf")
     listed = (await client.get(f"{BASE}/documents", params={"category": "writ-petition"})).json()["items"][0]
     assert (listed["filed_by_side"], listed["filed_by"]) == ("petitioner", ["ADR", "PUCL"])
 
     affidavit = await _upload(client, "affidavit", filed_by_side="respondent", filed_by="ECI")
-    assert affidavit.status_code == 202 and affidavit.json()["document"]["filed_by"] == ["ECI"]
+    assert affidavit.status_code == 201 and affidavit.json()["document"]["filed_by"] == ["ECI"]
     plain = await _upload(client, "writ-petition")  # optional
-    assert plain.status_code == 202 and plain.json()["document"]["filed_by"] == []
+    assert plain.status_code == 201 and plain.json()["document"]["filed_by"] == []
 
 
 @pytest.mark.parametrize(
@@ -82,8 +83,8 @@ async def test_upload_refuses_both_sides_or_unknown_names(
 
 async def test_who_filed_it_can_be_changed_later(client: AsyncClient, case: dict[str, Any]) -> None:
     await _parties(client, {"petitioners": "1. ADR\n2. PUCL", "respondents": "ECI; Union of India"})
-    response = await _upload(client, "affidavit")
-    await wait_job(client, response.json()["job"]["id"])
+    await _upload(client, "affidavit")
+    await clean_and_embed(client, "affidavit", "Petition.pdf")
     url = f"{BASE}/documents/affidavit/Petition.pdf/filed-by"
 
     changed = await client.put(url, json={"filed_by_side": "respondent", "filed_by": ["ECI", "Union of India"]})

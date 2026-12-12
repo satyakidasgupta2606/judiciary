@@ -20,14 +20,43 @@ PROCEEDING_LINES = [
 ] + [f"Paragraph {number}: counsel argued about voters, documents and the electoral roll." for number in range(40)]
 
 
-async def upload(client: AsyncClient, category: str, filename: str, lines: list[str]) -> dict[str, Any]:
+async def upload(
+    client: AsyncClient, category: str, filename: str, lines: list[str], *, should_embed: bool = True
+) -> dict[str, Any]:
+    """Upload a PDF, then (as the app does in two clicks) clean it and embed it: the result has
+    the upload's document and the embedding's job."""
     response = await client.post(
         f"{BASE_PATH}/documents",
         data={"category": category},
         files={"file": (filename, make_pdf(lines), "application/pdf")},
     )
+    assert response.status_code == 201, response.text
+    uploaded = dict(response.json())
+    if should_embed:
+        name = uploaded["document"]["filename"]
+        await clean(client, category, name)
+        embedding = await client.post(f"{BASE_PATH}/documents/{category}/{name}/embedding", json={})
+        assert embedding.status_code == 202, embedding.text
+        uploaded["job"] = embedding.json()
+    return uploaded
+
+
+async def clean_and_embed(client: AsyncClient, category: str, filename: str) -> dict[str, Any]:
+    """The scanner icon, then Embed: the finished embedding job."""
+    await clean(client, category, filename)
+    response = await client.post(f"{BASE_PATH}/documents/{category}/{filename}/embedding", json={})
     assert response.status_code == 202, response.text
-    return dict(response.json())
+    return await wait_job(client, response.json()["id"])
+
+
+async def clean(client: AsyncClient, category: str, filename: str, read_model_id: str | None = None) -> dict[str, Any]:
+    """The scanner icon: check the PDF and clean it; the finished job."""
+    body = {} if read_model_id is None else {"read_model_id": read_model_id}
+    response = await client.post(f"{BASE_PATH}/documents/{category}/{filename}/cleaning", json=body)
+    assert response.status_code == 202, response.text
+    job = await wait_job(client, response.json()["id"])
+    assert job["status"] == "done", job
+    return job
 
 
 async def test_upload_document_with_pdf_embeds_lists_downloads_and_deletes(
@@ -35,7 +64,11 @@ async def test_upload_document_with_pdf_embeds_lists_downloads_and_deletes(
 ) -> None:
     accepted = await upload(client, "court-proceedings", "../../Day 1.pdf", PROCEEDING_LINES)
     assert accepted["document"]["filename"] == "Day 1.pdf"  # path parts stripped server-side
-    assert accepted["document"]["embedding_status"] == "queued"
+    # Nothing ran on upload: not cleaned, not embedded (the helper then cleans and embeds it).
+    assert (accepted["document"]["embedding_status"], accepted["document"]["cleaning_status"]) == (
+        "pending",
+        "not_done",
+    )
     job = await wait_job(client, accepted["job"]["id"])
     assert job["status"] == "done" and job["result"]["chunk_count"] > 1
 
@@ -92,24 +125,19 @@ async def test_upload_document_over_size_limit_returns_413(
     assert response.status_code == 413 and response.json()["code"] == "payload_too_large"
 
 
-async def test_upload_document_with_same_idempotency_key_returns_same_job(
+async def test_uploading_the_same_name_again_replaces_it_and_must_be_cleaned_again(
     client: AsyncClient, case: dict[str, Any]
 ) -> None:
-    pdf = make_pdf(["An order of the court about electoral rolls."])
-    headers = {"Idempotency-Key": "upload-key-1234"}
-
-    def post(filename: str) -> Any:
-        return client.post(
-            f"{BASE_PATH}/documents",
-            data={"category": "orders"},
-            files={"file": (filename, pdf, "application/pdf")},
-            headers=headers,
-        )
-
-    first, second = await post("o.pdf"), await post("o.pdf")
-    assert first.json()["job"]["id"] == second.json()["job"]["id"]
-    different = await post("p.pdf")
-    assert different.status_code == 409 and different.json()["code"] == "idempotency_key_reused"
+    await upload(client, "orders", "o.pdf", ["An order of the court about electoral rolls."])
+    again = await upload(client, "orders", "o.pdf", ["The corrected order."], should_embed=False)
+    assert again["job"] is None
+    documents = (await client.get(f"{BASE_PATH}/documents", params={"category": "orders"})).json()["items"]
+    assert [(item["filename"], item["cleaning_status"], item["embedding_status"]) for item in documents] == [
+        ("o.pdf", "not_done", "pending")  # the old one's chunks are gone with it
+    ]
+    refused = await client.post(f"{BASE_PATH}/documents/orders/o.pdf/embedding", json={})
+    assert refused.status_code == 409 and refused.json()["code"] == "not_cleaned"
+    assert "scanner icon" in refused.json()["message"]
 
 
 async def test_embedding_jobs_with_file_copied_by_hand_embed_it(
@@ -123,6 +151,11 @@ async def test_embedding_jobs_with_file_copied_by_hand_embed_it(
     assert [(document["filename"], document["embedding_status"]) for document in documents] == [
         ("RP Act.pdf", "pending")
     ]
+    embeddings = (await client.get(f"{BASE_PATH}/document-embeddings")).json()
+    assert (embeddings["pending_count"], embeddings["not_cleaned_count"]) == (0, 1)  # a PDF: clean it first
+    response = await client.post(f"{BASE_PATH}/embedding-jobs", json={"mode": "pending"})
+    assert (await wait_job(client, response.json()["id"]))["result"]["embedded_count"] == 0
+    assert (await clean(client, "acts", "RP Act.pdf"))["result"]["cleaning_status"] == "not_required"
     embeddings = (await client.get(f"{BASE_PATH}/document-embeddings")).json()
     assert embeddings["pending_count"] == 1 and embeddings["items"][0]["filename"] == "RP Act.pdf"
 
@@ -147,6 +180,7 @@ async def test_embed_one_document_with_file_copied_by_hand_embeds_only_it(
     folder = services.blob_store.root / CASE_FOLDER / "documents" / "acts"
     (folder / "RP Act.pdf").write_bytes(make_pdf(["Representation of the People Act 1950 section 21."]))
     (folder / "Evidence Act.pdf").write_bytes(make_pdf(["Indian Evidence Act 1872 section 3."]))
+    await clean(client, "acts", "RP Act.pdf")
 
     response = await client.post(f"{BASE_PATH}/documents/acts/RP Act.pdf/embedding")
     assert response.status_code == 202, response.text
@@ -281,7 +315,8 @@ async def test_list_case_jobs_with_is_active_returns_only_running(client: AsyncC
     accepted = await upload(client, "orders", "o.pdf", ["Order text about rolls."])
     await wait_job(client, accepted["job"]["id"])
     assert (await client.get(f"{BASE_PATH}/jobs", params={"is_active": True})).json() == []
-    assert len((await client.get(f"{BASE_PATH}/jobs")).json()) == 1
+    jobs = (await client.get(f"{BASE_PATH}/jobs")).json()
+    assert sorted(job["type"] for job in jobs) == ["clean_document", "embed_document"]
 
 
 async def test_documents_left_embedding_by_a_restart_are_marked_failed_at_startup(services: Any) -> None:
@@ -291,13 +326,18 @@ async def test_documents_left_embedding_by_a_restart_are_marked_failed_at_startu
     await documents.document("c__acts__a.pdf").set({"filename": "a.pdf", "embedding_status": "embedding"})
     await documents.document("c__acts__b.pdf").set({"filename": "b.pdf", "embedding_status": "queued"})
     await documents.document("c__acts__c.pdf").set({"filename": "c.pdf", "embedding_status": "embedded"})
+    await documents.document("c__acts__d.pdf").set(
+        {"filename": "d.pdf", "embedding_status": "pending", "cleaning_status": "cleaning"}
+    )
 
     app = create_app(services=services)
     async with app.router.lifespan_context(app):
         pass
 
     statuses = {path.rsplit("__", 1)[-1]: data["embedding_status"] for path, data in services.db.docs.items()}
-    assert statuses == {"a.pdf": "failed", "b.pdf": "failed", "c.pdf": "embedded"}
+    assert statuses == {"a.pdf": "failed", "b.pdf": "failed", "c.pdf": "embedded", "d.pdf": "pending"}
+    left = services.db.docs["documents/c__acts__d.pdf"]
+    assert left["cleaning_status"] == "not_done" and "scanner icon again" in left["cleaning_error"]
     assert services.db.docs["documents/c__acts__a.pdf"]["embedding_error"].startswith("The server restarted")
 
 

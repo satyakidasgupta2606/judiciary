@@ -111,6 +111,11 @@ async def test_stream_turn_with_mmr_answers_and_bad_search_type_is_422(
         "searched_count": 20,
         "rerank_pool_count": None,
         "summary_count": None,
+        "document_source": None,
+        "document_count": None,
+        "group_count": None,
+        "input_tokens": None,
+        "cached_tokens": None,
     }
     listed = (await client.get(f"/api/v1/cases/{CASE_ID}/turns?limit=5")).json()["items"][0]
     assert listed["retrieval"] == used

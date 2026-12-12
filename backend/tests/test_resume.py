@@ -15,7 +15,8 @@ from app.infra.blob_store import LocalBlobStore
 from app.rag.vector_store import VectorStore
 from tests.conftest import CASE_ID, wait_job
 from tests.fakes import FakeEmbedder, FakeEmbedderProvider
-from tests.test_read_pages import PickyReader, add_read_pages_model, make_scanned_pdf
+from tests.test_documents import clean
+from tests.test_read_pages import AFFIDAVIT_LINES, PickyReader, add_read_pages_model, make_scanned_pdf
 
 WORDS = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet"]
 CHUNKS = [f"{word} electoral rolls" for word in WORDS]
@@ -92,10 +93,14 @@ async def test_a_failed_embedding_is_charged_for_what_it_did_and_resumed_from_th
     lines = [f"Paragraph {n}: the Commission published the draft roll on 1st August 2025." for n in range(30)]
     response = await client.post(
         f"/api/v1/cases/{CASE_ID}/documents",
-        data={"category": "orders", "chunk_size_chars": "200", "chunk_overlap_chars": "0"},
+        data={"category": "orders"},
         files={"file": ("Order.pdf", make_scanned_pdf(lines, 0), "application/pdf")},
     )
-    job = await wait_job(client, response.json()["job"]["id"])
+    assert response.status_code == 201, response.text
+    await clean(client, "orders", "Order.pdf")
+    chunking = {"chunk_size_chars": 200, "chunk_overlap_chars": 0}
+    first = await client.post(f"/api/v1/cases/{CASE_ID}/documents/orders/Order.pdf/embedding", json=chunking)
+    job = await wait_job(client, first.json()["id"])
     assert job["status"] == "error"
     first_run = list(embedder.texts_seen)
     assert len(first_run) == 4  # two batches done before the failure
@@ -108,34 +113,56 @@ async def test_a_failed_embedding_is_charged_for_what_it_did_and_resumed_from_th
 
     embedder.fail_on_call = None
     embedder.texts_seen.clear()
-    again = await client.post(f"/api/v1/cases/{CASE_ID}/documents/orders/Order.pdf/embedding")
+    again = await client.post(f"/api/v1/cases/{CASE_ID}/documents/orders/Order.pdf/embedding", json=chunking)
     assert (await wait_job(client, again.json()["id"]))["status"] == "done"
     assert embedder.texts_seen and not set(embedder.texts_seen) & set(first_run)  # only the rest
     assert len(await embedded_charges()) == 2
 
 
-async def test_pages_read_before_an_interruption_are_not_read_again(
+class BrokenReader(PickyReader):
+    """Fails (like a network error) when asked for one page: the cleaning stops part-way."""
+
+    def __init__(self, broken_page: int | None) -> None:
+        super().__init__(empty_pages=set())
+        self.broken_page = broken_page
+
+    def __call__(self, spec: Any, **kwargs: Any) -> Any:
+        from langchain_core.runnables import RunnableLambda
+
+        inner = super().__call__(spec, **kwargs)
+
+        def reply(messages: list[Any]) -> Any:
+            page = int(messages[-1].content[0]["text"].split()[1])
+            if page == self.broken_page:
+                self.pages_asked.append(page)
+                raise RuntimeError("Connection reset by peer")
+            return inner.invoke(messages)
+
+        return RunnableLambda(reply)
+
+
+async def test_pages_read_before_an_interrupted_cleaning_are_not_read_again(
     client: AsyncClient, case: dict[str, Any], services: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await add_read_pages_model(client)
-    monkeypatch.setattr(config, "READ_PAGES_CONCURRENCY", 2)
-    reader = PickyReader(empty_pages=set())
+    monkeypatch.setattr(config, "READ_PAGES_CONCURRENCY", 2)  # batches of 2 pages: 2-3, then 4-5
+    reader = BrokenReader(broken_page=5)
     monkeypatch.setattr(services, "model_factory", reader)
-    dim = services.embedders.embedder.dim
-    services.embedders.embedder = FlakyEmbedder(fail_on_call=1, dim=dim)  # reading finishes, embedding fails
     response = await client.post(
         f"/api/v1/cases/{CASE_ID}/documents",
         data={"category": "orders"},
-        files={"file": ("Scan.pdf", make_scanned_pdf(["Typed first page"] * 3, 4), "application/pdf")},
+        files={"file": ("Scan.pdf", make_scanned_pdf(AFFIDAVIT_LINES, 4), "application/pdf")},
     )
-    assert (await wait_job(client, response.json()["job"]["id"]))["status"] == "error"
-    assert sorted(reader.pages_asked) == [1, 2, 3, 4, 5]  # page 1 too: it has under 80 letters
+    assert response.status_code == 201
+    cleaning = await client.post(f"/api/v1/cases/{CASE_ID}/documents/orders/Scan.pdf/cleaning", json={})
+    assert (await wait_job(client, cleaning.json()["id"]))["status"] == "error"
+    items = (await client.get(f"/api/v1/cases/{CASE_ID}/documents", params={"category": "orders"})).json()["items"]
+    assert items[0]["cleaning_status"] == "not_done" and "Gemini 3.5 Flash Lite" in items[0]["cleaning_error"]
 
-    services.embedders.embedder = FlakyEmbedder(fail_on_call=None, dim=dim)
+    reader.broken_page = None
     reader.pages_asked.clear()
-    again = await client.post(f"/api/v1/cases/{CASE_ID}/documents/orders/Scan.pdf/embedding")
-    assert (await wait_job(client, again.json()["id"]))["status"] == "done"
-    assert reader.pages_asked == []  # every page was kept from the first run
+    await clean(client, "orders", "Scan.pdf")
+    assert sorted(reader.pages_asked) == [4, 5]  # 2 and 3 were kept from the first run
 
 
 async def test_search_can_be_limited_to_some_documents(tmp_path: Path) -> None:

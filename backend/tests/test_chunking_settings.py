@@ -8,6 +8,7 @@ from httpx import AsyncClient
 
 from app.rag.text import split_text
 from tests.conftest import CASE_ID, make_pdf, wait_job
+from tests.test_documents import clean
 
 BASE_PATH = f"/api/v1/cases/{CASE_ID}"
 # About 1,800 characters of text over several lines.
@@ -19,12 +20,16 @@ ACT_LINES = [
 
 
 async def _upload(client: AsyncClient, name: str, **chunking: int) -> dict[str, Any]:
-    response = await client.post(
+    """Upload, clean, then embed with these chunking settings: the Embed request's status and job."""
+    uploaded = await client.post(
         f"{BASE_PATH}/documents",
-        data={"category": "acts", **{key: str(value) for key, value in chunking.items()}},
+        data={"category": "acts"},
         files={"file": (name, make_pdf(ACT_LINES), "application/pdf")},
     )
-    return {"status": response.status_code, **response.json()}
+    assert uploaded.status_code == 201, uploaded.text
+    await clean(client, "acts", name)
+    response = await client.post(f"{BASE_PATH}/documents/acts/{name}/embedding", json=chunking)
+    return {"status": response.status_code, "job": response.json(), "detail": response.text}
 
 
 async def _record(services: Any, name: str) -> dict[str, Any]:
@@ -44,6 +49,9 @@ async def test_upload_uses_the_chosen_chunk_size_and_overlap(
     assert small_job["result"]["chunk_count"] > large_job["result"]["chunk_count"] >= 1
     record = await _record(services, "Small chunks.pdf")
     assert (record["chunk_size_chars"], record["chunk_overlap_chars"]) == (200, 33)
+    listed = (await client.get(f"{BASE_PATH}/documents", params={"category": "acts"})).json()["items"]
+    shown = {item["filename"]: (item["chunk_size_chars"], item["chunk_overlap_chars"]) for item in listed}
+    assert shown == {"Small chunks.pdf": (200, 33), "Large chunks.pdf": (1000, 166)}  # shown on the chip
     index = await services.vector_store.load(f"supreme-court/{CASE_ID}", "acts")
     assert max(len(chunk.text) for chunk in index.chunks if chunk.filename == "Small chunks.pdf") <= 200
 

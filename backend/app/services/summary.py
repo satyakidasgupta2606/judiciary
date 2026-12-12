@@ -20,36 +20,12 @@ from app.llm.errors import reporting_model_errors
 from app.llm.models import ModelSpec, choose_background_level
 from app.llm.output import Usage, get_message_text, get_usage, has_hit_output_limit
 from app.llm.prompts import SUMMARY_OVERVIEW_PROMPT, SUMMARY_PART_PROMPT
+from app.rag.parts import split_into_parts
 from app.schemas.documents import SummaryCreate, SummaryPromptCall, SummaryRead
 from app.services.billing import BillingService
 from app.services.chat import build_prompt_record
 from app.services.documents import DocumentService
 from app.services.models import ModelService
-
-
-def split_into_parts(text: str, part_chars: int, overlap_chars: int) -> list[str]:
-    """Roughly equal parts of at most `part_chars`, each ending at a paragraph (else line,
-    else sentence) break where one is near, and starting `overlap_chars` before the last ended."""
-    if len(text) <= part_chars:
-        return [text]
-    count = -(-len(text) // (part_chars - overlap_chars))
-    target = -(-len(text) // count) + overlap_chars
-    parts: list[str] = []
-    start = 0
-    while start < len(text):
-        end = min(len(text), start + min(target, part_chars))
-        if end < len(text):
-            window = text[end - target // 5 : end]  # look for a break in the last fifth
-            for separator in ("\n\n", "\n", ". "):
-                found = window.rfind(separator)
-                if found != -1:
-                    end = end - len(window) + found + len(separator)
-                    break
-        parts.append(text[start:end])
-        if end >= len(text):
-            break
-        start = max(end - overlap_chars, start + 1)
-    return parts
 
 
 @dataclass
@@ -73,7 +49,8 @@ class SummaryService:
     async def summarize(self, folder: str, filename: str, body: SummaryCreate) -> SummaryRead:
         await self.documents.read_document(folder, filename)  # 404 if it's gone
         await self.billing.ensure_can_spend()
-        text = (await self.documents.get_text(folder, filename)).strip()
+        # The cleaned copy's text, or the original's if no page needed cleaning (409 if not cleaned yet).
+        text = (await self.documents.get_checked_text(folder, filename)).strip()
         if not text:
             raise AppError(422, "no_text", f"'{filename}' has no text to summarise (a scanned image?).")
 
@@ -86,7 +63,9 @@ class SummaryService:
         # Thinking spends the output budget too, so use the model's lowest level.
         thinking_level = choose_background_level(spec, config.BACKGROUND_THINKING_LEVEL)
         thinking_label = thinking_level or ("model's default" if spec.is_reasoning_model else "none")
-        part_tokens = await models.get_max_output_tokens(spec, config.SUMMARY_PART_MAX_OUTPUT_TOKENS)
+        # The model's whole output limit for each part: no cap of our own (a large document is
+        # split into parts instead, so each write-up has room).
+        part_tokens = await models.get_output_token_limit(spec) or config.SUMMARY_OUTPUT_LIMIT_FALLBACK
         part_model = self.services.model_factory(
             spec,
             max_tokens=part_tokens,

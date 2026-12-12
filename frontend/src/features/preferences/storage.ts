@@ -8,13 +8,14 @@ const MAX_OUTPUT_TOKENS_KEY = "judiciary.max_output_tokens"; // Ask AI
 // Kept apart from Ask AI's: each page's Max Token is its own.
 const ANALYSIS_MAX_OUTPUT_TOKENS_KEY = "judiciary.analysis_max_output_tokens"; // Analyze Judgement
 const SEARCH_TYPE_KEY = "judiciary.search_type"; // "similarity" | "mmr"
-const MATERIAL_MODE_KEY = "judiciary.material_mode"; // "auto" | "search" | "summaries"
+const MATERIAL_MODE_KEY = "judiciary.material_mode"; // "auto" | "search" | "summaries" | "documents"
+const DOCUMENT_SOURCE_KEY = "judiciary.document_source"; // "cleaned" | "summaries"
 const MMR_VARIETY_KEY = "judiciary.mmr_variety"; // percent
 // "v2": chunk settings saved before the defaults became 2,000 / 350 are set aside, so every
 // browser starts from the new defaults once; choices made after that are kept.
 const CHUNK_SIZE_KEY = "judiciary.chunk_size_chars.v2";
 const CHUNK_OVERLAP_KEY = "judiciary.chunk_overlap_chars.v2";
-const READ_MODEL_KEY = "judiciary.read_model_id"; // a Read Pages model id, or "none"
+const READ_MODEL_KEY = "judiciary.read_model_id"; // a Read Pages model id
 
 function readValue(key: string): string | null {
   try {
@@ -64,6 +65,8 @@ export const preferenceStorage = {
     writeValue(ANALYSIS_MAX_OUTPUT_TOKENS_KEY, String(tokens)),
   readMaterialMode: () => readValue(MATERIAL_MODE_KEY),
   writeMaterialMode: (mode: string) => writeValue(MATERIAL_MODE_KEY, mode),
+  readDocumentSource: () => readValue(DOCUMENT_SOURCE_KEY),
+  writeDocumentSource: (source: string) => writeValue(DOCUMENT_SOURCE_KEY, source),
   readSearchType: () => readValue(SEARCH_TYPE_KEY),
   writeSearchType: (type: string) => writeValue(SEARCH_TYPE_KEY, type),
   readMmrVariety: () => readNumber(MMR_VARIETY_KEY),

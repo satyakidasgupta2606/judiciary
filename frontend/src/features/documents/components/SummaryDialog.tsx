@@ -35,9 +35,12 @@ export function SummaryDialog({ caseId, document, onClose, onSaved }: SummaryDia
   const { modelId, modelLabel } = usePreferences();
   const queryClient = useQueryClient();
   const rate = useUsage().data?.usd_to_inr_rate ?? null;
+  const summaryKey = ["summaries", caseId, document?.category, document?.filename, modelId];
   const summary = useQuery({
-    // Kept for the session: reopening shows the same summary instead of paying again.
-    queryKey: ["documents", caseId, document?.category, document?.filename, "summary", modelId],
+    // Kept for the session: reopening shows the same summary instead of paying again. Not under
+    // ["documents", …]: refreshing the document list (after Save, Clean, Embed…) must never
+    // write — and charge for — a new summary behind the one just saved.
+    queryKey: summaryKey,
     queryFn: ({ signal }) =>
       documentsApi.summarize(
         caseId,
@@ -127,6 +130,20 @@ export function SummaryDialog({ caseId, document, onClose, onSaved }: SummaryDia
               {isShowingPrompt ? "Summary" : "Prompt"}
             </Button>
           ) : null}
+          {data || summary.isError ? (
+            // Writes a fresh summary (charged again); the one on screen is dropped unless saved.
+            <Button
+              variant="text"
+              icon="refresh"
+              disabledReason={save.isPending ? "Saving…" : null}
+              onClick={() => {
+                setIsShowingPrompt(false);
+                void queryClient.resetQueries({ queryKey: summaryKey, exact: true });
+              }}
+            >
+              Summarize again
+            </Button>
+          ) : null}
           {data ? (
             <Button variant="text" icon="save" isLoading={save.isPending} onClick={() => save.mutate()}>
               Save
@@ -165,10 +182,10 @@ export function SummaryDialog({ caseId, document, onClose, onSaved }: SummaryDia
           <p className="text-body-small text-on-surface-variant">
             {data.model_label} · thinking {data.thinking_label} · {formatNumber(data.sent_chars)} characters
             sent as raw text
-            {data.part_count > 1 ? `, written up in ${data.part_count} parts` : ""} · limit{" "}
-            {formatNumber(data.max_output_tokens)} tokens{data.part_count > 1 ? " a part" : ""} ·{" "}
-            {formatNumber(data.input_tokens)} in, {formatNumber(data.output_tokens)} out ·{" "}
-            {formatCost(data.cost_micro_usd / MICRO, rate)}
+            {data.part_count > 1 ? `, written up in ${data.part_count} parts` : ""} · up to{" "}
+            {formatNumber(data.max_output_tokens)} tokens{data.part_count > 1 ? " a part" : ""} (the
+            model&apos;s limit) · {formatNumber(data.input_tokens)} in, {formatNumber(data.output_tokens)} out
+            · {formatCost(data.cost_micro_usd / MICRO, rate)}
             {data.is_cut_off ? " · cut off" : ""}
           </p>
         </div>

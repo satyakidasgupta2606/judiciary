@@ -12,7 +12,7 @@ from app import config
 from app.rag.embeddings import GeminiEmbedder
 from tests.conftest import CASE_FOLDER, CASE_ID, EMBEDDING_DIMENSIONS, make_pdf, wait_job
 from tests.fakes import FakeEmbedder
-from tests.test_documents import upload
+from tests.test_documents import clean_and_embed, upload
 from tests.test_turns import build_turn, parse_events
 
 BASE_PATH = f"/api/v1/cases/{CASE_ID}"
@@ -84,7 +84,7 @@ async def test_records_from_before_the_model_was_stored_use_their_folder_index(
     index_folder = folder / "faiss" / "acts"
     index_folder.mkdir(parents=True)
     services.embedders.use(FakeEmbedder(EMBEDDING_DIMENSIONS, "gemini-embedding-001"))
-    await wait_job(client, (await client.post(f"{BASE_PATH}/documents/acts/Aadhaar Act.pdf/embedding")).json()["id"])
+    await clean_and_embed(client, "acts", "Aadhaar Act.pdf")
     # Make the record and the index look like the old app's: no model on the record,
     # and 'models/gemini-embedding-001' in the index metadata.
     doc_ref = services.db.collection("documents").document(f"{CASE_ID}__acts__Aadhaar Act.pdf")

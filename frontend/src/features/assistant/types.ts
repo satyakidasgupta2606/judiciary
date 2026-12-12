@@ -15,18 +15,21 @@ export type StreamSource = Source & { text: string };
  *  SSE frames are not part of the OpenAPI schema, so this union mirrors app/services/chat.py. */
 export type StreamEvent =
   | { type: "status"; stage: "retrieving" | "generating" }
+  | { type: "status"; stage: "reading"; group: number; group_count: number }
   | { type: "sources"; sources: StreamSource[]; warnings: string[] }
   | { type: "token"; text: string }
   | { type: "done"; turn: Turn; output_limit_tokens: number | null }
   | { type: "error"; code: string; message: string };
 
-export type StreamStage = "retrieving" | "generating" | "finished";
+export type StreamStage = "retrieving" | "reading" | "generating" | "finished";
 
 export type PendingTurn = {
   id: string;
   question: string;
   answer: string;
   stage: StreamStage;
+  /** Whole documents: the group being read ("Reading group 3 of 35…"). */
+  group: { done: number; total: number } | null;
   sources: StreamSource[];
   warnings: string[];
   error: string | null;

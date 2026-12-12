@@ -23,6 +23,46 @@ const SIDE_LABEL: Record<JoinInfo["me"]["side"], string> = {
   respondent: "advocate for the respondent",
 };
 
+/** Refresh while the hearing runs, so names turn green as people join. */
+const ATTENDANCE_REFRESH_MS = 10_000;
+
+/** "Bench: A (Lead), B" or "Petitioner: C, D": each name green once that person has joined. */
+function NameList({
+  label,
+  names,
+  joined,
+  lead,
+}: {
+  label: string;
+  names: string[];
+  joined: string[];
+  lead?: string;
+}) {
+  return (
+    <p className="text-title-medium">
+      <span className="text-on-surface-variant">{label}: </span>
+      {names.length
+        ? names.map((name, index) => {
+            const hasJoined = joined.includes(name);
+            return (
+              <span key={name}>
+                {index ? ", " : ""}
+                <span
+                  className={hasJoined ? "font-semibold text-success" : undefined}
+                  title={hasJoined ? `${name} has joined` : `${name} hasn't joined yet`}
+                >
+                  {name}
+                  {name === lead ? " (Lead)" : ""}
+                  {hasJoined ? <span className="sr-only"> (joined)</span> : null}
+                </span>
+              </span>
+            );
+          })
+        : "—"}
+    </p>
+  );
+}
+
 /** Asks the account to verify its email (the hearing recognises people by it), then retries. */
 function VerifyEmail({ onVerified }: { onVerified: () => void }) {
   const { user } = useAuth();
@@ -75,6 +115,8 @@ export function JoinPage() {
     queryKey: joinKeys.info(token),
     queryFn: ({ signal }) => joinApi.info(token, signal),
     retry: false,
+    refetchInterval: (query) =>
+      query.state.data && !query.state.data.ended_at ? ATTENDANCE_REFRESH_MS : false,
   });
   const join = useMutation({
     mutationFn: () => joinApi.join(token),
@@ -88,7 +130,10 @@ export function JoinPage() {
     <main className="mx-auto flex min-h-dvh max-w-4xl flex-col gap-6 px-4 py-8">
       <header className="flex items-center gap-3">
         <Icon name="balance" className="size-8 text-primary" />
-        <h1 className="flex-1 text-headline-small">Hearing</h1>
+        <h1 className="flex flex-1 flex-wrap items-baseline gap-x-3 text-headline-small">
+          Hearing
+          {data ? <span className="text-title-large text-primary">{data.me.name}</span> : null}
+        </h1>
         {user ? (
           <span className="flex items-center gap-2 text-body-small text-on-surface-variant">
             {user.email}
@@ -124,9 +169,11 @@ export function JoinPage() {
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              <p className="text-body-medium text-on-surface-variant">
-                Bench:{" "}
-                {data.bench.map((name) => (name === data.lead_judge ? `${name} (Lead)` : name)).join(", ")}
+              <NameList label="Bench" names={data.bench} joined={data.joined} lead={data.lead_judge} />
+              <NameList label="Petitioner" names={data.petitioner_advocates} joined={data.joined} />
+              <NameList label="Respondent" names={data.respondent_advocates} joined={data.joined} />
+              <p className="text-body-small text-on-surface-variant">
+                Names in <span className="font-semibold text-success">green</span> have joined.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -90,6 +90,8 @@ describe("Embedding uses the chunking settings", () => {
       embedding_status: "pending",
       embedding_error: null,
       chunk_count: null,
+      chunk_size_chars: null,
+      chunk_overlap_chars: null,
       char_count: null,
       header: null,
       hearing_date: null,
@@ -107,6 +109,9 @@ describe("Embedding uses the chunking settings", () => {
       read_page_done: null,
       read_page_total: null,
       pages_failed: [],
+      cleaning_status: "not_required",
+      cleaning_error: null,
+      cleaned_pages: [],
       pages_failed_reason: null,
       filed_by_side: null,
       filed_by: [],
@@ -135,23 +140,34 @@ describe("Embedding uses the chunking settings", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: "Embed Act.pdf" }));
     await screen.findByText("Embedding Act.pdf…");
-    expect(sent).toEqual({
-      chunk_size_chars: 400,
-      chunk_overlap_chars: 66,
-      read_model_id: "gemini-3.5-flash-lite-read",
-    });
+    expect(sent).toEqual({ chunk_size_chars: 400, chunk_overlap_chars: 66 });
+
+    // The scanner icon cleans with the model chosen under Read pages with.
+    let cleanedWith: unknown = null;
+    server.use(
+      http.post(`${API}/cases/c1/documents/acts/:filename/cleaning`, async ({ request }) => {
+        cleanedWith = await request.json();
+        return HttpResponse.json({ id: "j2", type: "clean_document", status: "queued" }, { status: 202 });
+      }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Check and clean Act.pdf again" }));
+    await expect.poll(() => cleanedWith).toEqual({ read_model_id: "gemini-3.5-flash-lite-read" });
   });
 
-  it("reads pages with the chosen model, or none, and sends it with the Embed button", async () => {
+  it("chooses the Read Pages model the scanner icon cleans with", async () => {
     localStorage.clear();
     renderPanel();
     await userEvent.click(await screen.findByText("Chunking settings"));
     const reader = screen.getByRole("combobox", { name: "Read pages with" });
     expect(reader).toHaveValue("gemini-3.5-flash-lite-read"); // the first enabled one
-    expect(screen.getByText(/pages with handwritten notes/)).toBeInTheDocument();
-    await userEvent.selectOptions(reader, "none");
-    expect(screen.getByText(/No page is read/)).toBeInTheDocument();
-    expect(screen.getByText("2,000 characters · 350 overlap · No page reading")).toBeInTheDocument();
-    expect(localStorage.getItem("judiciary.read_model_id")).toBe("none");
+    expect(
+      within(reader)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Gemini 3.5 Flash Lite"]); // no "None": cleaning needs a model
+    expect(screen.getByText(/The scanner icon on a PDF checks its pages/)).toBeInTheDocument();
+    expect(
+      screen.getByText("2,000 characters · 350 overlap · Read pages: Gemini 3.5 Flash Lite"),
+    ).toBeInTheDocument();
   });
 });

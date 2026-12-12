@@ -58,6 +58,19 @@ class RetrievalSettingsCreate(BaseModel):
             raise ValueError(f"must be one of: {', '.join(config.RETRIEVAL_SEARCH_TYPES)}")
         return value
 
+    document_source: str = Field(
+        default="cleaned",
+        description="Sending whole documents: cleaned (each document's cleaned text, or the original's "
+        "if it needed no cleaning) or summaries (the saved summaries)",
+    )
+
+    @field_validator("document_source")
+    @classmethod
+    def _known_document_source(cls, value: str) -> str:
+        if value not in config.DOCUMENT_SOURCES:
+            raise ValueError(f"document_source must be one of {', '.join(config.DOCUMENT_SOURCES)}")
+        return value
+
     @field_validator("material_mode")
     @classmethod
     def _known_material_mode(cls, value: str) -> str:
@@ -144,6 +157,13 @@ class RetrievalUsed(ReadModel):
     rerank_model_label: str | None = None
     searched_count: int | None = Field(default=None, description="Candidates fetched from the indexes")
     rerank_pool_count: int | None = Field(default=None, description="Passages the reranker chose from")
+    document_source: str | None = Field(default=None, description="Whole documents: cleaned or summaries")
+    document_count: int | None = Field(default=None, description="Whole documents: documents sent")
+    group_count: int | None = Field(default=None, description="Whole documents: groups (one model call each)")
+    input_tokens: int | None = Field(default=None, description="Whole documents: input tokens over every call")
+    cached_tokens: int | None = Field(
+        default=None, description="Whole documents: input tokens the provider read from its prompt cache"
+    )
 
 
 class MaterialRead(ReadModel):

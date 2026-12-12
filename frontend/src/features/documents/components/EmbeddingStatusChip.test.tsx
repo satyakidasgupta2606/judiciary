@@ -9,6 +9,8 @@ const base: Omit<Document, "embedding_status" | "embedded_chunk_count" | "total_
   filename: "Petition.pdf",
   uploaded_at: null,
   chunk_count: null,
+  chunk_size_chars: null,
+  chunk_overlap_chars: null,
   char_count: 437_743,
   embedding_error: null,
   source: null,
@@ -23,6 +25,9 @@ const base: Omit<Document, "embedding_status" | "embedded_chunk_count" | "total_
   read_page_done: null,
   read_page_total: null,
   pages_failed: [],
+  cleaning_status: "not_required",
+  cleaning_error: null,
+  cleaned_pages: [],
   pages_failed_reason: null,
   filed_by_side: null,
   filed_by: [],
@@ -35,6 +40,20 @@ const base: Omit<Document, "embedding_status" | "embedded_chunk_count" | "total_
 };
 
 describe("EmbeddingStatusChip", () => {
+  it("says the Chunk Size it was embedded with, when known", () => {
+    const embedded = { ...base, embedded_chunk_count: null, total_chunk_count: null } as const;
+    const { rerender } = render(
+      <EmbeddingStatusChip
+        document={{ ...embedded, embedding_status: "embedded", chunk_count: 5, chunk_size_chars: 1677 }}
+      />,
+    );
+    expect(screen.getByText("Embedded · 5 chunks of 1,677")).toBeInTheDocument();
+    rerender(
+      <EmbeddingStatusChip document={{ ...embedded, embedding_status: "embedded", chunk_count: 8 }} />,
+    );
+    expect(screen.getByText("Embedded · 8 chunks")).toBeInTheDocument(); // embedded before it was recorded
+  });
+
   it("shows how many chunks are embedded so far", () => {
     const document: Document = {
       ...base,
@@ -44,19 +63,6 @@ describe("EmbeddingStatusChip", () => {
     };
     render(<EmbeddingStatusChip document={document} />);
     expect(screen.getByText("Embedding… 125/512")).toBeInTheDocument();
-  });
-
-  it("shows image pages being read before the chunks are embedded", () => {
-    const document: Document = {
-      ...base,
-      embedding_status: "embedding",
-      embedded_chunk_count: null,
-      total_chunk_count: null,
-      read_page_done: 12,
-      read_page_total: 91,
-    };
-    render(<EmbeddingStatusChip document={document} />);
-    expect(screen.getByText("Reading pages… 12/91")).toBeInTheDocument();
   });
 
   it("says just Embedding… before the count is known", () => {

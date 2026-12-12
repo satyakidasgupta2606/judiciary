@@ -3,6 +3,8 @@ import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 import { IconButton } from "@/shared/components/IconButton";
 import { formatDate, formatNumber } from "@/shared/lib/format";
 import type { Document } from "../types";
+import { isEmbedding } from "../hooks";
+import { CleaningStatusChip } from "./CleaningStatusChip";
 import { EmbeddingStatusChip } from "./EmbeddingStatusChip";
 import { cn } from "@/shared/lib/cn";
 import { Icon } from "@/shared/components/Icon";
@@ -26,14 +28,25 @@ type DocumentRowProps = {
   onEditDetails?: (() => void) | undefined;
   editLabel?: string;
   onEmbed: () => void;
+  /** PDFs: the scanner icon, which checks the pages and cleans those that need it. */
+  onClean?: () => void;
+  isStartingClean?: boolean;
   onDownload: () => void;
-  /** PDFs: download the cleaned copy (the text that is embedded and summarized). */
+  /** A cleaned PDF: download the cleaned copy. */
   onDownloadCleaned?: () => void;
   onDelete: () => void;
 };
 
-/** What the embed button says for each status, and why it can't be pressed while embedding. */
+/** What the embed button says for each status, and why it can't be pressed (embedding, or a
+ *  PDF not cleaned yet). */
 function getEmbedAction(document: Document) {
+  if (document.cleaning_status === "not_done" || document.cleaning_status === "cleaning") {
+    return {
+      label: `Embed ${document.filename}`,
+      disabledReason:
+        document.cleaning_status === "cleaning" ? "Cleaning now…" : "Clean it first: the scanner icon",
+    };
+  }
   switch (document.embedding_status) {
     case "pending":
       return { label: `Embed ${document.filename}`, disabledReason: null };
@@ -47,6 +60,17 @@ function getEmbedAction(document: Document) {
     case "embedding":
       return { label: `Embed ${document.filename}`, disabledReason: "Embedding now…" };
   }
+}
+
+/** [2, 3, 4, 9] -> "2–4, 9". */
+function describePages(pages: number[]) {
+  const runs: [number, number][] = [];
+  for (const page of [...pages].sort((a, b) => a - b)) {
+    const last = runs.at(-1);
+    if (last && page === last[1] + 1) last[1] = page;
+    else runs.push([page, page]);
+  }
+  return runs.map(([first, end]) => (first === end ? `${first}` : `${first}–${end}`)).join(", ");
 }
 
 export function DocumentRow({
@@ -64,6 +88,8 @@ export function DocumentRow({
   onEditDetails,
   editLabel = "Edit",
   onEmbed,
+  onClean,
+  isStartingClean = false,
   onDownload,
   onDownloadCleaned,
   onDelete,
@@ -96,23 +122,17 @@ export function DocumentRow({
           ) : null}
           <span>Uploaded {formatDate(document.uploaded_at)}</span>
           {document.char_count != null ? <span>{formatNumber(document.char_count)} characters</span> : null}
-          {document.pages_read_count ? (
+          {document.cleaning_status === "cleaned" && document.cleaned_pages.length ? (
             <span>
-              {formatNumber(document.pages_read_count)} of {formatNumber(document.page_count ?? 0)} pages read
-              from images by {document.read_model_label}
+              {document.cleaned_pages.length === 1 ? "Page" : "Pages"} {describePages(document.cleaned_pages)}{" "}
+              of {formatNumber(document.page_count ?? 0)} cleaned by {document.read_model_label}
             </span>
           ) : null}
           {document.pages_failed.length ? (
             <span className="text-error">
-              {document.pages_failed.length === 1 ? "Page" : "Pages"} {document.pages_failed.join(", ")}{" "}
-              couldn't be read ({document.pages_failed_reason ?? "no reason given"}): kept with their own
-              text; embed again to retry {document.pages_failed.length === 1 ? "it" : "them"}
-            </span>
-          ) : null}
-          {document.pages_unread_count ? (
-            <span className="text-error">
-              {formatNumber(document.pages_unread_count)} pages are images and weren't read: enable a Read
-              Pages model in Master → Models, then embed again
+              {document.pages_failed.length === 1 ? "Page" : "Pages"} {describePages(document.pages_failed)}{" "}
+              couldn't be read ({document.pages_failed_reason ?? "no reason given"}): kept as{" "}
+              {document.pages_failed.length === 1 ? "it is" : "they are"}; clean again to retry
             </span>
           ) : null}
           {isSummary && document.summary_model_label ? (
@@ -120,6 +140,9 @@ export function DocumentRow({
               By {document.summary_model_label}
               {document.summary_thinking_label ? ` · thinking ${document.summary_thinking_label}` : ""}
             </span>
+          ) : null}
+          {/\.pdf$/i.test(document.filename) && !isSummary ? (
+            <CleaningStatusChip document={document} />
           ) : null}
           <EmbeddingStatusChip document={document} />
           {hasSummary ? (
@@ -141,6 +164,9 @@ export function DocumentRow({
             </button>
           ) : null}
         </div>
+        {document.cleaning_error ? (
+          <p className="mt-1 text-body-small text-error">{document.cleaning_error}</p>
+        ) : null}
         {document.embedding_error ? (
           <p className="mt-1 text-body-small text-error">
             {document.embedding_error} Embed again to carry on from where it stopped: what was done is kept.
@@ -151,7 +177,19 @@ export function DocumentRow({
         <IconButton icon="edit" label={`${editLabel} ${document.filename}`} onClick={onEditDetails} />
       ) : null}
       {isSummary ? null : (
-        <IconButton icon="summarize" label={`Summarize ${document.filename}`} onClick={onSummarize} />
+        <IconButton
+          icon="summarize"
+          label={`Summarize ${document.filename}`}
+          // Summarizes the cleaned copy, or the original if no page needed cleaning.
+          disabledReason={
+            document.cleaning_status === "not_done"
+              ? "Clean it first: the scanner icon"
+              : document.cleaning_status === "cleaning"
+                ? "Cleaning now…"
+                : null
+          }
+          onClick={onSummarize}
+        />
       )}
       {isSummary && document.has_prompt && onShowPrompt ? (
         <IconButton icon="article" label={`Prompt for ${document.filename}`} onClick={onShowPrompt} />
@@ -162,16 +200,31 @@ export function DocumentRow({
         disabledReason={isStartingEmbed ? "Starting…" : embed.disabledReason}
         onClick={() => (document.embedding_status === "embedded" ? setIsReembedConfirmOpen(true) : onEmbed())}
       />
-      <IconButton icon="download" label={`Download ${document.filename}`} onClick={onDownload} />
-      {onDownloadCleaned && /\.pdf$/i.test(document.filename) ? (
+      {onClean && /\.pdf$/i.test(document.filename) ? (
         <IconButton
           icon="documentScanner"
-          label={`Download the cleaned PDF of ${document.filename}`}
-          disabledReason={
-            ["queued", "embedding"].includes(document.embedding_status)
-              ? "Ready once its pages are read and it is embedded"
-              : null
+          label={
+            document.cleaning_status === "not_done"
+              ? `Clean ${document.filename}`
+              : `Check and clean ${document.filename} again`
           }
+          disabledReason={
+            isStartingClean
+              ? "Starting…"
+              : document.cleaning_status === "cleaning"
+                ? "Cleaning now…"
+                : isEmbedding(document)
+                  ? "Embedding now…"
+                  : null
+          }
+          onClick={onClean}
+        />
+      ) : null}
+      <IconButton icon="download" label={`Download ${document.filename}`} onClick={onDownload} />
+      {onDownloadCleaned && document.cleaning_status === "cleaned" ? (
+        <IconButton
+          icon="pictureAsPdf"
+          label={`Download the cleaned copy of ${document.filename}`}
           onClick={onDownloadCleaned}
         />
       ) : null}

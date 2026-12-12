@@ -23,6 +23,8 @@ export function UploadForm({ caseId, category, label }: { caseId: string; catego
   const controller = useRef<AbortController | null>(null);
   const inputId = useId();
   const [percent, setPercent] = useState<number | null>(null);
+  const [progressLabel, setProgressLabel] = useState("Upload progress");
+  const [failures, setFailures] = useState<{ name: string; error: unknown }[]>([]);
   const [filedBy, setFiledBy] = useState<FiledBy>(null);
   const [people, setPeople] = useState<ProceedingPeople>(NO_PEOPLE);
   const legalCase = useActiveCase();
@@ -32,35 +34,50 @@ export function UploadForm({ caseId, category, label }: { caseId: string; catego
 
   useEffect(() => () => controller.current?.abort(), []); // leaving the page cancels the upload
 
-  function handleSubmit(event: SyntheticEvent) {
+  /** Uploads the chosen PDFs one after another; nothing else runs on upload. */
+  async function handleSubmit(event: SyntheticEvent) {
     event.preventDefault();
-    const file = input.current?.files?.[0];
-    if (!file) return;
+    const files = Array.from(input.current?.files ?? []);
+    if (!files.length) return;
     controller.current = new AbortController();
-    setPercent(0);
-    uploadDocument.mutate(
-      {
-        file,
-        filedBy: isFiledByFolder ? filedBy : null,
-        people: isProceedings ? people : null,
-        maxBytes,
-        onProgress: setPercent,
-        signal: controller.current.signal,
-      },
-      {
-        onSuccess: (result) => {
-          if (input.current) input.current.value = "";
-          setFiledBy(null);
-          setPeople(NO_PEOPLE);
-          showSnackbar(`Saved ${result.document.filename} — embedding in the background`);
-        },
-        onSettled: () => setPercent(null),
-      },
-    );
+    setFailures([]);
+    const failed: { name: string; error: unknown }[] = [];
+    let savedCount = 0;
+    for (const [index, file] of files.entries()) {
+      if (controller.current.signal.aborted) break;
+      setProgressLabel(
+        files.length > 1 ? `Uploading ${index + 1} of ${files.length}: ${file.name}` : "Upload progress",
+      );
+      setPercent(0);
+      try {
+        await uploadDocument.mutateAsync({
+          file,
+          filedBy: isFiledByFolder ? filedBy : null,
+          people: isProceedings ? people : null,
+          maxBytes,
+          onProgress: setPercent,
+          signal: controller.current.signal,
+        });
+        savedCount += 1;
+      } catch (error) {
+        if (isAbortError(error)) break;
+        failed.push({ name: file.name, error });
+      }
+    }
+    setPercent(null);
+    setFailures(failed);
+    if (savedCount) {
+      if (input.current) input.current.value = "";
+      setFiledBy(null);
+      setPeople(NO_PEOPLE);
+      showSnackbar(
+        `Uploaded ${savedCount === 1 ? "1 PDF" : `${savedCount} PDFs`}. Click the scanner icon to clean, then embed.`,
+      );
+    }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+    <form onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-3">
       <label htmlFor={inputId} className="text-body-medium text-on-surface-variant">
         {label}
       </label>
@@ -78,6 +95,7 @@ export function UploadForm({ caseId, category, label }: { caseId: string; catego
           id={inputId}
           ref={input}
           type="file"
+          multiple
           accept="application/pdf,.pdf"
           className="min-h-12 flex-1 text-body-medium file:mr-3 file:h-10 file:rounded-full file:border file:border-outline file:bg-transparent file:px-4 file:text-label-large file:text-primary"
         />
@@ -91,14 +109,22 @@ export function UploadForm({ caseId, category, label }: { caseId: string; catego
           </Button>
         )}
       </div>
-      {percent !== null ? <LinearProgress label="Upload progress" percent={percent} /> : null}
-      <p className="text-body-small text-on-surface-variant">
-        PDF up to {formatBytes(maxBytes)}. Scanned pages, handwritten notes and garbled text are read by the
-        model chosen under Chunking settings → Read pages with.
-      </p>
-      {uploadDocument.error && !isAbortError(uploadDocument.error) ? (
-        <ErrorNotice error={uploadDocument.error} title="Upload failed" />
+      {percent !== null ? (
+        <div className="flex flex-col gap-1">
+          {progressLabel !== "Upload progress" ? (
+            <p className="text-body-small text-on-surface-variant">{progressLabel}</p>
+          ) : null}
+          <LinearProgress label={progressLabel} percent={percent} />
+        </div>
       ) : null}
+      <p className="text-body-small text-on-surface-variant">
+        PDFs up to {formatBytes(maxBytes)} each; choose several at once if you like. Nothing else happens on
+        upload: click a PDF&apos;s scanner icon to clean it (scanned, handwritten or garbled pages), then
+        embed it.
+      </p>
+      {failures.map((failure) => (
+        <ErrorNotice key={failure.name} error={failure.error} title={`${failure.name} wasn't uploaded`} />
+      ))}
     </form>
   );
 }

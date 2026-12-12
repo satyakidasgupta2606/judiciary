@@ -58,6 +58,7 @@ const DETAIL: CourtRoomHearing = {
     mmr_variety: 50,
     rerank_model_id: null,
     max_output_tokens: 2048,
+    document_source: "cleaned",
   },
   attendance: [
     { name: "Surya Kant", side: "bench", joined_at: "2026-12-05T04:50:00.000Z" },

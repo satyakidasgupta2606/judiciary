@@ -148,6 +148,44 @@ CHAT_PROMPT = ChatPromptTemplate.from_messages(
     ]
 )
 
+# Whole documents in groups (Ask AI -> "Send whole documents, no search"): the model reads one
+# group of documents per call and revises its answer each time. The documents come first and
+# never change between questions, so providers can serve them from their prompt cache.
+GROUP_SYSTEM_PROMPT = (
+    SYSTEM_PROMPT_BASE + "\n\nThe case's documents are too many to read at once, so they are given to you in groups, "
+    "one group per message, in the folder's order. Each document is numbered [n]; cite those "
+    "numbers for everything you rely on, e.g. [3], and keep the same numbers across groups. "
+    "Base the answer on the documents and the law; where the documents read so far don't settle "
+    "a point, say what is missing rather than guessing." + UNTRUSTED_CONTEXT_NOTE
+)
+GROUP_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        SystemMessage(content=GROUP_SYSTEM_PROMPT),
+        (
+            "human",
+            "CASE DETAILS:\n{case_block}\n\n"
+            "DOCUMENTS, GROUP {group_number} OF {group_count} (folder: {folder}):\n"
+            "<documents>\n{context}\n</documents>",
+        ),
+        MessagesPlaceholder("history"),
+        ("human", "JUDGE'S QUERY / INSTRUCTIONS:\n{question}\n\n{step}"),
+    ]
+)
+GROUP_STEP_ONLY = "These are all the documents: answer the query from them."
+GROUP_STEP_FIRST = (
+    "More groups follow. Write your best answer to the query from these documents so far, citing "
+    "[n]. It will be revised as the next groups are read, so keep every fact, provision, date and "
+    "figure that may matter, with its citation."
+)
+GROUP_STEP_NEXT = (
+    "YOUR ANSWER SO FAR (from groups 1 to {previous}):\n<answer_so_far>\n{draft}\n</answer_so_far>\n\n"
+    "{more} Revise the answer with this group: add what these documents add, correct what they "
+    "contradict, and keep everything from the answer so far that still holds, with its citations. "
+    "Write out the whole revised answer, not just the changes."
+)
+GROUP_MORE = "More groups follow."
+GROUP_LAST = "This is the last group: give the final, complete answer."
+
 SUMMARY_RULES = (
     "Rules:\n"
     "1. Accuracy: copy every name exactly as the document writes it: parties, people, advocates, "

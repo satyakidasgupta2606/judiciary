@@ -19,8 +19,7 @@ const documentPath = (caseId: string, category: string, filename: string) =>
 // A long document can take the model a minute or two to summarise.
 const SUMMARY_TIMEOUT_MS = 900_000; // written up section by section: parts of up to ~10,000 tokens can take minutes
 
-/** read_model_id: the Read Pages model ("none": read no pages); left out, the server's first enabled one. */
-export type Chunking = { chunk_size_chars: number; chunk_overlap_chars: number; read_model_id?: string };
+export type Chunking = { chunk_size_chars: number; chunk_overlap_chars: number };
 
 export type UploadDocumentInput = {
   file: File;
@@ -47,13 +46,11 @@ export const foldersApi = {
 export const documentsApi = {
   list: (caseId: string, category: string, signal?: AbortSignal) =>
     api.get<DocumentPage>(`${casePath(caseId)}/documents?category=${encodeSegment(category)}`, { signal }),
-  upload: (caseId: string, category: string, input: UploadDocumentInput, chunking: Chunking) =>
+  /** Saves the PDF; nothing else runs (clean it with the scanner icon, then embed it). */
+  upload: (caseId: string, category: string, input: UploadDocumentInput) =>
     uploadFile<DocumentUpload>(`${casePath(caseId)}/documents`, input.file, {
       extraFields: {
         category,
-        chunk_size_chars: String(chunking.chunk_size_chars),
-        chunk_overlap_chars: String(chunking.chunk_overlap_chars),
-        ...(chunking.read_model_id ? { read_model_id: chunking.read_model_id } : {}),
         ...(input.filedBy?.names.length
           ? { filed_by_side: input.filedBy.side, filed_by: input.filedBy.names.join("\n") }
           : {}),
@@ -84,6 +81,13 @@ export const documentsApi = {
   open: (caseId: string, category: string, filename: string) =>
     openFile(documentPath(caseId, category, filename), filename),
   /** Embed (or re-embed) one stored document in a background job. */
+  /** The scanner icon: check the PDF's pages and clean those that need it (a background job). */
+  clean: (caseId: string, category: string, filename: string, readModelId: string | null) =>
+    api.post<Job>(
+      `${documentPath(caseId, category, filename)}/cleaning`,
+      readModelId ? { read_model_id: readModelId } : {},
+      { headers: { "Idempotency-Key": createIdempotencyKey() } },
+    ),
   embed: (caseId: string, category: string, filename: string, chunking: Chunking) =>
     api.post<Job>(`${documentPath(caseId, category, filename)}/embedding`, chunking, {
       headers: { "Idempotency-Key": createIdempotencyKey() },

@@ -44,4 +44,12 @@ class DocumentRepository(Repository):
             async for snapshot in query.stream():
                 await snapshot.reference.set({"embedding_status": "failed", "embedding_error": message}, merge=True)
                 count += 1
+        # Cleaning runs in the API process too: one left 'cleaning' is tried again from the
+        # scanner icon (the pages it read are kept).
+        query = self._collection().where(filter=build_eq_filter("cleaning_status", "cleaning"))
+        async for snapshot in query.stream():
+            await snapshot.reference.set(
+                {"cleaning_status": "not_done", "cleaning_error": config.INTERRUPTED_CLEANING_MESSAGE}, merge=True
+            )
+            count += 1
         return count

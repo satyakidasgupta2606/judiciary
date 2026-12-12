@@ -73,6 +73,11 @@ function useHearing(messages: CourtMessage[], sent: unknown[]) {
           material_chars: 90_000,
           sent_chars: null,
           summary_count: null,
+          document_source: null,
+          document_count: null,
+          group_count: null,
+          input_tokens: null,
+          cached_tokens: null,
           chunk_count: 12,
           search_type: "mmr",
           mmr_variety: 50,
@@ -126,6 +131,29 @@ describe("JoinPage", () => {
     const documents = screen.getByRole("region", { name: "Documents" });
     expect(await within(documents).findByText("RP Act.pdf")).toBeInTheDocument();
     expect(within(documents).getByRole("button", { name: "Open RP Act.pdf" })).toBeInTheDocument();
+  });
+
+  it("shows your name by Hearing, and the bench and advocates in green once they join", async () => {
+    server.use(
+      http.get(`${API}/join/${TOKEN}`, () =>
+        HttpResponse.json({ ...INFO, joined: ["Surya Kant", "Prashant Bhushan"] }),
+      ),
+      http.get(`${API}/join/${TOKEN}/messages`, () => HttpResponse.json([])),
+      http.get(`${API}/join/${TOKEN}/arguments`, () =>
+        HttpResponse.json({ items: [], ended_at: null, record_filename: null }),
+      ),
+      http.get(`${API}/join/${TOKEN}/folders`, () => HttpResponse.json([])),
+      http.get(`${API}/join/${TOKEN}/documents`, () => HttpResponse.json([])),
+    );
+    renderJoin();
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(await within(heading).findByText("Rakesh Dwivedi")).toBeInTheDocument();
+    expect(screen.getByText("Surya Kant (Lead)")).toHaveClass("text-success"); // joined
+    expect(screen.getByText("Joymalya Bagchi")).not.toHaveClass("text-success");
+    expect(screen.getByText("Prashant Bhushan")).toHaveClass("text-success");
+    expect(screen.getByText("Petitioner:")).toBeInTheDocument();
+    expect(screen.getByText("Respondent:")).toBeInTheDocument();
+    expect(screen.getByText("Joymalya Bagchi").closest("p")).toHaveClass("text-title-medium"); // bigger
   });
 
   it("asks in the shared conversation and shows the AI's answer", async () => {

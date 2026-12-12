@@ -145,10 +145,16 @@ READ_PAGES_TIMEOUT_SECONDS: float = 180.0
 READ_PAGES_ATTEMPTS: int = 2
 # The cleaned PDF (Documents -> Download -> Cleaned PDF): the text that is embedded and summarized,
 # one original page per page, built when first downloaded and kept until the text changes.
+INTERRUPTED_CLEANING_MESSAGE: str = (
+    "Cleaning stopped when the server restarted. Click the scanner icon again: the pages already read are kept."
+)
+NOT_CLEANED_MESSAGE: str = (
+    "'{filename}' isn't cleaned yet: click its scanner icon first. It is checked for scanned, handwritten "
+    "and garbled pages; embedding and summaries then use the cleaned copy (or the original, if none needed it)."
+)
+READ_PAGES_MIN_DRAWINGS: int = 20  # shapes on a page with almost no text: handwriting or outlined text
 READ_PAGES_NONE: str = "none"  # Chunking settings -> Read pages with: no model (the text layer as it is)
 CLEANED_PDF_MARGIN_MM: float = 18.0
-CLEANED_PDF_TITLE_PT: int = 15
-CLEANED_PDF_HEADING_PT: int = 11
 CLEANED_PDF_BODY_PT: int = 11
 CLEANED_PDF_NOTE_PT: int = 9
 # PDF annotation types that are notes written on a page (pen ink, typed notes, stamps): such a
@@ -422,6 +428,10 @@ CHUNK_SIZE_RANGE: tuple[int, int] = (50, 6000)  # characters; 6,000 is ~1,500 En
 CHUNK_SIZE_DEFAULT: int = 2000
 CHUNK_OVERLAP_RANGE: tuple[int, int] = (0, 2000)  # characters shared by neighbouring chunks
 CHUNK_OVERLAP_DEFAULT: int = 350  # about 1/6 of the default size
+# A piece shorter than this left on its own by the splitter (a heading line, a signature) is
+# joined to the chunk beside it instead (a quarter of the Chunk Size when that is smaller), and
+# Markdown dividers ("---") are dropped, so no chunk is a scrap that wastes a search slot.
+CHUNK_MIN_CHARS: int = 200
 RAG_MAX_CONTEXT_CHARS: int = 260_000  # ~65k tokens: room for the most chunks a user can pull
 NO_CONTEXT_TEXT: str = "No supporting documents were found in the selected categories."
 DUPLICATE_PROBE_CHARS: int = 200  # leading characters compared to drop duplicate passages
@@ -447,7 +457,20 @@ RERANK_FETCH_MAX_COUNT: int = 300  # ...and at most this many (cost: you pay per
 #   summaries: the same search, but only in the documents' saved summaries ("<file> - Summary.txt");
 #              documents without one aren't searched (the answer warns which).
 # (Automatic's "everything" sends whole documents, up to SEND_ALL_MAX_CHARS in all.)
-MATERIAL_MODES: tuple[str, ...] = ("auto", "search", "summaries")
+#   documents: no search, no embedding: every document of ONE folder is sent whole, as its cleaned
+#              text or its saved summary (DOCUMENT_SOURCES), in groups of up to
+#              DOCUMENTS_GROUP_CHARS; the model reads group after group and revises its answer
+#              each time (for broad questions such as "what are the chances of the petition").
+MATERIAL_MODES: tuple[str, ...] = ("auto", "search", "summaries", "documents")
+DOCUMENT_SOURCES: tuple[str, ...] = ("cleaned", "summaries")
+DOCUMENTS_GROUP_CHARS: int = 100_000  # about 25,000 tokens a call
+DOCUMENTS_OUTPUT_LIMIT_FALLBACK: int = (
+    20_000  # each call may write the model's whole output limit; this if none is recorded
+)
+DOCUMENTS_NOT_IN_COURT_MESSAGE: str = (
+    "Whole documents are read group by group only in Ask AI (it takes minutes); here the chunks were searched."
+)
+DOCUMENTS_MAX_GROUPS: int = 60  # 6,000,000 characters: a question past this is refused (cost and time)
 MATERIAL_MISSING_SUMMARIES_LISTED: int = 10  # documents named in "no saved summary" warnings
 MATERIAL_MODE_DEFAULT: str = "auto"
 SEND_ALL_UNDER_CHARS: int = 25_000
@@ -753,16 +776,17 @@ CHARGES_DOCUMENT_ID: str = "charges"
 # Summarize a document (the summarize icon on Documents and Court Proceedings): every document,
 # big or small, is written up section by section from its raw text (no retrieval). It is split at
 # paragraph breaks into parts of up to SUMMARY_PART_CHARS (~22,000 tokens; a short document is one
-# part), each part written up with its own budget of up to SUMMARY_PART_MAX_OUTPUT_TOKENS (capped
-# by the model's Output Token Limit), joined in order under headings with no combining step, and a
+# part), each part written up with the model's whole Output Token Limit (its pricing line in
+# Master; no cap of our own, so a dense part is never cut short), joined in order under headings
+# with no combining step, and a
 # short overview on top when there are several parts. Beyond SUMMARY_MAX_DOCUMENT_CHARS
 # (~1,000 pages) the rest is left out, and the summary says so.
 SUMMARY_PART_CHARS: int = 88_000
 SUMMARY_PART_OVERLAP_CHARS: int = 2_000
-SUMMARY_PART_MAX_OUTPUT_TOKENS: int = 10_000
+SUMMARY_OUTPUT_LIMIT_FALLBACK: int = 20_000  # only for a model with no Output Token Limit recorded
 SUMMARY_OVERVIEW_MAX_OUTPUT_TOKENS: int = 1_500
 SUMMARY_CONCURRENCY: int = 8  # parts written at once (a 110k-token petition: 5 parts, one wave)
-SUMMARY_TIMEOUT_SECONDS: float = 600.0  # one part's 10,000 tokens can take minutes on a slow model
+SUMMARY_TIMEOUT_SECONDS: float = 900.0  # a long part's write-up can take minutes on a slow model
 SUMMARY_MAX_DOCUMENT_CHARS: int = 4_000_000
 # The Prompt view of a summary: each model call's prompt, cut to this (the document text is the long part).
 SUMMARY_PROMPT_VIEW_MAX_CHARS: int = 100_000
