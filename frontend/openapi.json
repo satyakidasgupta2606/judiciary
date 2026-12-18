@@ -1,6 +1,48 @@
 {
   "components": {
     "schemas": {
+      "AiDraft": {
+        "description": "Text the AI drafted for you to check and edit before you send or save it.",
+        "properties": {
+          "model_label": {
+            "title": "Model Label",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CourtSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "model_label",
+          "sources"
+        ],
+        "title": "AiDraft",
+        "type": "object"
+      },
+      "AiDraftCreate": {
+        "properties": {
+          "model_id": {
+            "description": "The chat model that drafts",
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "AiDraftCreate",
+        "type": "object"
+      },
       "AmountRangeRead": {
         "properties": {
           "default": {
@@ -153,6 +195,324 @@
           "joined_at"
         ],
         "title": "Attendee",
+        "type": "object"
+      },
+      "BenchAiQuestionCreate": {
+        "properties": {
+          "id": {
+            "description": "Made by the sender's browser; sending again with it changes nothing",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model_id": {
+            "description": "The chat model the AI judge uses",
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "to_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An advocate; None: all counsel",
+            "title": "To Name"
+          }
+        },
+        "required": [
+          "id",
+          "model_id"
+        ],
+        "title": "BenchAiQuestionCreate",
+        "type": "object"
+      },
+      "BenchAiReplyCreate": {
+        "properties": {
+          "id": {
+            "description": "Made by the sender's browser; sending again with it changes nothing",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model_id": {
+            "description": "The chat model that answers for you",
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "model_id"
+        ],
+        "title": "BenchAiReplyCreate",
+        "type": "object"
+      },
+      "BenchItem": {
+        "description": "A question or comment from the bench (kind \"question\"), or an advocate's reply to one.\npane: \"human\" for a judge's own words, \"ai\" for the AI judge's.",
+        "properties": {
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
+          "author_side": {
+            "enum": [
+              "bench",
+              "petitioner",
+              "respondent"
+            ],
+            "title": "Author Side",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "has_prompt": {
+            "default": false,
+            "description": "The AI judge's prompt and passages were kept",
+            "title": "Has Prompt",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_ai": {
+            "default": false,
+            "title": "Is Ai",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "question",
+              "reply"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Label"
+          },
+          "pane": {
+            "enum": [
+              "human",
+              "ai"
+            ],
+            "title": "Pane",
+            "type": "string"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The question a reply answers",
+            "title": "Question Id"
+          },
+          "replying": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenchTurn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A question's reply turn, while someone holds it"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CourtSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "default": "made",
+            "enum": [
+              "writing",
+              "made",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A question for one advocate; None: for all counsel",
+            "title": "To Name"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "pane",
+          "author_name",
+          "author_side",
+          "text",
+          "created_at",
+          "is_ai",
+          "model_label",
+          "status",
+          "error",
+          "sources",
+          "to_name",
+          "question_id",
+          "replying",
+          "has_prompt"
+        ],
+        "title": "BenchItem",
+        "type": "object"
+      },
+      "BenchQuestionCreate": {
+        "properties": {
+          "id": {
+            "description": "Made by the sender's browser; sending again with it changes nothing",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "to_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An advocate; None: all counsel",
+            "title": "To Name"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "BenchQuestionCreate",
+        "type": "object"
+      },
+      "BenchReplyCreate": {
+        "properties": {
+          "id": {
+            "description": "Made by the sender's browser; sending again with it changes nothing",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "BenchReplyCreate",
+        "type": "object"
+      },
+      "BenchThread": {
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BenchItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "ended_at"
+        ],
+        "title": "BenchThread",
+        "type": "object"
+      },
+      "BenchTurn": {
+        "description": "Who is replying to a question now (one at a time); others wait until it ends.",
+        "properties": {
+          "ends_at": {
+            "description": "When the turn ends by itself if no reply is sent",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "started_at",
+          "ends_at"
+        ],
+        "title": "BenchTurn",
         "type": "object"
       },
       "Body_add_argument_api_v1_join__token__arguments_post": {
@@ -899,8 +1259,30 @@
         "title": "CostRead",
         "type": "object"
       },
+      "CourtAiArgumentCreate": {
+        "properties": {
+          "id": {
+            "description": "Made by the sender's browser; sending again with it changes nothing",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model_id": {
+            "description": "The chat model that argues (an enabled chat model)",
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "model_id"
+        ],
+        "title": "CourtAiArgumentCreate",
+        "type": "object"
+      },
       "CourtArgument": {
-        "description": "One argument or observation recorded in the hearing (dictated or typed).",
+        "description": "One argument or observation recorded in the hearing (dictated, typed, or made by the AI\nfor the person who pressed AI).",
         "properties": {
           "author_name": {
             "title": "Author Name",
@@ -919,14 +1301,69 @@
             "title": "Created At",
             "type": "string"
           },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
           "has_audio": {
             "default": false,
             "description": "A recording was saved with it (dictated)",
             "title": "Has Audio",
             "type": "boolean"
           },
+          "has_prompt": {
+            "default": false,
+            "description": "Its prompt and passages were kept (AI arguments made since Dec 15, 2026)",
+            "title": "Has Prompt",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
+            "type": "string"
+          },
+          "is_ai": {
+            "default": false,
+            "description": "Made by the AI on this person's behalf (the AI button)",
+            "title": "Is Ai",
+            "type": "boolean"
+          },
+          "model_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model that argued (AI arguments)",
+            "title": "Model Label"
+          },
+          "sources": {
+            "default": [],
+            "description": "The documents an AI argument cites, by number",
+            "items": {
+              "$ref": "#/components/schemas/CourtSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "default": "made",
+            "description": "arguing: the AI is still writing it; failed: see error",
+            "enum": [
+              "arguing",
+              "made",
+              "failed"
+            ],
+            "title": "Status",
             "type": "string"
           },
           "text": {
@@ -940,7 +1377,13 @@
           "author_side",
           "text",
           "created_at",
-          "has_audio"
+          "has_audio",
+          "is_ai",
+          "status",
+          "model_label",
+          "error",
+          "sources",
+          "has_prompt"
         ],
         "title": "CourtArgument",
         "type": "object"
@@ -1150,6 +1593,17 @@
             ],
             "title": "Ended At"
           },
+          "floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Floor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The advocate the Lead Judge has called on"
+          },
           "hearing": {
             "$ref": "#/components/schemas/HearingRead"
           },
@@ -1241,6 +1695,7 @@
           "record_filename",
           "my_judge_ids",
           "attendance",
+          "floor",
           "live_dictation_model_label",
           "retrieval"
         ],
@@ -1878,6 +2333,109 @@
         "title": "FiledByUpdate",
         "type": "object"
       },
+      "Floor": {
+        "properties": {
+          "called_at": {
+            "title": "Called At",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When their time is up (UTC); None: no limit",
+            "title": "Ends At"
+          },
+          "name": {
+            "description": "The advocate the bench has called on",
+            "title": "Name",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "bench",
+              "petitioner",
+              "respondent"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "time_limit_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The time given in all (None: no limit)",
+            "title": "Time Limit Minutes"
+          }
+        },
+        "required": [
+          "name",
+          "side",
+          "called_at",
+          "time_limit_minutes",
+          "ends_at"
+        ],
+        "title": "Floor",
+        "type": "object"
+      },
+      "FloorCreate": {
+        "description": "The Lead Judge calls on an advocate (clicking their name): their own page highlights it.",
+        "properties": {
+          "add_minutes": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "More time for the advocate already called on (keeps the call; ignores time_limit_minutes)",
+            "title": "Add Minutes"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The advocate called on; None: nobody (the call is over)",
+            "title": "Name"
+          },
+          "time_limit_minutes": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long they have, from now; None: no limit",
+            "title": "Time Limit Minutes"
+          }
+        },
+        "title": "FloorCreate",
+        "type": "object"
+      },
       "FolderCreate": {
         "properties": {
           "name": {
@@ -2465,6 +3023,14 @@
       "JoinInfo": {
         "description": "The hearing page for its bench and advocates (signed in; recognised by email).",
         "properties": {
+          "attendance": {
+            "description": "Who joined, and when",
+            "items": {
+              "$ref": "#/components/schemas/Attendee"
+            },
+            "title": "Attendance",
+            "type": "array"
+          },
           "bench": {
             "description": "The judges on the bench, Lead Judge first",
             "items": {
@@ -2513,6 +3079,17 @@
             ],
             "title": "Ended At"
           },
+          "floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Floor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The advocate the Lead Judge has called on"
+          },
           "hearing_date": {
             "title": "Hearing Date",
             "type": "string"
@@ -2560,6 +3137,10 @@
             "title": "Respondent Advocates",
             "type": "array"
           },
+          "retrieval": {
+            "$ref": "#/components/schemas/RetrievalSettingsRead",
+            "description": "Your Retrieval settings: the AI answers your questions with them"
+          },
           "start_time": {
             "title": "Start Time",
             "type": "string"
@@ -2578,9 +3159,12 @@
           "petitioner_advocates",
           "respondent_advocates",
           "joined",
+          "attendance",
+          "floor",
           "ended_at",
           "me",
-          "live_dictation_model_label"
+          "live_dictation_model_label",
+          "retrieval"
         ],
         "title": "JoinInfo",
         "type": "object"
@@ -4644,6 +5228,21 @@
         "title": "SourceRead",
         "type": "object"
       },
+      "SpeakingUpdate": {
+        "properties": {
+          "text": {
+            "description": "Your words so far; empty: you stopped",
+            "maxLength": 20000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SpeakingUpdate",
+        "type": "object"
+      },
       "StateCreate": {
         "description": "Master -> States: a state or union territory offered for an advocate's address.",
         "properties": {
@@ -4686,6 +5285,18 @@
             "minLength": 1,
             "title": "Model Id",
             "type": "string"
+          },
+          "thinking_level": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Level"
           }
         },
         "required": [
@@ -8258,6 +8869,71 @@
         ]
       }
     },
+    "/api/v1/court-room/hearings/{hearing_id}/floor": {
+      "put": {
+        "operationId": "call_on_api_v1_court_room_hearings__hearing_id__floor_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hearing_id",
+            "required": true,
+            "schema": {
+              "title": "Hearing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FloorCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Floor"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Call On Api V1 Court Room Hearings  Hearing Id  Floor Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The Lead Judge calls on an advocate (their page highlights their name); no name ends it",
+        "tags": [
+          "court-room"
+        ]
+      }
+    },
     "/api/v1/court-room/hearings/{hearing_id}/retrieval": {
       "put": {
         "operationId": "save_retrieval_api_v1_court_room_hearings__hearing_id__retrieval_put",
@@ -8309,7 +8985,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "The Lead Judge sets the retrieval settings the hearing's AI answers everyone with",
+        "summary": "The Lead Judge's own retrieval settings: the AI answers the Lead Judge's questions with them",
         "tags": [
           "court-room"
         ]
@@ -8672,6 +9348,66 @@
         ]
       }
     },
+    "/api/v1/join/{token}/arguments/ai": {
+      "post": {
+        "operationId": "argue_api_v1_join__token__arguments_ai_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourtAiArgumentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourtArguments"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The AI makes your next submission (your side, or the bench's questions), charged to the Lead Judge",
+        "tags": [
+          "join"
+        ]
+      }
+    },
     "/api/v1/join/{token}/arguments/{argument_id}/audio": {
       "get": {
         "operationId": "get_argument_audio_api_v1_join__token__arguments__argument_id__audio_get",
@@ -8719,6 +9455,735 @@
           }
         ],
         "summary": "Play an argument's recording",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/arguments/{argument_id}/passages": {
+      "get": {
+        "operationId": "get_argument_passages_api_v1_join__token__arguments__argument_id__passages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "argument_id",
+            "required": true,
+            "schema": {
+              "title": "Argument Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnPassagesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Every passage the search found for an AI argument (the one who pressed AI, and the Lead Judge)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/arguments/{argument_id}/prompt": {
+      "get": {
+        "operationId": "get_argument_prompt_api_v1_join__token__arguments__argument_id__prompt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "argument_id",
+            "required": true,
+            "schema": {
+              "title": "Argument Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnPromptRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The prompt an AI argument was made with (the one who pressed AI, and the Lead Judge)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/bench": {
+      "get": {
+        "operationId": "get_bench_api_v1_join__token__bench_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchThread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The bench's questions and the replies, oldest first",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/bench/questions": {
+      "post": {
+        "operationId": "ask_bench_question_api_v1_join__token__bench_questions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchQuestionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchThread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "A judge's question or comment (Human judges)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/bench/questions/ai": {
+      "post": {
+        "operationId": "ask_ai_bench_question_api_v1_join__token__bench_questions_ai_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchAiQuestionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchThread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The AI judge puts a question (AI judge window), charged to the Lead Judge",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/bench/questions/{question_id}/replies": {
+      "post": {
+        "operationId": "reply_to_bench_api_v1_join__token__bench_questions__question_id__replies_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchReplyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchThread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send your reply (while you hold the turn)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/bench/questions/{question_id}/replies/ai": {
+      "post": {
+        "operationId": "ai_reply_to_bench_api_v1_join__token__bench_questions__question_id__replies_ai_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchAiReplyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchThread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "AI: the AI answers the question for you at once (takes and frees your turn), charged to the Lead Judge",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/bench/questions/{question_id}/replies/draft": {
+      "post": {
+        "operationId": "draft_bench_reply_api_v1_join__token__bench_questions__question_id__replies_draft_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiDraftCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "AI drafts your reply for you to edit (while you hold the turn), charged to the Lead Judge",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/bench/questions/{question_id}/turn": {
+      "delete": {
+        "operationId": "give_up_reply_turn_api_v1_join__token__bench_questions__question_id__turn_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchThread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Give up your turn to reply",
+        "tags": [
+          "join"
+        ]
+      },
+      "post": {
+        "operationId": "take_reply_turn_api_v1_join__token__bench_questions__question_id__turn_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchThread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reply: take the turn to reply (one advocate at a time)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/bench/{item_id}/passages": {
+      "get": {
+        "operationId": "get_bench_passages_api_v1_join__token__bench__item_id__passages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnPassagesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Every passage the AI judge's search found for a question (everyone in the hearing)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/bench/{item_id}/prompt": {
+      "get": {
+        "operationId": "get_bench_prompt_api_v1_join__token__bench__item_id__prompt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnPromptRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The prompt an AI judge question was made with (everyone in the hearing)",
         "tags": [
           "join"
         ]
@@ -8845,6 +10310,53 @@
           }
         ],
         "summary": "Open one of the case's documents",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/events": {
+      "get": {
+        "description": "One Server-Sent Events stream per open hearing page: who you are is checked once here,\nthen each change is pushed to everyone (no polling, no reads per refresh).",
+        "operationId": "hearing_events_api_v1_join__token__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Push: the hearing's changes as they happen (messages, arguments, who joined, ended)",
         "tags": [
           "join"
         ]
@@ -9011,6 +10523,179 @@
           }
         ],
         "summary": "Ask in the hearing's conversation; the AI answers (charged to the Lead Judge)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/order/draft": {
+      "post": {
+        "operationId": "draft_order_api_v1_join__token__order_draft_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiDraftCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "AI drafts today's order for a judge to edit and save, charged to the Lead Judge",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/retrieval": {
+      "put": {
+        "operationId": "save_my_retrieval_api_v1_join__token__retrieval_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetrievalSettingsCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetrievalSettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your own retrieval settings: the AI answers your questions in this hearing with them",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/speaking": {
+      "put": {
+        "operationId": "update_speaking_api_v1_join__token__speaking_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeakingUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your words as you dictate an argument, shown live to everyone else (empty: you stopped)",
         "tags": [
           "join"
         ]

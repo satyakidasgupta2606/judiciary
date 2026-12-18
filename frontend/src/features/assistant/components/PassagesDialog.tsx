@@ -26,18 +26,56 @@ function describeSearch(data: TurnPassages): string {
   return `${found} found${where} by ${search}${ranked}; ${formatNumber(sent)} sent to the model.`;
 }
 
-type PassagesDialogProps = { caseId: string; turnId: string | null; onClose: () => void };
+/** Where the passages come from: an Ask AI answer, or an AI argument in a hearing. */
+export type PassagesSource = {
+  queryKey: readonly unknown[];
+  load: (signal: AbortSignal) => Promise<TurnPassages>;
+};
 
 /** Ask AI -> Passages: every passage the search found for one answer, in search order,
  *  with its similarity, MMR pick and rank score, and its [n] if it was sent. */
-export function PassagesDialog({ caseId, turnId, onClose }: PassagesDialogProps) {
+export function PassagesDialog({
+  caseId,
+  turnId,
+  onClose,
+}: {
+  caseId: string;
+  turnId: string | null;
+  onClose: () => void;
+}) {
+  const getFolderLabel = useFolderLabel(caseId);
+  return (
+    <PassagesSourceDialog
+      source={
+        turnId === null
+          ? null
+          : {
+              queryKey: ["turns", caseId, turnId, "passages"],
+              load: (signal) => turnsApi.getPassages(caseId, turnId, signal),
+            }
+      }
+      getFolderLabel={getFolderLabel}
+      onClose={onClose}
+    />
+  );
+}
+
+/** Every passage the search found, with its scores; open while `source` is set. */
+export function PassagesSourceDialog({
+  source,
+  getFolderLabel,
+  onClose,
+}: {
+  source: PassagesSource | null;
+  getFolderLabel: (name: string) => string;
+  onClose: () => void;
+}) {
   const passages = useQuery({
-    queryKey: ["turns", caseId, turnId, "passages"],
-    queryFn: ({ signal }) => turnsApi.getPassages(caseId, turnId ?? "", signal),
-    enabled: turnId !== null,
+    queryKey: source?.queryKey ?? ["passages", "none"],
+    queryFn: ({ signal }) => (source ? source.load(signal) : Promise.reject(new Error("No passages"))),
+    enabled: source !== null,
     staleTime: Infinity, // a past search never changes
   });
-  const getFolderLabel = useFolderLabel(caseId);
   const [isSentOnly, setIsSentOnly] = useState(false);
   const [openPosition, setOpenPosition] = useState<number | null>(null);
   const data = passages.data;
@@ -48,7 +86,7 @@ export function PassagesDialog({ caseId, turnId, onClose }: PassagesDialogProps)
 
   return (
     <Dialog
-      isOpen={turnId !== null}
+      isOpen={source !== null}
       onClose={() => {
         setOpenPosition(null);
         onClose();

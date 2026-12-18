@@ -27,6 +27,34 @@ class Attendee(ReadModel):
     joined_at: str
 
 
+class FloorCreate(BaseModel):
+    """The Lead Judge calls on an advocate (clicking their name): their own page highlights it."""
+
+    name: str | None = Field(
+        default=None, max_length=200, description="The advocate called on; None: nobody (the call is over)"
+    )
+    time_limit_minutes: int | None = Field(
+        default=None,
+        ge=1,
+        le=config.FLOOR_TIME_LIMIT_MAX_MINUTES,
+        description="How long they have, from now; None: no limit",
+    )
+    add_minutes: int | None = Field(
+        default=None,
+        ge=1,
+        le=config.FLOOR_TIME_LIMIT_MAX_MINUTES,
+        description="More time for the advocate already called on (keeps the call; ignores time_limit_minutes)",
+    )
+
+
+class Floor(ReadModel):
+    name: str = Field(description="The advocate the bench has called on")
+    side: Side
+    called_at: str
+    time_limit_minutes: int | None = Field(default=None, description="The time given in all (None: no limit)")
+    ends_at: str | None = Field(default=None, description="When their time is up (UTC); None: no limit")
+
+
 class CourtRoomHearing(ReadModel):
     """One hearing as the Lead Judge sees it in court."""
 
@@ -43,6 +71,7 @@ class CourtRoomHearing(ReadModel):
     record_filename: str | None = None
     my_judge_ids: list[str] = Field(description="The bench judges who are you (their Master -> Judges email is yours)")
     attendance: list[Attendee] = Field(description="Advocates who have joined, in the order they joined")
+    floor: Floor | None = Field(default=None, description="The advocate the Lead Judge has called on")
     live_dictation_model_label: str | None = Field(
         default=None, description="The enabled Live Transcribe model (Dictate with it, charged to the Lead Judge)"
     )
@@ -74,10 +103,16 @@ class JoinInfo(ReadModel):
     petitioner_advocates: list[str]
     respondent_advocates: list[str]
     joined: list[str] = Field(description="Names already joined")
+    attendance: list[Attendee] = Field(default_factory=list, description="Who joined, and when")
+    floor: Floor | None = Field(default=None, description="The advocate the Lead Judge has called on")
     ended_at: str | None = None
     me: Participant = Field(description="You, as recognised by your sign-in email")
     live_dictation_model_label: str | None = Field(
         default=None, description="The enabled Live Transcribe model (Dictate with it, charged to the Lead Judge)"
+    )
+    retrieval: RetrievalSettingsRead = Field(
+        default_factory=RetrievalSettingsRead,
+        description="Your Retrieval settings: the AI answers your questions with them",
     )
 
 
@@ -106,7 +141,8 @@ class CourtMessage(ReadModel):
 
 
 class CourtArgument(ReadModel):
-    """One argument or observation recorded in the hearing (dictated or typed)."""
+    """One argument or observation recorded in the hearing (dictated, typed, or made by the AI
+    for the person who pressed AI)."""
 
     id: str
     author_name: str
@@ -114,6 +150,16 @@ class CourtArgument(ReadModel):
     text: str
     created_at: str
     has_audio: bool = Field(default=False, description="A recording was saved with it (dictated)")
+    is_ai: bool = Field(default=False, description="Made by the AI on this person's behalf (the AI button)")
+    status: Literal["arguing", "made", "failed"] = Field(
+        default="made", description="arguing: the AI is still writing it; failed: see error"
+    )
+    model_label: str | None = Field(default=None, description="The model that argued (AI arguments)")
+    error: str | None = None
+    sources: list[CourtSource] = Field(default=[], description="The documents an AI argument cites, by number")
+    has_prompt: bool = Field(
+        default=False, description="Its prompt and passages were kept (AI arguments made since Dec 15, 2026)"
+    )
 
 
 class CourtArguments(ReadModel):
@@ -129,6 +175,84 @@ class CourtArgumentCreate(BaseModel):
 
     id: uuid.UUID = Field(description="Made by the sender's browser; sending again with it changes nothing")
     text: str = Field(min_length=1, max_length=config.ARGUMENT_MAX_CHARS)
+
+
+class BenchTurn(ReadModel):
+    """Who is replying to a question now (one at a time); others wait until it ends."""
+
+    name: str
+    started_at: str
+    ends_at: str = Field(description="When the turn ends by itself if no reply is sent")
+
+
+class BenchItem(ReadModel):
+    """A question or comment from the bench (kind "question"), or an advocate's reply to one.
+    pane: "human" for a judge's own words, "ai" for the AI judge's."""
+
+    id: str
+    kind: Literal["question", "reply"]
+    pane: Literal["human", "ai"]
+    author_name: str
+    author_side: Side
+    text: str
+    created_at: str
+    is_ai: bool = False
+    model_label: str | None = None
+    status: Literal["writing", "made", "failed"] = "made"
+    error: str | None = None
+    sources: list[CourtSource] = Field(default_factory=list)
+    to_name: str | None = Field(default=None, description="A question for one advocate; None: for all counsel")
+    question_id: str | None = Field(default=None, description="The question a reply answers")
+    replying: BenchTurn | None = Field(default=None, description="A question's reply turn, while someone holds it")
+    has_prompt: bool = Field(default=False, description="The AI judge's prompt and passages were kept")
+
+
+class BenchThread(ReadModel):
+    items: list[BenchItem]
+    ended_at: str | None = None
+
+
+class BenchQuestionCreate(BaseModel):
+    id: uuid.UUID = Field(description="Made by the sender's browser; sending again with it changes nothing")
+    text: str = Field(min_length=1, max_length=config.BENCH_TEXT_MAX_CHARS)
+    to_name: str | None = Field(default=None, max_length=200, description="An advocate; None: all counsel")
+
+
+class BenchAiQuestionCreate(BaseModel):
+    id: uuid.UUID = Field(description="Made by the sender's browser; sending again with it changes nothing")
+    model_id: str = Field(min_length=1, description="The chat model the AI judge uses")
+    to_name: str | None = Field(default=None, max_length=200, description="An advocate; None: all counsel")
+
+
+class BenchAiReplyCreate(BaseModel):
+    id: uuid.UUID = Field(description="Made by the sender's browser; sending again with it changes nothing")
+    model_id: str = Field(min_length=1, description="The chat model that answers for you")
+
+
+class BenchReplyCreate(BaseModel):
+    id: uuid.UUID = Field(description="Made by the sender's browser; sending again with it changes nothing")
+    text: str = Field(min_length=1, max_length=config.BENCH_TEXT_MAX_CHARS)
+
+
+class SpeakingUpdate(BaseModel):
+    text: str = Field(max_length=config.ARGUMENT_MAX_CHARS, description="Your words so far; empty: you stopped")
+
+
+class AiDraftCreate(BaseModel):
+    model_id: str = Field(min_length=1, description="The chat model that drafts")
+
+
+class AiDraft(ReadModel):
+    """Text the AI drafted for you to check and edit before you send or save it."""
+
+    text: str
+    model_label: str
+    sources: list[CourtSource] = Field(default_factory=list)
+
+
+class CourtAiArgumentCreate(BaseModel):
+    id: uuid.UUID = Field(description="Made by the sender's browser; sending again with it changes nothing")
+    model_id: str = Field(min_length=1, description="The chat model that argues (an enabled chat model)")
 
 
 class CourtMessageCreate(BaseModel):

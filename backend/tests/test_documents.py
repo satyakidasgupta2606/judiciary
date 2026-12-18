@@ -341,6 +341,23 @@ async def test_documents_left_embedding_by_a_restart_are_marked_failed_at_startu
     assert services.db.docs["documents/c__acts__a.pdf"]["embedding_error"].startswith("The server restarted")
 
 
+async def test_the_server_starts_even_when_firestore_refuses_the_startup_reset(
+    services: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from google.api_core.exceptions import ResourceExhausted
+
+    from app.main import create_app
+    from app.repositories.documents import DocumentRepository
+
+    async def quota_used_up(self: Any, message: str) -> int:
+        raise ResourceExhausted("Quota exceeded.")
+
+    monkeypatch.setattr(DocumentRepository, "fail_unfinished_embeddings", quota_used_up)
+    app = create_app(services=services)
+    async with app.router.lifespan_context(app):  # starts; the reset waits for the next start
+        pass
+
+
 async def test_documents_show_their_character_count(client: AsyncClient, case: dict[str, Any], services: Any) -> None:
     """Kept when embedded; counted once for documents embedded before it was kept."""
     lines = ["Representation of the People Act 1950.", "Section 21: revision of electoral rolls."]

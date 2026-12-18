@@ -320,8 +320,11 @@ describe("SummaryDialog", () => {
     // Summarize again: a fresh summary is written (and charged).
     await userEvent.click(screen.getByRole("button", { name: "Summarize again" }));
     await expect.poll(() => summaryCalls).toBe(2);
-    // Only the model goes with the request: no Max Token, no length choice.
-    expect(sent).toEqual({ filename: "Aadhaar Act, 2016.pdf", body: { model_id: "gemini-2.5-flash-lite" } });
+    // The model and Thinking for summary (Low until chosen): no Max Token, no length choice.
+    expect(sent).toEqual({
+      filename: "Aadhaar Act, 2016.pdf",
+      body: { model_id: "gemini-2.5-flash-lite", thinking_level: "Low" },
+    });
   });
 
   it("shows a saved summary under its document when its Summary button is clicked", async () => {

@@ -6,6 +6,7 @@ import { DocumentList } from "@/features/documents/components/DocumentList";
 import { UploadForm } from "@/features/documents/components/UploadForm";
 import { ChunkingSettingsPanel } from "@/features/preferences/components/ChunkingSettings";
 import { AudioRecorder } from "./AudioRecorder";
+import { DocumentsPromptNote } from "@/features/documents/components/DocumentsPromptNote";
 
 export function ProceedingsPage() {
   const legalCase = useActiveCase();
@@ -40,6 +41,7 @@ export function ProceedingsPage() {
           </>
         )}
       />
+      <DocumentsPromptNote />
     </div>
   );
 }

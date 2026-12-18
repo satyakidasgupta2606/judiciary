@@ -9,6 +9,7 @@ import { CaseLayout } from "@/features/cases/components/CaseLayout";
 import { CasesPage } from "@/features/cases/components/CasesPage";
 import { NewCasePage } from "@/features/cases/components/NewCasePage";
 import { AppShell } from "@/features/layout/components/AppShell";
+import { PreferencesProvider } from "@/features/preferences/components/PreferencesProvider";
 
 // Case sections load on demand (keeps the first load small).
 const router = createBrowserRouter([
@@ -22,7 +23,9 @@ const router = createBrowserRouter([
       return {
         Component: () => (
           <RequireAuth>
-            <JoinPage />
+            <PreferencesProvider>
+              <JoinPage />
+            </PreferencesProvider>
           </RequireAuth>
         ),
       };

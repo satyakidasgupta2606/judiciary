@@ -7,16 +7,34 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Path, Query, UploadFile, WebSocket
+from fastapi import APIRouter, File, Form, Path, Query, Request, UploadFile, WebSocket
 from fastapi.responses import StreamingResponse
 
 from app import config
 from app.core.errors import AppError
 from app.core.rate_limit import RateLimiter
 from app.deps import AppServices, SignedInUser
-from app.schemas.court_room import CourtArgumentCreate, CourtArguments, CourtMessage, CourtMessageCreate, JoinInfo
+from app.schemas.chat import RetrievalSettingsCreate, RetrievalSettingsRead, TurnPassagesRead, TurnPromptRead
+from app.schemas.court_room import (
+    AiDraft,
+    AiDraftCreate,
+    BenchAiQuestionCreate,
+    BenchAiReplyCreate,
+    BenchQuestionCreate,
+    BenchReplyCreate,
+    BenchThread,
+    CourtAiArgumentCreate,
+    CourtArgumentCreate,
+    CourtArguments,
+    CourtMessage,
+    CourtMessageCreate,
+    JoinInfo,
+    SpeakingUpdate,
+)
 from app.schemas.documents import DocumentRead, FolderRead
+from app.services.bench import BenchService
 from app.services.court_room import CourtRoomService
+from app.services.hearing_events import hearing_hub
 from app.services.live_dictation import LiveDictation
 from app.services.transcription import get_base_content_type
 
@@ -37,6 +55,18 @@ async def get_join_info(token: JoinToken, services: AppServices, user: SignedInU
 async def join_hearing(token: JoinToken, services: AppServices, user: SignedInUser) -> JoinInfo:
     join_rate_limiter.check(user.id)
     return await CourtRoomService(services).join(token, user)
+
+
+@router.put(
+    "/{token}/retrieval",
+    response_model=RetrievalSettingsRead,
+    summary="Your own retrieval settings: the AI answers your questions in this hearing with them",
+)
+async def save_my_retrieval(
+    token: JoinToken, body: RetrievalSettingsCreate, services: AppServices, user: SignedInUser
+) -> RetrievalSettingsRead:
+    join_rate_limiter.check(user.id)
+    return await CourtRoomService(services).save_my_retrieval(token, user, body)
 
 
 @router.get("/{token}/folders", response_model=list[FolderRead], summary="The case's document folders")
@@ -69,6 +99,40 @@ async def download_document(
 @router.get("/{token}/arguments", response_model=CourtArguments, summary="Arguments recorded in the hearing")
 async def list_arguments(token: JoinToken, services: AppServices, user: SignedInUser) -> CourtArguments:
     return await CourtRoomService(services).list_arguments(token, user)
+
+
+@router.get(
+    "/{token}/arguments/{argument_id}/prompt",
+    response_model=TurnPromptRead,
+    summary="The prompt an AI argument was made with (the one who pressed AI, and the Lead Judge)",
+)
+async def get_argument_prompt(
+    token: JoinToken, argument_id: str, services: AppServices, user: SignedInUser
+) -> TurnPromptRead:
+    return await CourtRoomService(services).argument_prompt(token, user, argument_id)
+
+
+@router.get(
+    "/{token}/arguments/{argument_id}/passages",
+    response_model=TurnPassagesRead,
+    summary="Every passage the search found for an AI argument (the one who pressed AI, and the Lead Judge)",
+)
+async def get_argument_passages(
+    token: JoinToken, argument_id: str, services: AppServices, user: SignedInUser
+) -> TurnPassagesRead:
+    return await CourtRoomService(services).argument_passages(token, user, argument_id)
+
+
+@router.post(
+    "/{token}/arguments/ai",
+    response_model=CourtArguments,
+    summary="The AI makes your next submission (your side, or the bench's questions), charged to the Lead Judge",
+)
+async def argue(
+    token: JoinToken, body: CourtAiArgumentCreate, services: AppServices, user: SignedInUser
+) -> CourtArguments:
+    join_rate_limiter.check(user.id)
+    return await CourtRoomService(services).argue(token, user, body)
 
 
 @router.post(
@@ -112,6 +176,25 @@ async def get_argument_audio(
     return StreamingResponse(stream, media_type=media_type, headers={"Cache-Control": "private, no-store"})
 
 
+@router.get(
+    "/{token}/events",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}}},
+    summary="Push: the hearing's changes as they happen (messages, arguments, who joined, ended)",
+)
+async def hearing_events(
+    token: JoinToken, request: Request, services: AppServices, user: SignedInUser
+) -> StreamingResponse:
+    """One Server-Sent Events stream per open hearing page: who you are is checked once here,
+    then each change is pushed to everyone (no polling, no reads per refresh)."""
+    hearing_id = await CourtRoomService(services).hearing_events(token, user)
+    return StreamingResponse(
+        hearing_hub.listen(hearing_id, request.is_disconnected),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
 @router.get("/{token}/messages", response_model=list[CourtMessage], summary="The hearing's conversation, oldest first")
 async def list_messages(token: JoinToken, services: AppServices, user: SignedInUser) -> list[CourtMessage]:
     return await CourtRoomService(services).list_messages(token, user)
@@ -134,3 +217,128 @@ async def live_dictation(websocket: WebSocket, token: str) -> None:
         await websocket.close(code=1008)
         return
     await LiveDictation(websocket.app.state.services, websocket, token).run()
+
+
+# ---- the bench's questions and the advocates' replies (BenchService) --------------------------
+
+
+@router.get("/{token}/bench", response_model=BenchThread, summary="The bench's questions and the replies, oldest first")
+async def get_bench(token: JoinToken, services: AppServices, user: SignedInUser) -> BenchThread:
+    return await BenchService(services).thread(token, user)
+
+
+@router.get(
+    "/{token}/bench/{item_id}/prompt",
+    response_model=TurnPromptRead,
+    summary="The prompt an AI judge question was made with (everyone in the hearing)",
+)
+async def get_bench_prompt(token: JoinToken, item_id: str, services: AppServices, user: SignedInUser) -> TurnPromptRead:
+    return TurnPromptRead.model_validate(await BenchService(services).ai_material(token, user, item_id, "prompt"))
+
+
+@router.get(
+    "/{token}/bench/{item_id}/passages",
+    response_model=TurnPassagesRead,
+    summary="Every passage the AI judge's search found for a question (everyone in the hearing)",
+)
+async def get_bench_passages(
+    token: JoinToken, item_id: str, services: AppServices, user: SignedInUser
+) -> TurnPassagesRead:
+    return TurnPassagesRead.model_validate(await BenchService(services).ai_material(token, user, item_id, "passages"))
+
+
+@router.post(
+    "/{token}/bench/questions", response_model=BenchThread, summary="A judge's question or comment (Human judges)"
+)
+async def ask_bench_question(
+    token: JoinToken, body: BenchQuestionCreate, services: AppServices, user: SignedInUser
+) -> BenchThread:
+    join_rate_limiter.check(user.id)
+    return await BenchService(services).ask(token, user, body)
+
+
+@router.post(
+    "/{token}/bench/questions/ai",
+    response_model=BenchThread,
+    summary="The AI judge puts a question (AI judge window), charged to the Lead Judge",
+)
+async def ask_ai_bench_question(
+    token: JoinToken, body: BenchAiQuestionCreate, services: AppServices, user: SignedInUser
+) -> BenchThread:
+    join_rate_limiter.check(user.id)
+    return await BenchService(services).ask_ai(token, user, body)
+
+
+@router.post(
+    "/{token}/bench/questions/{question_id}/turn",
+    response_model=BenchThread,
+    summary="Reply: take the turn to reply (one advocate at a time)",
+)
+async def take_reply_turn(token: JoinToken, question_id: str, services: AppServices, user: SignedInUser) -> BenchThread:
+    join_rate_limiter.check(user.id)
+    return await BenchService(services).take_turn(token, user, question_id)
+
+
+@router.delete(
+    "/{token}/bench/questions/{question_id}/turn", response_model=BenchThread, summary="Give up your turn to reply"
+)
+async def give_up_reply_turn(
+    token: JoinToken, question_id: str, services: AppServices, user: SignedInUser
+) -> BenchThread:
+    return await BenchService(services).give_up_turn(token, user, question_id)
+
+
+@router.post(
+    "/{token}/bench/questions/{question_id}/replies",
+    response_model=BenchThread,
+    summary="Send your reply (while you hold the turn)",
+)
+async def reply_to_bench(
+    token: JoinToken, question_id: str, body: BenchReplyCreate, services: AppServices, user: SignedInUser
+) -> BenchThread:
+    join_rate_limiter.check(user.id)
+    return await BenchService(services).reply(token, user, question_id, body)
+
+
+@router.post(
+    "/{token}/bench/questions/{question_id}/replies/ai",
+    response_model=BenchThread,
+    summary="AI: the AI answers the question for you at once (takes and frees your turn), charged to the Lead Judge",
+)
+async def ai_reply_to_bench(
+    token: JoinToken, question_id: str, body: BenchAiReplyCreate, services: AppServices, user: SignedInUser
+) -> BenchThread:
+    join_rate_limiter.check(user.id)
+    return await BenchService(services).reply_ai(token, user, question_id, body)
+
+
+@router.post(
+    "/{token}/bench/questions/{question_id}/replies/draft",
+    response_model=AiDraft,
+    summary="AI drafts your reply for you to edit (while you hold the turn), charged to the Lead Judge",
+)
+async def draft_bench_reply(
+    token: JoinToken, question_id: str, body: AiDraftCreate, services: AppServices, user: SignedInUser
+) -> AiDraft:
+    join_rate_limiter.check(user.id)
+    return await BenchService(services).draft_reply(token, user, question_id, body)
+
+
+@router.post(
+    "/{token}/order/draft",
+    response_model=AiDraft,
+    summary="AI drafts today's order for a judge to edit and save, charged to the Lead Judge",
+)
+async def draft_order(token: JoinToken, body: AiDraftCreate, services: AppServices, user: SignedInUser) -> AiDraft:
+    join_rate_limiter.check(user.id)
+    return await BenchService(services).draft_order(token, user, body)
+
+
+@router.put(
+    "/{token}/speaking",
+    status_code=204,
+    summary="Your words as you dictate an argument, shown live to everyone else (empty: you stopped)",
+)
+async def update_speaking(token: JoinToken, body: SpeakingUpdate, services: AppServices, user: SignedInUser) -> None:
+    # No join rate limit: the page sends about one update a second while you speak.
+    await CourtRoomService(services).speaking(token, user, body.text)

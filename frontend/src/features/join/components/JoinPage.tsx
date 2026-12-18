@@ -5,17 +5,24 @@ import { useParams } from "react-router";
 import { useAuth } from "@/features/auth/hooks";
 import { ArgumentsBox } from "@/features/court-room/components/ArgumentsBox";
 import { CaseDocuments } from "@/features/court-room/components/CaseDocuments";
-import { HearingConversation } from "@/features/court-room/components/HearingConversation";
+import { BenchQuestions } from "@/features/court-room/components/BenchQuestions";
+import { LiveSpeaking } from "@/features/court-room/components/LiveSpeaking";
+import { HearingRetrievalSettings } from "@/features/court-room/components/HearingRetrievalSettings";
+import type { Attendee } from "@/features/court-room/types";
+import { describeTimeLeft, useCountdown } from "@/features/court-room/countdown";
+import { useHearingEvents } from "@/features/court-room/useHearingEvents";
 import { formatLongDate, formatTime } from "@/features/roster/dates";
 import { Button } from "@/shared/components/Button";
 import { Card } from "@/shared/components/Card";
 import { ErrorNotice } from "@/shared/components/ErrorNotice";
 import { Icon } from "@/shared/components/Icon";
+import { cn } from "@/shared/lib/cn";
 import { LoadingState } from "@/shared/components/LoadingState";
 import { Notice } from "@/shared/components/Notice";
 import { auth } from "@/shared/lib/firebase";
 import { ApiError } from "@/shared/lib/apiError";
 import { joinApi, joinKeys, type JoinInfo } from "../api";
+import { HearingPromptNote } from "@/features/court-room/components/HearingPromptNote";
 
 const SIDE_LABEL: Record<JoinInfo["me"]["side"], string> = {
   bench: "on the bench",
@@ -23,43 +30,64 @@ const SIDE_LABEL: Record<JoinInfo["me"]["side"], string> = {
   respondent: "advocate for the respondent",
 };
 
-/** Refresh while the hearing runs, so names turn green as people join. */
-const ATTENDANCE_REFRESH_MS = 10_000;
-
-/** "Bench: A (Lead), B" or "Petitioner: C, D": each name green once that person has joined. */
+/** "Bench: A (Lead), B" or "Petitioner: C, D": those who have joined as green chips with the
+ *  time ("Kapil Sibal · Joined 3:05 PM"), the rest as plain names. */
 function NameList({
   label,
   names,
-  joined,
+  attendance,
   lead,
+  calledOn = null,
 }: {
   label: string;
   names: string[];
-  joined: string[];
+  attendance: Attendee[];
   lead?: string;
+  /** The advocate the Lead Judge has called on: marked, as in the Lead Judge's window. */
+  calledOn?: string | null;
 }) {
   return (
-    <p className="text-title-medium">
-      <span className="text-on-surface-variant">{label}: </span>
-      {names.length
-        ? names.map((name, index) => {
-            const hasJoined = joined.includes(name);
-            return (
-              <span key={name}>
-                {index ? ", " : ""}
-                <span
-                  className={hasJoined ? "font-semibold text-success" : undefined}
-                  title={hasJoined ? `${name} has joined` : `${name} hasn't joined yet`}
-                >
-                  {name}
-                  {name === lead ? " (Lead)" : ""}
-                  {hasJoined ? <span className="sr-only"> (joined)</span> : null}
-                </span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-title-medium">
+      <span className="text-on-surface-variant">{label}:</span>
+      {names.length ? (
+        names.map((name) => {
+          const joined = attendance.find((attendee) => attendee.name === name);
+          const text = `${name}${name === lead ? " (Lead)" : ""}`;
+          const isCalled = name === calledOn;
+          const calledMark = isCalled ? <span className="sr-only"> (called on by the bench)</span> : null;
+          return joined ? (
+            <span
+              key={name}
+              className={cn(
+                "inline-flex h-9 items-center gap-2 rounded-small bg-success-container px-3 text-label-large text-on-success-container",
+                isCalled && "ring-3 ring-primary ring-offset-2 ring-offset-surface",
+              )}
+            >
+              <Icon name={isCalled ? "recordVoiceOver" : "howToReg"} className="size-4" />
+              <span>
+                {text} · Joined {formatTime(new Date(joined.joined_at).toTimeString().slice(0, 5))}
               </span>
-            );
-          })
-        : "—"}
-    </p>
+              {calledMark}
+            </span>
+          ) : (
+            <span
+              key={name}
+              className={cn(
+                isCalled &&
+                  "inline-flex items-center gap-1 rounded-small px-2 ring-3 ring-primary ring-offset-2 ring-offset-surface",
+              )}
+            >
+              {isCalled ? <Icon name="recordVoiceOver" className="size-4" /> : null}
+              {text}
+              <span className="sr-only"> (not joined)</span>
+              {calledMark}
+            </span>
+          );
+        })
+      ) : (
+        <span>—</span>
+      )}
+    </div>
   );
 }
 
@@ -107,6 +135,31 @@ function VerifyEmail({ onVerified }: { onVerified: () => void }) {
  * by your email as a judge on the bench or an advocate on the case. Here you join, take part
  * in the conversation with the AI, and read every case document.
  */
+/** Your name when the bench has called on you: pulsing, with the time left (red once it's up). */
+function CalledOnBadge({ name, endsAt }: { name: string; endsAt: string | null }) {
+  const secondsLeft = useCountdown(endsAt);
+  const isOver = secondsLeft !== null && secondsLeft <= 0;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-2 rounded-medium px-3 py-1 text-title-large",
+        isOver ? "bg-error text-on-error" : "bg-primary text-on-primary motion-safe:animate-pulse",
+      )}
+    >
+      <Icon name="recordVoiceOver" className="size-6" />
+      {name}
+      {secondsLeft === null ? null : (
+        <span className="text-title-medium tabular-nums">· {describeTimeLeft(secondsLeft)}</span>
+      )}
+      {isOver ? (
+        <span className="sr-only" role="alert">
+          Your time is up.
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function JoinPage() {
   const { token = "" } = useParams();
   const { user } = useAuth();
@@ -115,9 +168,9 @@ export function JoinPage() {
     queryKey: joinKeys.info(token),
     queryFn: ({ signal }) => joinApi.info(token, signal),
     retry: false,
-    refetchInterval: (query) =>
-      query.state.data && !query.state.data.ended_at ? ATTENDANCE_REFRESH_MS : false,
   });
+  // Pushed as they happen: who joins (names turn green), messages, arguments, the end.
+  useHearingEvents(info.data ? token : null, { isEnded: Boolean(info.data?.ended_at) });
   const join = useMutation({
     mutationFn: () => joinApi.join(token),
     onSuccess: (data) => queryClient.setQueryData(joinKeys.info(token), data),
@@ -132,8 +185,23 @@ export function JoinPage() {
         <Icon name="balance" className="size-8 text-primary" />
         <h1 className="flex flex-1 flex-wrap items-baseline gap-x-3 text-headline-small">
           Hearing
-          {data ? <span className="text-title-large text-primary">{data.me.name}</span> : null}
+          {data ? (
+            data.floor?.name === data.me.name ? (
+              // Called on by the Lead Judge (pushed): the name stands out until the call ends,
+              // with the time left when the Lead Judge set a limit.
+              <CalledOnBadge name={data.me.name} endsAt={data.floor.ends_at} />
+            ) : (
+              <span className="text-title-large text-primary">{data.me.name}</span>
+            )
+          ) : null}
         </h1>
+        {data?.floor && data.floor.name === data.me.name ? (
+          <p className="sr-only" role="status">
+            {data.floor.time_limit_minutes
+              ? `The bench has called on you, for ${String(data.floor.time_limit_minutes)} minutes.`
+              : "The bench has called on you."}
+          </p>
+        ) : null}
         {user ? (
           <span className="flex items-center gap-2 text-body-small text-on-surface-variant">
             {user.email}
@@ -169,12 +237,24 @@ export function JoinPage() {
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              <NameList label="Bench" names={data.bench} joined={data.joined} lead={data.lead_judge} />
-              <NameList label="Petitioner" names={data.petitioner_advocates} joined={data.joined} />
-              <NameList label="Respondent" names={data.respondent_advocates} joined={data.joined} />
-              <p className="text-body-small text-on-surface-variant">
-                Names in <span className="font-semibold text-success">green</span> have joined.
-              </p>
+              <NameList
+                label="Bench"
+                names={data.bench}
+                attendance={data.attendance}
+                lead={data.lead_judge}
+              />
+              <NameList
+                label="Petitioner"
+                names={data.petitioner_advocates}
+                attendance={data.attendance}
+                calledOn={data.floor?.name ?? null}
+              />
+              <NameList
+                label="Respondent"
+                names={data.respondent_advocates}
+                attendance={data.attendance}
+                calledOn={data.floor?.name ?? null}
+              />
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <p className="flex-1 text-body-large">
@@ -196,11 +276,35 @@ export function JoinPage() {
             </div>
             <ErrorNotice error={join.error} title="Couldn't join" />
           </Card>
-          {data.case_id ? (
-            <ArgumentsBox token={token} liveModelLabel={data.live_dictation_model_label ?? null} />
+          {data.case_id && !data.ended_at ? (
+            <HearingRetrievalSettings
+              saved={data.retrieval}
+              save={(settings) => joinApi.saveRetrieval(token, settings)}
+              onSaved={(result) =>
+                queryClient.setQueryData<JoinInfo>(joinKeys.info(token), (current) =>
+                  current ? { ...current, retrieval: result } : current,
+                )
+              }
+            />
           ) : null}
-          <HearingConversation token={token} isEnded={Boolean(data.ended_at)} />
+          {data.case_id ? (
+            <ArgumentsBox
+              token={token}
+              liveModelLabel={data.live_dictation_model_label ?? null}
+              viewerSide={data.me.side}
+            />
+          ) : null}
+          <LiveSpeaking token={token} viewerName={data.me.name} />
+          <BenchQuestions
+            token={token}
+            advocates={[...data.petitioner_advocates, ...data.respondent_advocates]}
+            calledOn={data.floor?.name ?? null}
+            viewer={data.me}
+            liveModelLabel={data.live_dictation_model_label ?? null}
+            isEnded={Boolean(data.ended_at)}
+          />
           {data.case_id ? <CaseDocuments token={token} /> : null}
+          <HearingPromptNote />
         </>
       ) : null}
     </main>

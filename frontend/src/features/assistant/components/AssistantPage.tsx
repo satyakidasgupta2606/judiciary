@@ -14,6 +14,7 @@ import { Composer } from "./Composer";
 import { PendingTurnView } from "./PendingTurnView";
 import { SearchSettings } from "./SearchSettings";
 import { TurnView } from "./TurnView";
+import { AssistantPromptNote } from "./AssistantPromptNote";
 
 /** Two panes from the expanded window class up: search settings beside the conversation. */
 export function AssistantPage() {
@@ -138,6 +139,7 @@ export function AssistantPage() {
           />
         </section>
       </div>
+      <AssistantPromptNote />
     </div>
   );
 }

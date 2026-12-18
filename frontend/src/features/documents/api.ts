@@ -93,10 +93,17 @@ export const documentsApi = {
       headers: { "Idempotency-Key": createIdempotencyKey() },
     }),
   /** Summarise one document (its raw text; up to maxOutputTokens). Not saved. */
-  summarize: (caseId: string, category: string, filename: string, modelId: string, signal?: AbortSignal) =>
+  summarize: (
+    caseId: string,
+    category: string,
+    filename: string,
+    modelId: string,
+    thinkingLevel: string | null,
+    signal?: AbortSignal,
+  ) =>
     api.post<DocumentSummary>(
       `${documentPath(caseId, category, filename)}/summary`,
-      { model_id: modelId },
+      thinkingLevel ? { model_id: modelId, thinking_level: thinkingLevel } : { model_id: modelId },
       { signal, timeoutMs: SUMMARY_TIMEOUT_MS },
     ),
   /** Change the judges and each side's advocates on a court proceeding. */

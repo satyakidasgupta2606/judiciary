@@ -167,6 +167,9 @@ class SummaryCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     model_id: str = Field(min_length=1, max_length=config.MODEL_ID_MAX_CHARS)
+    # Chunking settings -> Thinking for summary: one of the model's level names; omitted, or a
+    # name the model doesn't have: config.BACKGROUND_THINKING_LEVEL.
+    thinking_level: str | None = Field(default=None, max_length=config.THINKING_LEVEL_MAX_CHARS)
 
 
 class SummaryPromptCall(ReadModel):

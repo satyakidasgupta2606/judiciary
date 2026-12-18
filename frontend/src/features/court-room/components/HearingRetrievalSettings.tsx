@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { usePreferences } from "@/features/preferences/hooks";
 import {
@@ -9,9 +9,7 @@ import { ErrorNotice } from "@/shared/components/ErrorNotice";
 import { ExpansionPanel } from "@/shared/components/ExpansionPanel";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { useMeta } from "@/shared/hooks/useMeta";
-import { courtRoomApi } from "../api";
-import { courtRoomKeys } from "../hooks";
-import type { CourtRoomHearing, RetrievalSettings } from "../types";
+import type { RetrievalSettings } from "../types";
 
 /** Sliders are saved once they stop moving. */
 const SAVE_DELAY_MS = 600;
@@ -26,19 +24,22 @@ const isSame = (a: RetrievalSettings, b: RetrievalSettings) =>
   a.document_source === b.document_source;
 
 /**
- * Retrieval settings in court: the same settings as Ask AI (one setting, remembered in this
- * browser), saved on the hearing so the AI answers every question in it — the bench's and
- * the advocates' — with them. Usage is charged to the Lead Judge.
+ * Your Retrieval settings in a hearing: the same settings as Ask AI (remembered in this
+ * browser), saved on the hearing for you alone, so the AI answers your questions with them.
+ * Each judge and advocate has their own; usage is charged to the Lead Judge.
+ * `save` sends them (the Lead Judge's Court Room or the hearing page); `onSaved` keeps the
+ * page's copy of what is saved up to date.
  */
 export function HearingRetrievalSettings({
-  hearingId,
   saved,
+  save: send,
+  onSaved,
 }: {
-  hearingId: string;
   saved: RetrievalSettings;
+  save: (settings: RetrievalSettings) => Promise<RetrievalSettings>;
+  onSaved: (result: RetrievalSettings) => void;
 }) {
   const meta = useMeta();
-  const queryClient = useQueryClient();
   const { materialMode, chunkCount, searchType, mmrVariety, rerankModelId, maxOutputTokens } =
     usePreferences();
   const chosen = useMemo<RetrievalSettings>(
@@ -55,11 +56,8 @@ export function HearingRetrievalSettings({
   );
   const settled = useDebouncedValue(chosen, SAVE_DELAY_MS);
   const save = useMutation({
-    mutationFn: (settings: RetrievalSettings) => courtRoomApi.saveRetrieval(hearingId, settings),
-    onSuccess: (result) =>
-      queryClient.setQueryData<CourtRoomHearing>(courtRoomKeys.hearing(hearingId), (current) =>
-        current ? { ...current, retrieval: result } : current,
-      ),
+    mutationFn: send,
+    onSuccess: onSaved,
   });
   const { mutate, isPending } = save;
   const isReady = Boolean(meta.data); // the preferences are in the server's ranges only once it has answered
@@ -76,8 +74,8 @@ export function HearingRetrievalSettings({
       </ExpansionPanel>
       <p className="text-body-small text-on-surface-variant" aria-live="polite">
         {isSaved
-          ? "The AI answers everyone's questions in this hearing with these settings (same as Ask AI)."
-          : "Saving for this hearing…"}
+          ? "The AI answers your questions in this hearing with these settings (same as Ask AI). Everyone has their own."
+          : "Saving for you in this hearing…"}
       </p>
       <ErrorNotice error={save.error} title="Couldn't save the settings for this hearing" />
     </section>

@@ -21,6 +21,7 @@ import { usePreferences } from "@/features/preferences/hooks";
 import { userKeys } from "@/features/users/hooks";
 import { analysisKeys, useAnalyses, useDeleteAnalysis, useJudgements, useStartAnalysis } from "../hooks";
 import { AnalysisItem } from "./AnalysisItem";
+import { AnalysisPromptNote } from "./AnalysisPromptNote";
 
 function readAnalysisId(result: Record<string, unknown> | null | undefined): string | null {
   return typeof result?.analysis_id === "string" ? result.analysis_id : null;
@@ -159,6 +160,7 @@ export function AnalysesPage() {
           </section>
         </>
       )}
+      <AnalysisPromptNote />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { DocumentList } from "./DocumentList";
 import { NewFolderForm } from "./NewFolderForm";
 import { ChunkingSettingsPanel } from "@/features/preferences/components/ChunkingSettings";
 import { UploadForm } from "./UploadForm";
+import { DocumentsPromptNote } from "./DocumentsPromptNote";
 
 export function DocumentsPage() {
   const legalCase = useActiveCase();
@@ -59,6 +60,7 @@ export function DocumentsPage() {
         category={folder.name}
         emptyText="No documents in this folder yet."
       />
+      <DocumentsPromptNote />
     </div>
   );
 }

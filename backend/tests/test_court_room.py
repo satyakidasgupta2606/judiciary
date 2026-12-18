@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 from typing import Any
 
 import pytest
@@ -362,6 +363,7 @@ async def test_arguments_are_kept_with_their_recordings_until_the_hearing_ends(
         typed = await judge.post(
             f"/api/v1/join/{token}/arguments", **argument("00000000-0000-0000-0000-00000000000b", "Noted. Reply?")
         )
+        assert typed.status_code == 200, typed.text
         assert [(item["author_name"], item["has_audio"]) for item in typed.json()["items"]] == [
             ("Mr. A", True),
             ("Joymalya Bagchi", False),
@@ -505,7 +507,7 @@ async def test_backfill_fills_judges_and_date_on_old_court_room_records(services
     assert await backfill(db, apply=True) == 0  # already filled: nothing to do
 
 
-async def test_the_lead_judges_retrieval_settings_answer_everyones_questions(
+async def test_each_person_answers_with_their_own_retrieval_settings(
     client: AsyncClient, hearing_link: tuple[str, str], services: Any
 ) -> None:
     from tests.conftest import wait_job
@@ -517,7 +519,7 @@ async def test_the_lead_judges_retrieval_settings_answer_everyones_questions(
     detail = (await client.get(f"/api/v1/court-room/hearings/{hearing_id}")).json()
     assert detail["retrieval"]["chunk_count"] == 8  # the defaults until the Lead Judge sets them
 
-    settings = {
+    lead_settings = {
         "material_mode": "search",
         "chunk_count": 4,
         "search_type": "mmr",
@@ -525,44 +527,344 @@ async def test_the_lead_judges_retrieval_settings_answer_everyones_questions(
         "rerank_model_id": None,
         "max_output_tokens": 1500,
     }
-    saved = await client.put(f"/api/v1/court-room/hearings/{hearing_id}/retrieval", json=settings)
+    saved = await client.put(f"/api/v1/court-room/hearings/{hearing_id}/retrieval", json=lead_settings)
     assert saved.status_code == 200, saved.text
     detail = (await client.get(f"/api/v1/court-room/hearings/{hearing_id}")).json()
-    assert {key: detail["retrieval"][key] for key in settings} == settings
+    assert {key: detail["retrieval"][key] for key in lead_settings} == lead_settings
     bad = await client.put(
-        f"/api/v1/court-room/hearings/{hearing_id}/retrieval", json={**settings, "rerank_model_id": "gpt-4.1"}
+        f"/api/v1/court-room/hearings/{hearing_id}/retrieval", json={**lead_settings, "rerank_model_id": "gpt-4.1"}
     )
     assert bad.status_code == 422
 
+    async def ask(person: AsyncClient, number: int, question: str) -> dict[str, Any]:
+        response = await person.post(
+            f"/api/v1/join/{token}/messages",
+            json={"id": f"00000000-0000-0000-0000-00000000000{number}", "question": question},
+        )
+        body: dict[str, Any] = response.json()
+        return body
+
+    # The Lead Judge's questions use the Lead Judge's settings.
+    await client.post(f"/api/v1/join/{token}", json={})
+    used = (await ask(client, 1, "What does Section 21 say?"))["retrieval"]
+    assert (used["chunk_count"], used["search_type"], used["mmr_variety"]) == (4, "mmr", 70)
+    assert services.model_factory.calls[-1][1] == 1500  # Max Token
+
     async with signed_in(client, "a1", "a@bar.in") as advocate:
-        # Only the Lead Judge sets them.
-        refused = await advocate.put(f"/api/v1/court-room/hearings/{hearing_id}/retrieval", json=settings)
+        # The ranges and model choices for the panel load for an advocate outside the court's staff.
+        assert (await advocate.get("/api/v1/meta")).status_code == 200
+        # An advocate starts with the defaults, not the Lead Judge's choices, and can't change those.
+        mine = (await advocate.get(f"/api/v1/join/{token}")).json()["retrieval"]
+        assert mine["chunk_count"] == 8 and mine["search_type"] == "similarity"
+        refused = await advocate.put(f"/api/v1/court-room/hearings/{hearing_id}/retrieval", json=lead_settings)
         assert refused.status_code == 404
-        answer = (
-            await advocate.post(
-                f"/api/v1/join/{token}/messages",
-                json={"id": "00000000-0000-0000-0000-000000000001", "question": "What does Section 21 say?"},
-            )
-        ).json()
+
+        advocate_settings = {**lead_settings, "chunk_count": 6, "search_type": "similarity", "max_output_tokens": 2000}
+        saved = await advocate.put(f"/api/v1/join/{token}/retrieval", json=advocate_settings)
+        assert saved.status_code == 200, saved.text
+        mine = (await advocate.get(f"/api/v1/join/{token}")).json()["retrieval"]
+        assert {key: mine[key] for key in advocate_settings} == advocate_settings
+        bad = await advocate.put(f"/api/v1/join/{token}/retrieval", json={**advocate_settings, "rerank_model_id": "x"})
+        assert bad.status_code == 422
+
+        answer = await ask(advocate, 2, "And Section 22?")
         assert answer["status"] == "answered", answer
         used = answer["retrieval"]
-        assert (used["material_sent"], used["chunk_count"], used["search_type"], used["mmr_variety"]) == (
-            "search",
-            4,
-            "mmr",
-            70,
-        )
-        assert len(answer["sources"]) <= 4
-        assert services.model_factory.calls[-1][1] == 1500  # Max Token
+        assert (used["material_sent"], used["chunk_count"], used["search_type"]) == ("search", 6, "similarity")
+        assert len(answer["sources"]) <= 6
+        assert services.model_factory.calls[-1][1] == 2000
+
+        # The advocate's choice left the Lead Judge's alone.
+        detail = (await client.get(f"/api/v1/court-room/hearings/{hearing_id}")).json()
+        assert detail["retrieval"]["chunk_count"] == 4
 
         # Searching saved summaries when there are none: the answer says why it couldn't.
-        await client.put(
-            f"/api/v1/court-room/hearings/{hearing_id}/retrieval", json={**settings, "material_mode": "summaries"}
-        )
-        failed = (
-            await advocate.post(
-                f"/api/v1/join/{token}/messages",
-                json={"id": "00000000-0000-0000-0000-000000000002", "question": "And the reply?"},
-            )
-        ).json()
+        await advocate.put(f"/api/v1/join/{token}/retrieval", json={**advocate_settings, "material_mode": "summaries"})
+        failed = await ask(advocate, 3, "And the reply?")
         assert failed["status"] == "failed" and "saved summary" in failed["error"]
+
+    # Someone not on the hearing can't save settings for it.
+    async with signed_in(client, "x1", "stranger@else.in") as stranger:
+        refused = await stranger.put(f"/api/v1/join/{token}/retrieval", json=lead_settings)
+        assert refused.status_code == 403
+
+
+async def test_settings_saved_on_the_hearing_before_still_count_for_the_lead_judge(
+    client: AsyncClient, hearing_link: tuple[str, str], services: Any
+) -> None:
+    hearing_id, _ = hearing_link
+    await client.get(f"/api/v1/court-room/hearings/{hearing_id}")  # the Lead Judge opens it
+    from app.repositories.roster import RosterRepository
+
+    await RosterRepository(services.db).save(hearing_id, {"retrieval": {"chunk_count": 12}})
+    detail = (await client.get(f"/api/v1/court-room/hearings/{hearing_id}")).json()
+    assert detail["retrieval"]["chunk_count"] == 12
+
+
+async def test_every_change_in_the_hearing_is_pushed_to_everyone_listening(
+    client: AsyncClient, hearing_link: tuple[str, str]
+) -> None:
+    import asyncio
+    import json
+
+    from app.services.hearing_events import hearing_hub
+
+    hearing_id, token = hearing_link
+
+    async def never_gone() -> bool:
+        return False
+
+    stream = hearing_hub.listen(hearing_id, never_gone)
+
+    async def next_event() -> dict[str, Any]:
+        frame = await asyncio.wait_for(anext(stream), timeout=5)
+        return dict(json.loads(frame.removeprefix("data: ")))
+
+    assert await next_event() == {"type": "hello"}
+    assert hearing_hub.listener_count(hearing_id) == 1
+    async with signed_in(client, "a1", "a@bar.in") as advocate:
+        # Someone joins: the attendance goes out.
+        await advocate.post(f"/api/v1/join/{token}")
+        joined = await next_event()
+        assert joined["type"] == "attendance" and "Mr. A" in [item["name"] for item in joined["attendance"]]
+
+        # A question: everyone sees it "answering", then the answer, without asking for it.
+        await advocate.post(
+            f"/api/v1/join/{token}/messages",
+            json={"id": "00000000-0000-0000-0000-000000000009", "question": "What does Section 21 say?"},
+        )
+        asked, answered = await next_event(), await next_event()
+        assert (asked["type"], asked["message"]["status"]) == ("message", "answering")
+        assert answered["message"]["id"] == asked["message"]["id"] and answered["message"]["status"] != "answering"
+
+        # An argument, then the end of the hearing.
+        await advocate.post(
+            f"/api/v1/join/{token}/arguments", **argument("00000000-0000-0000-0000-000000000003", "Pushed.")
+        )
+        said = await next_event()
+        assert (said["type"], said["argument"]["text"], said["argument"]["author_name"]) == (
+            "argument",
+            "Pushed.",
+            "Mr. A",
+        )
+        await client.post(f"/api/v1/court-room/hearings/{hearing_id}/end")
+        ended = await next_event()
+        assert ended["type"] == "ended" and ended["ended_at"] and ended["record_filename"]
+    await stream.aclose()
+    assert hearing_hub.listener_count(hearing_id) == 0  # a browser that leaves is forgotten
+
+
+async def test_the_push_stream_lets_in_only_people_on_the_hearing(
+    client: AsyncClient, hearing_link: tuple[str, str]
+) -> None:
+    _, token = hearing_link
+    async with signed_in(client, "x9", "stranger@bar.in") as stranger:
+        refused = await stranger.get(f"/api/v1/join/{token}/events")
+        assert refused.status_code == 403, refused.text
+
+
+async def test_the_lead_judge_calls_on_an_advocate_and_it_is_pushed(
+    client: AsyncClient, hearing_link: tuple[str, str]
+) -> None:
+    import asyncio
+    import json
+
+    from app.services.hearing_events import hearing_hub
+
+    hearing_id, token = hearing_link
+
+    async def never_gone() -> bool:
+        return False
+
+    stream = hearing_hub.listen(hearing_id, never_gone)
+    await anext(stream)  # hello
+    path = f"/api/v1/court-room/hearings/{hearing_id}/floor"
+    called = await client.put(path, json={"name": "Mr. A"})
+    assert called.status_code == 200, called.text
+    assert (called.json()["name"], called.json()["side"]) == ("Mr. A", "petitioner")
+    event = json.loads((await asyncio.wait_for(anext(stream), 5)).removeprefix("data: "))
+    assert (event["type"], event["floor"]["name"]) == ("floor", "Mr. A")
+
+    async with signed_in(client, "a1", "a@bar.in") as advocate:
+        info = (await advocate.get(f"/api/v1/join/{token}")).json()
+        assert info["floor"]["name"] == info["me"]["name"] == "Mr. A"  # a reload still shows it
+        # Only the Lead Judge calls on advocates.
+        assert (await advocate.put(path, json={"name": "Mr. A"})).status_code == 404
+    assert (await client.put(path, json={"name": "Somebody else"})).status_code == 422
+    cleared = await client.put(path, json={"name": None})
+    assert cleared.status_code == 200 and cleared.json() is None
+    event = json.loads((await asyncio.wait_for(anext(stream), 5)).removeprefix("data: "))
+    assert event == {"type": "floor", "floor": None}
+    await stream.aclose()
+
+
+async def test_the_ai_argues_for_whoever_presses_it_and_everyone_sees_it(
+    client: AsyncClient, hearing_link: tuple[str, str], services: Any
+) -> None:
+    from app.services.hearing_events import hearing_hub
+
+    hearing_id, token = hearing_link
+    model_id = (await client.get("/api/v1/meta")).json()["default_model_id"]
+    services.model_factory.reply = "My Lords, the petitioner relies on Section 21 [1]."
+    await client.get(f"/api/v1/court-room/hearings/{hearing_id}")  # the Lead Judge is in court
+
+    async def never_gone() -> bool:
+        return False
+
+    stream = hearing_hub.listen(hearing_id, never_gone)
+    await anext(stream)  # hello
+    async with signed_in(client, "a1", "a@bar.in") as advocate:
+        await advocate.post(
+            f"/api/v1/join/{token}/arguments", **argument("00000000-0000-0000-0000-000000000001", "We open.")
+        )
+        await anext(stream)  # the typed argument
+        await advocate.put(f"/api/v1/join/{token}/retrieval", json={"max_output_tokens": 3000})
+
+        body = {"id": "00000000-0000-0000-0000-000000000002", "model_id": model_id}
+        made = await advocate.post(f"/api/v1/join/{token}/arguments/ai", json=body)
+        assert made.status_code == 200, made.text
+        ai = made.json()["items"][-1]
+        assert ai["is_ai"] and ai["status"] == "made"
+        assert ai["author_name"] == "Mr. A" and ai["author_side"] == "petitioner"  # for the one who pressed it
+        assert ai["text"] == "My Lords, the petitioner relies on Section 21 [1]."
+        assert ai["model_label"]
+        assert services.model_factory.calls[-1][1] == 3000  # their own Max Token
+
+        # Everyone saw it start ("arguing"), then saw it made.
+        arguing = json.loads((await anext(stream)).removeprefix("data: "))
+        assert arguing["argument"]["status"] == "arguing" and arguing["argument"]["text"] == ""
+        done = json.loads((await anext(stream)).removeprefix("data: "))
+        assert done["argument"]["status"] == "made" and done["argument"]["id"] == ai["id"]
+
+        # The prompt and the passages it was made with: for the one who pressed AI…
+        assert ai["has_prompt"]
+        prompt = (await advocate.get(f"/api/v1/join/{token}/arguments/{ai['id']}/prompt")).json()
+        assert [message["role"] for message in prompt["messages"]] == ["system", "human"]
+        assert "speaking for Mr. A, counsel for the petitioner" in prompt["messages"][0]["content"]
+        assert "We open." in prompt["messages"][1]["content"]  # the arguments so far
+        passages = await advocate.get(f"/api/v1/join/{token}/arguments/{ai['id']}/passages")
+        assert passages.status_code == 200 and "items" in passages.json()
+        typed = made.json()["items"][0]
+        missing = await advocate.get(f"/api/v1/join/{token}/arguments/{typed['id']}/prompt")
+        assert missing.status_code == 404  # a typed argument has no prompt
+
+    # …and the Lead Judge; not the other side.
+    lead = await client.get(f"/api/v1/join/{token}/arguments/{ai['id']}/prompt")
+    assert lead.status_code == 200
+    async with signed_in(client, "b1", "b@bar.in") as other_side:
+        refused = await other_side.get(f"/api/v1/join/{token}/arguments/{ai['id']}/passages")
+        assert refused.status_code == 403 and refused.json()["code"] == "not_your_argument"
+
+    async with signed_in(client, "a1", "a@bar.in") as advocate:
+        # Pressing again with the same id changes nothing.
+        again = await advocate.post(f"/api/v1/join/{token}/arguments/ai", json=body)
+        assert len(again.json()["items"]) == 2
+
+        # Only an enabled chat model argues.
+        bad = await advocate.post(
+            f"/api/v1/join/{token}/arguments/ai",
+            json={"id": "00000000-0000-0000-0000-000000000003", "model_id": "no-such-model"},
+        )
+        assert bad.status_code == 422
+
+        # A failure is shown in the Arguments, and left out of the record.
+        services.model_factory.error = RuntimeError("provider down")
+        failed = await advocate.post(
+            f"/api/v1/join/{token}/arguments/ai",
+            json={"id": "00000000-0000-0000-0000-000000000004", "model_id": model_id},
+        )
+        last = failed.json()["items"][-1]
+        assert last["status"] == "failed" and last["error"]
+        services.model_factory.error = None
+
+    await stream.aclose()
+    ended = (await client.post(f"/api/v1/court-room/hearings/{hearing_id}/end")).json()
+    async with signed_in(client, "a1", "a@bar.in") as advocate:
+        record = (
+            await advocate.get(f"/api/v1/join/{token}/documents/court-proceedings/{ended['record_filename']}")
+        ).text
+    assert "Mr. A (advocate for the petitioner):\nWe open." in record
+    assert "Mr. A (advocate for the petitioner) [made by AI: " in record
+    assert "relies on Section 21" in record
+    assert record.count("Mr. A (advocate for the petitioner)") == 2  # the failed one isn't there
+
+
+async def test_the_ai_argues_only_for_people_in_a_running_hearing(
+    client: AsyncClient, hearing_link: tuple[str, str]
+) -> None:
+    hearing_id, token = hearing_link
+    model_id = (await client.get("/api/v1/meta")).json()["default_model_id"]
+    body = {"id": "00000000-0000-0000-0000-000000000001", "model_id": model_id}
+    async with signed_in(client, "x1", "stranger@else.in") as stranger:
+        assert (await stranger.post(f"/api/v1/join/{token}/arguments/ai", json=body)).status_code == 403
+    await client.get(f"/api/v1/court-room/hearings/{hearing_id}")
+    await client.post(f"/api/v1/court-room/hearings/{hearing_id}/end")
+    async with signed_in(client, "a1", "a@bar.in") as advocate:
+        closed = await advocate.post(f"/api/v1/join/{token}/arguments/ai", json=body)
+        assert closed.status_code == 409 and closed.json()["code"] == "hearing_ended"
+
+
+def test_the_ai_reads_the_latest_arguments_and_speaks_for_its_side() -> None:
+    from app.llm.prompts import COURT_ARGUE_DUTIES, COURT_ARGUE_SYSTEM_PROMPT
+    from app.services.court_room import build_argue_query, build_transcript
+
+    arguments = [
+        {"author_name": "Mr. A", "author_side": "petitioner", "text": "First " * 10},
+        {"author_name": "Ms. B", "author_side": "respondent", "text": "Second.", "is_ai": True},
+        {"author_name": "Ms. B", "author_side": "respondent", "text": "", "status": "arguing", "is_ai": True},
+        {"author_name": "Surya Kant", "author_side": "bench", "text": "Third?"},
+    ]
+    text = build_transcript(arguments, max_chars=10_000)
+    assert text.index("Mr. A (advocate for the petitioner):") < text.index("Surya Kant (of the bench):\nThird?")
+    assert "Ms. B (advocate for the respondent) [made by AI]:\nSecond." in text
+    assert text.count("Ms. B") == 1  # the one still being written is left out
+    short = build_transcript(arguments, max_chars=60)
+    assert short.startswith("(2 earlier arguments left out.)") and "Third?" in short
+    assert build_transcript([], max_chars=100).startswith("Nothing has been argued yet")
+    assert build_argue_query({"case_name": "ADR v. ECI"}, "respondent", arguments, 20).startswith("ADR v. ECI")
+    assert "Third?" in build_argue_query(None, "bench", arguments, 20)
+
+    role, duty = COURT_ARGUE_DUTIES["bench"]
+    system = COURT_ARGUE_SYSTEM_PROMPT.format(name="Surya Kant", role=role, duty=duty)
+    assert "speaking for Surya Kant, a judge on the bench" in system and "do not decide" in system
+    assert set(COURT_ARGUE_DUTIES) == {"petitioner", "respondent", "bench"}
+
+
+async def test_the_lead_judge_gives_an_advocate_a_time_limit_and_more_time(
+    client: AsyncClient, hearing_link: tuple[str, str]
+) -> None:
+    import datetime as dt
+
+    hearing_id, token = hearing_link
+    path = f"/api/v1/court-room/hearings/{hearing_id}/floor"
+
+    def minutes_left(floor: dict[str, Any]) -> float:
+        ends = dt.datetime.fromisoformat(floor["ends_at"].replace("Z", "+00:00"))
+        return (ends - dt.datetime.now(dt.UTC)).total_seconds() / 60
+
+    called = (await client.put(path, json={"name": "Mr. A", "time_limit_minutes": 10})).json()
+    assert called["time_limit_minutes"] == 10 and 9.9 < minutes_left(called) <= 10
+    async with signed_in(client, "a1", "a@bar.in") as advocate:
+        info = (await advocate.get(f"/api/v1/join/{token}")).json()
+        assert info["floor"]["ends_at"] == called["ends_at"]  # the advocate's page counts down to it
+
+    more = (await client.put(path, json={"name": "Mr. A", "add_minutes": 5})).json()
+    assert more["time_limit_minutes"] == 15 and 14.9 < minutes_left(more) <= 15
+    assert more["called_at"] == called["called_at"]  # the same call, longer
+
+    no_limit = (await client.put(path, json={"name": "Mr. A"})).json()
+    assert no_limit["time_limit_minutes"] is None and no_limit["ends_at"] is None
+    given = (await client.put(path, json={"name": "Mr. A", "add_minutes": 3})).json()
+    assert given["time_limit_minutes"] == 3 and 2.9 < minutes_left(given) <= 3  # a limit from now
+
+    refused = await client.put(path, json={"name": "Somebody else", "add_minutes": 5})
+    assert refused.status_code == 409 and refused.json()["code"] == "not_called_on"
+    too_long = await client.put(path, json={"name": "Mr. A", "time_limit_minutes": 181})
+    assert too_long.status_code == 422
+
+
+def test_more_time_counts_from_now_once_the_time_is_up() -> None:
+    from app.services.court_room import extend_floor
+
+    over = extend_floor({"time_limit_minutes": 5, "ends_at": "2020-01-01T00:00:00.000Z"}, 2)
+    assert over["time_limit_minutes"] == 7 and over["ends_at"] > "2026-01-01"

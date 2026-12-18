@@ -34,6 +34,10 @@ export function ChunkingSettingsForm() {
     setChunkOverlapChars,
     readModelId,
     setReadModelId,
+    modelLabel,
+    thinkingLevels,
+    summaryThinkingLevel,
+    setSummaryThinkingLevel,
   } = usePreferences();
   const readModels = (meta.data?.read_pages_models ?? []).filter((model) => model.is_available);
   const sizeRange = meta.data?.chunk_size_chars ?? DEFAULT_SIZE_RANGE;
@@ -63,7 +67,7 @@ export function ChunkingSettingsForm() {
           warning="Set it to 1/6th of chunk size"
         />
       </div>
-      <div className="max-w-2xl">
+      <div className="grid items-start gap-4 medium:grid-cols-2">
         <SelectField
           label="Read pages with"
           value={readModelId ?? ""}
@@ -79,6 +83,24 @@ export function ChunkingSettingsForm() {
           {readModels.map((model) => (
             <option key={model.id} value={model.id}>
               {model.label}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Thinking for summary"
+          value={summaryThinkingLevel ?? ""}
+          disabled={!thinkingLevels.length}
+          onChange={(event) => setSummaryThinkingLevel(event.target.value)}
+          supportingText={
+            thinkingLevels.length
+              ? `How much ${modelLabel} reasons before writing each part of a summary. Thinking uses the same output allowance as the summary, so more thinking leaves less room and a long part may be cut short. Low is the default.`
+              : `${modelLabel || "This model"} doesn't think before answering: nothing to choose.`
+          }
+        >
+          {thinkingLevels.length ? null : <option value="">None</option>}
+          {thinkingLevels.map((level) => (
+            <option key={level} value={level}>
+              {level}
             </option>
           ))}
         </SelectField>

@@ -16,6 +16,7 @@ const MMR_VARIETY_KEY = "judiciary.mmr_variety"; // percent
 const CHUNK_SIZE_KEY = "judiciary.chunk_size_chars.v2";
 const CHUNK_OVERLAP_KEY = "judiciary.chunk_overlap_chars.v2";
 const READ_MODEL_KEY = "judiciary.read_model_id"; // a Read Pages model id
+const SUMMARY_THINKING_KEY = "judiciary.summary_thinking_level"; // a level name, e.g. "Medium"
 
 function readValue(key: string): string | null {
   try {
@@ -53,6 +54,8 @@ export const preferenceStorage = {
   readModelId: () => readValue(MODEL_KEY),
   readReadModelId: () => readValue(READ_MODEL_KEY),
   writeReadModelId: (id: string) => writeValue(READ_MODEL_KEY, id),
+  readSummaryThinkingLevel: () => readValue(SUMMARY_THINKING_KEY),
+  writeSummaryThinkingLevel: (level: string) => writeValue(SUMMARY_THINKING_KEY, level),
   writeModelId: (id: string) => writeValue(MODEL_KEY, id),
   readChunkCount: () => readNumber(CHUNK_COUNT_KEY),
   writeChunkCount: (count: number) => writeValue(CHUNK_COUNT_KEY, String(count)),

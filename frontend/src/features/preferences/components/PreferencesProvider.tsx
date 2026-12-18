@@ -10,6 +10,8 @@ import {
 } from "../preferencesContext";
 import { preferenceStorage } from "../storage";
 
+// The server's default for summaries (config.BACKGROUND_THINKING_LEVEL): least thinking, most room to write.
+const SUMMARY_THINKING_DEFAULT = "Low";
 const THEMES: ThemePreference[] = ["system", "light", "dark"];
 const SEARCH_TYPES: SearchType[] = ["similarity", "mmr"];
 const MATERIAL_MODES: MaterialMode[] = ["auto", "search", "summaries", "documents"]; // a stored "all" (dropped) -> auto
@@ -45,6 +47,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [chunkCount, setChunkCountState] = useState<number | null>(preferenceStorage.readChunkCount);
   const [rerankModelId, setRerankModelIdState] = useState<string | null>(preferenceStorage.readRerankModelId);
   const [readModelId, setReadModelIdState] = useState<string | null>(preferenceStorage.readReadModelId);
+  const [summaryThinking, setSummaryThinkingState] = useState<string | null>(
+    preferenceStorage.readSummaryThinkingLevel,
+  );
   const [materialMode, setMaterialModeState] = useState<MaterialMode>(readMaterialMode);
   const [documentSource, setDocumentSourceState] = useState<DocumentSource>(() =>
     preferenceStorage.readDocumentSource() === "summaries" ? "summaries" : "cleaned",
@@ -87,7 +92,20 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     // Read pages with: the chosen model while it is enabled, else the first one.
     const readModels = (meta.data?.read_pages_models ?? []).filter((option) => option.is_available);
     const readModel = readModels.find((option) => option.id === readModelId) ?? readModels[0];
+    // Thinking for summary: the chosen level if this model has it, else Low, else its first level.
+    const lowerLevels = thinkingLevels.map((level) => level.toLowerCase());
+    const pickLevel = (name: string | null) =>
+      name && lowerLevels.includes(name.toLowerCase())
+        ? thinkingLevels[lowerLevels.indexOf(name.toLowerCase())]
+        : null;
+    const summaryThinkingLevel =
+      pickLevel(summaryThinking) ?? pickLevel(SUMMARY_THINKING_DEFAULT) ?? thinkingLevels[0] ?? null;
     return {
+      summaryThinkingLevel,
+      setSummaryThinkingLevel: (level: string) => {
+        setSummaryThinkingState(level);
+        preferenceStorage.writeSummaryThinkingLevel(level);
+      },
       chunkSizeChars: chunkSize,
       setChunkSizeChars: (chars: number) => {
         setChunkSizeState(chars);
@@ -183,6 +201,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     readModelId,
     rerankModelId,
     searchType,
+    summaryThinking,
     theme,
     thinkingByModel,
   ]);

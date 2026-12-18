@@ -10,8 +10,6 @@ import { TextArea } from "@/shared/components/TextArea";
 import { describeRetrieval } from "@/features/assistant/retrieval";
 import { cn } from "@/shared/lib/cn";
 
-/** How often everyone's view checks for new messages and answers. */
-const REFRESH_MS = 3_000;
 const QUESTION_MAX_CHARS = 4000;
 
 const SIDE_LABEL: Record<CourtMessage["author_side"], string> = {
@@ -81,11 +79,15 @@ export function HearingConversation({ token, isEnded = false }: { token: string;
   const messages = useQuery({
     queryKey: joinKeys.messages(token),
     queryFn: ({ signal }) => joinApi.messages(token, signal),
-    refetchInterval: REFRESH_MS,
+    // No polling: questions and answers are pushed to everyone (useHearingEvents on the page).
   });
   const ask = useMutation({
     mutationFn: (question: string) => joinApi.ask(token, { id: crypto.randomUUID(), question }),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: joinKeys.messages(token) }),
+    // The answer comes back here too (and by push): put it in place without reloading them all.
+    onSuccess: (message) =>
+      queryClient.setQueryData<CourtMessage[]>(joinKeys.messages(token), (messages) =>
+        messages ? [...messages.filter((existing) => existing.id !== message.id), message] : messages,
+      ),
   });
   const [draft, setDraft] = useState("");
   const listRef = useRef<HTMLOListElement>(null);

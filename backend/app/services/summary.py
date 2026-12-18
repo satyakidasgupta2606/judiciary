@@ -60,8 +60,13 @@ class SummaryService:
             warnings.append(f"The document is {len(text):,} characters; only the first {len(sent):,} were summarised.")
         models = ModelService(self.services)
         spec = await models.get_spec_with_level(body.model_id, None)
-        # Thinking spends the output budget too, so use the model's lowest level.
-        thinking_level = choose_background_level(spec, config.BACKGROUND_THINKING_LEVEL)
+        # Thinking spends each part's output budget too, so the default is a low level.
+        # The level chosen under Chunking settings, if this model has it.
+        chosen = next(
+            (name for name, _ in spec.thinking_levels if name.lower() == (body.thinking_level or "").strip().lower()),
+            None,
+        )
+        thinking_level = chosen or choose_background_level(spec, config.BACKGROUND_THINKING_LEVEL)
         thinking_label = thinking_level or ("model's default" if spec.is_reasoning_model else "none")
         # The model's whole output limit for each part: no cap of our own (a large document is
         # split into parts instead, so each write-up has room).

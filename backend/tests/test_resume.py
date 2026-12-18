@@ -162,7 +162,8 @@ async def test_pages_read_before_an_interrupted_cleaning_are_not_read_again(
     reader.broken_page = None
     reader.pages_asked.clear()
     await clean(client, "orders", "Scan.pdf")
-    assert sorted(reader.pages_asked) == [4, 5]  # 2 and 3 were kept from the first run
+    # 2, 3 and 4 (read in the same batch as the page that failed) were kept from the first run.
+    assert sorted(reader.pages_asked) == [5]
 
 
 async def test_search_can_be_limited_to_some_documents(tmp_path: Path) -> None:

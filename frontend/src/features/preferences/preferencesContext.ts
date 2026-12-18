@@ -48,6 +48,10 @@ export type Preferences = {
    *  null when none is enabled (or until the models are known). */
   readModelId: string | null;
   setReadModelId: (id: string) => void;
+  /** Chunking settings -> Thinking for summary: one of the current model's levels (Low, else its
+   *  first, until one is chosen); null for a model that doesn't think. */
+  summaryThinkingLevel: string | null;
+  setSummaryThinkingLevel: (level: string) => void;
   theme: ThemePreference;
   setTheme: (theme: ThemePreference) => void;
 };
@@ -81,6 +85,8 @@ export const PreferencesContext = createContext<Preferences>({
   setChunkOverlapChars: () => undefined,
   readModelId: null,
   setReadModelId: () => undefined,
+  summaryThinkingLevel: null,
+  setSummaryThinkingLevel: () => undefined,
   theme: "system",
   setTheme: () => undefined,
 });

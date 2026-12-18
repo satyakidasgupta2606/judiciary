@@ -48,7 +48,9 @@ export function useDocuments(caseId: string, category: string) {
     queryKey: documentKeys.list(caseId, category),
     queryFn: ({ signal }) => documentsApi.list(caseId, category, signal),
     select: (page) => page.items,
-    refetchInterval: (query) => (query.state.data?.items.some(isEmbedding) ? 2000 : false),
+    // Every 5 s: each refresh reads every document of the folder from Firestore (its free
+    // plan allows 50,000 reads a day), and a cleaning or embedding runs for minutes.
+    refetchInterval: (query) => (query.state.data?.items.some(isEmbedding) ? 5000 : false),
   });
 }
 

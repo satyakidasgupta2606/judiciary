@@ -109,8 +109,8 @@ export const api = {
     parseResponse<T>(await sendRequest("POST", path, { json }, options)),
   put: async <T>(path: string, json: unknown, options?: RequestOptions) =>
     parseResponse<T>(await sendRequest("PUT", path, { json }, options)),
-  delete: async (path: string, options?: RequestOptions) =>
-    parseResponse<undefined>(await sendRequest("DELETE", path, {}, options)),
+  delete: async <T = undefined>(path: string, options?: RequestOptions) =>
+    parseResponse<T>(await sendRequest("DELETE", path, {}, options)),
   postForm: async <T>(path: string, form: FormData, options?: RequestOptions) =>
     parseResponse<T>(await sendRequest("POST", path, { form }, options)),
 };

@@ -32,10 +32,17 @@ type SummaryDialogProps = {
  *  (a long document in parts, each with its own budget, under an overview). Save stores it as "<document> - Summary.txt" in the same
  *  folder, embeds it, and lists it under the document. */
 export function SummaryDialog({ caseId, document, onClose, onSaved }: SummaryDialogProps) {
-  const { modelId, modelLabel } = usePreferences();
+  const { modelId, modelLabel, summaryThinkingLevel } = usePreferences();
   const queryClient = useQueryClient();
   const rate = useUsage().data?.usd_to_inr_rate ?? null;
-  const summaryKey = ["summaries", caseId, document?.category, document?.filename, modelId];
+  const summaryKey = [
+    "summaries",
+    caseId,
+    document?.category,
+    document?.filename,
+    modelId,
+    summaryThinkingLevel,
+  ];
   const summary = useQuery({
     // Kept for the session: reopening shows the same summary instead of paying again. Not under
     // ["documents", …]: refreshing the document list (after Save, Clean, Embed…) must never
@@ -47,6 +54,7 @@ export function SummaryDialog({ caseId, document, onClose, onSaved }: SummaryDia
         document?.category ?? "",
         document?.filename ?? "",
         modelId ?? "",
+        summaryThinkingLevel,
         signal,
       ),
     enabled: document !== null && Boolean(modelId),

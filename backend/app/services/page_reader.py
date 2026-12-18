@@ -15,8 +15,9 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app import config
+from app.core.errors import AppError
 from app.infra.container import Services
-from app.llm.errors import reporting_model_errors
+from app.llm.errors import find_retry_delay, is_rate_limited, reporting_model_errors
 from app.llm.models import ModelSpec
 from app.llm.output import get_message_text, get_usage
 from app.llm.prompts import READ_PAGE_SYSTEM_PROMPT
@@ -68,6 +69,36 @@ def describe_empty_reply(result: Any) -> str:
     return str(reason).strip() or "no reason given"
 
 
+class PagePace:
+    """How many pages are read at once: READ_PAGES_CONCURRENCY until the provider says "too many
+    requests", then one at a time for the rest of the document."""
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        self._active = 0
+        self._changed = asyncio.Condition()
+
+    async def __aenter__(self) -> None:
+        async with self._changed:
+            await self._changed.wait_for(lambda: self._active < self.limit)
+            self._active += 1
+
+    async def __aexit__(self, *_: object) -> None:
+        async with self._changed:
+            self._active -= 1
+            self._changed.notify_all()
+
+    def slow_down(self) -> None:
+        self.limit = 1
+
+
+def get_rate_limit_wait(error: BaseException, attempt: int) -> float:
+    """Google's suggested delay if it gives one, else 15 s doubling; never more than the maximum."""
+    suggested = find_retry_delay(error)
+    backoff = config.READ_PAGES_RATE_LIMIT_FIRST_WAIT_SECONDS * 2 ** (attempt - 1)
+    return min(suggested if suggested is not None else backoff, config.READ_PAGES_RATE_LIMIT_MAX_WAIT_SECONDS)
+
+
 class PageReader:
     def __init__(self, services: Services, user_id: str) -> None:
         self.services = services
@@ -105,6 +136,7 @@ class PageReader:
             if on_progress is not None:
                 await on_progress(0, len(to_read))
             done = 0
+            pace = PagePace(config.READ_PAGES_CONCURRENCY)
             # In batches: each is rendered in one go (the PDF goes to the process pool once a
             # batch, not once a page), then its pages are read at the same time.
             for start in range(0, len(to_read), config.READ_PAGES_CONCURRENCY):
@@ -112,18 +144,25 @@ class PageReader:
                 images = await self.services.run_cpu_bound(render_pdf_pages, data, batch, config.READ_PAGES_DPI)
                 replies = await asyncio.gather(
                     *(
-                        self._read_one(spec, model, image, filename, index + 1, len(pages))
+                        self._read_one(spec, model, image, filename, index + 1, len(pages), pace)
                         for index, image in zip(batch, images, strict=True)
-                    )
+                    ),
+                    return_exceptions=True,
                 )
-                for index, (text, reason) in zip(batch, replies, strict=True):
+                errors = [reply for reply in replies if isinstance(reply, BaseException)]
+                for index, reply in zip(batch, replies, strict=True):
+                    if isinstance(reply, BaseException):
+                        continue
+                    text, reason = reply
                     if text:
                         read[index] = text
                     else:
                         failed[index] = reason
                 done += len(batch)
                 if on_checkpoint is not None:
-                    await on_checkpoint(read, failed)
+                    await on_checkpoint(read, failed)  # pages read before a failure are kept
+                if errors:
+                    raise keeping_pages_note(errors[0], len(read), len(needed)) from errors[0]
                 if on_progress is not None:
                     await on_progress(done, len(to_read))
         texts = []
@@ -139,7 +178,14 @@ class PageReader:
         return PageText(join_pages(texts), len(pages), read, failed, 0, spec.label)
 
     async def _read_one(
-        self, spec: ModelSpec, model: Any, image: bytes, filename: str, page_number: int, page_count: int
+        self,
+        spec: ModelSpec,
+        model: Any,
+        image: bytes,
+        filename: str,
+        page_number: int,
+        page_count: int,
+        pace: PagePace | None = None,
     ) -> tuple[str, str]:
         """(text, "") or, when every attempt came back empty, ("", why). Each attempt is charged."""
         messages = [
@@ -149,10 +195,7 @@ class PageReader:
         reason = "no reason given"
         for _ in range(config.READ_PAGES_ATTEMPTS):
             started = time.monotonic()
-            with reporting_model_errors(spec.label, spec.provider):
-                result = await model.ainvoke(
-                    messages, config={"run_name": "read_page", "tags": ["read_pages", spec.id]}
-                )
+            result = await self._invoke_patiently(spec, model, messages, page_number, pace or PagePace(1))
             await self.billing.charge(
                 model_id=spec.id,
                 model_label=spec.label,
@@ -166,3 +209,42 @@ class PageReader:
             reason = describe_empty_reply(result)
             logger.warning("Read Pages returned nothing", extra={"fields": {"page": page_number, "reason": reason}})
         return "", reason
+
+    @staticmethod
+    async def _invoke_patiently(
+        spec: ModelSpec, model: Any, messages: list[Any], page_number: int, pace: PagePace
+    ) -> Any:
+        """One reading of a page. "Too many requests": wait and try again (one page at a time from
+        then on), up to READ_PAGES_RATE_LIMIT_ATTEMPTS; any other failure, or a daily quota, ends it."""
+        for attempt in range(1, config.READ_PAGES_RATE_LIMIT_ATTEMPTS + 1):
+            try:
+                async with pace:
+                    with reporting_model_errors(spec.label, spec.provider):
+                        return await model.ainvoke(
+                            messages, config={"run_name": "read_page", "tags": ["read_pages", spec.id]}
+                        )
+            except AppError as error:
+                cause = error.__cause__
+                if cause is None or not is_rate_limited(cause) or attempt == config.READ_PAGES_RATE_LIMIT_ATTEMPTS:
+                    raise
+                pace.slow_down()
+                wait = get_rate_limit_wait(cause, attempt)
+                logger.warning(
+                    "Read Pages rate limited; waiting",
+                    extra={"fields": {"page": page_number, "attempt": attempt, "wait_seconds": wait}},
+                )
+                await asyncio.sleep(wait)
+        raise AssertionError("unreachable")
+
+
+def keeping_pages_note(error: BaseException, read_count: int, needed_count: int) -> BaseException:
+    """The error that stopped the reading, saying the pages read so far are kept."""
+    if not isinstance(error, AppError) or not isinstance(error.detail, dict):
+        return error
+    note = (
+        f" The {read_count} of {needed_count} pages read so far are kept: click the scanner icon again "
+        "to read the rest."
+        if read_count
+        else ""
+    )
+    return AppError(error.status_code, str(error.detail["code"]), str(error.detail["message"]) + note)

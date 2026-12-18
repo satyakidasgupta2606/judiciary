@@ -21,6 +21,23 @@ function renderPanel() {
 }
 
 describe("ChunkingSettingsPanel", () => {
+  it("puts Thinking for summary beside Read pages with: Low until chosen, then remembered", async () => {
+    renderPanel();
+    await userEvent.click(await screen.findByText("Chunking settings"));
+    const thinking = await screen.findByRole("combobox", { name: "Thinking for summary" });
+    expect(thinking).toHaveValue("Low");
+    expect(
+      within(thinking)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Off", "Low", "Medium", "High"]);
+    const row = thinking.closest(".grid");
+    expect(row).toContainElement(screen.getByRole("combobox", { name: "Read pages with" }));
+    await userEvent.selectOptions(thinking, "Medium");
+    expect(thinking).toHaveValue("Medium");
+    expect(localStorage.getItem("judiciary.summary_thinking_level")).toBe("Medium");
+  });
+
   it("starts closed, showing the current values, and opens to the two sliders", async () => {
     localStorage.setItem("judiciary.chunk_size_chars", "795"); // saved before the new defaults
     localStorage.setItem("judiciary.chunk_overlap_chars", "133");

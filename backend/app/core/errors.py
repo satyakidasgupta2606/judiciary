@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from google.api_core.exceptions import ResourceExhausted
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config
@@ -61,6 +62,12 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
         fields = [{"loc": list(item["loc"]), "message": item["msg"], "type": item["type"]} for item in error.errors()]
         return _build_error_response(request, 422, "validation_error", "Some fields are invalid.", fields)
+
+    @app.exception_handler(ResourceExhausted)
+    async def database_quota(request: Request, _exc: ResourceExhausted) -> JSONResponse:
+        # Firestore's daily free quota (Spark plan) is used up: say so instead of "Something went wrong".
+        logger.warning("Firestore quota exceeded")
+        return _build_error_response(request, 503, "database_quota", config.DATABASE_QUOTA_MESSAGE)
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, _exc: Exception) -> JSONResponse:

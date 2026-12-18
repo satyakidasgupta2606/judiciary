@@ -142,6 +142,32 @@ def find_status(error: BaseException) -> tuple[int | None, str]:
     return None, ""
 
 
+def is_rate_limited(error: BaseException) -> bool:
+    """The provider said "too many requests" (429) for a limit that recovers within minutes
+    (not a daily quota, which only resets the next day)."""
+    status, _ = find_status(error)
+    if status != 429:
+        return False
+    api_error = find_google_api_error(error)
+    return api_error is None or not _is_daily_quota(api_error)
+
+
+def find_retry_delay(error: BaseException) -> float | None:
+    """How long Google asks to wait before trying again (its RetryInfo, e.g. "41s"), if it says."""
+    api_error = find_google_api_error(error)
+    if api_error is None:
+        return None
+    details = api_error.details if isinstance(api_error.details, dict) else {}
+    body = details.get("error", details)
+    for item in body.get("details") or []:
+        if isinstance(item, dict) and "RetryInfo" in str(item.get("@type", "")):
+            match = re.fullmatch(r"\s*([\d.]+)s\s*", str(item.get("retryDelay", "")))
+            if match:
+                return float(match.group(1))
+    match = re.search(r"retry in ([\d.]+)s", str(api_error.message or ""))
+    return float(match.group(1)) if match else None
+
+
 def describe_model_error(error: BaseException, label: str, provider: str) -> tuple[str, str]:
     """(code, message) for a model call that failed: which model, what went wrong, and what to
     do, e.g. a model the provider has retired. Never includes a key."""
@@ -160,6 +186,18 @@ def describe_model_error(error: BaseException, label: str, provider: str) -> tup
         key = config.PROVIDER_KEY_SETTINGS.get(provider, "its API key")
         return "model_key_refused", f"{name} refused {key} for {label}: check the key on the server.{said}"
     if status == 429:
+        api_error = find_google_api_error(error)
+        if api_error is not None and _is_daily_quota(api_error):
+            limit = next((v.get("quotaValue") for v in _quota_violations(api_error) if v.get("quotaValue")), None)
+            limit_text = f" ({limit} requests a day)" if limit else ""
+            return (
+                "model_daily_quota",
+                f"{label} has used up its daily Google quota for this API key's project{limit_text}. It resets "
+                "at midnight US Pacific time (1:30 pm in India; 12:30 pm in summer); or turn on billing for the "
+                f"project in Google AI Studio, or choose another model. ({_quota_detail(api_error)})",
+            )
+        if api_error is not None:
+            said = f" ({_quota_detail(api_error)})"
         return (
             "model_rate_limited",
             f"{label} is over its {name} rate limit or quota. Wait a minute and try again, or raise the limit.{said}",

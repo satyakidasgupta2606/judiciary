@@ -178,3 +178,18 @@ async def test_a_pdf_not_cleaned_yet_cant_be_summarized(client: AsyncClient, cas
     assert "summaries then use the cleaned copy" in refused.json()["message"]
     await clean(client, "court-proceedings", "Day 1.pdf")  # no page needs it: the original is summarized
     assert (await client.post(path, json={"model_id": "gpt-4.1"})).status_code == 200
+
+
+async def test_thinking_for_summary_uses_the_chosen_level_else_low(
+    client: AsyncClient, services: Any, case: dict[str, Any]
+) -> None:
+    accepted = await upload(client, "court-proceedings", "Day 1.pdf", PROCEEDING_LINES)
+    await wait_job(client, accepted["job"]["id"])
+    services.model_factory.reply = "Section written up."
+    for chosen, used in (("Medium", "Medium"), ("medium", "Medium"), (None, "Low"), ("Extreme", "Low")):
+        body: dict[str, Any] = {"model_id": "gemini-2.5-flash-lite"}
+        if chosen:
+            body["thinking_level"] = chosen
+        written = (await client.post(URL, json=body)).json()
+        assert written["thinking_label"] == used  # the model's own spelling
+        assert services.model_factory.thinking_levels[-1] == used

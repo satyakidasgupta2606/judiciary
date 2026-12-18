@@ -62,4 +62,8 @@ export const META: Meta = {
   transcribe_model_label: null,
 };
 
-export const server = setupServer(http.get(`${API}/meta`, () => HttpResponse.json(META)));
+export const server = setupServer(
+  http.get(`${API}/meta`, () => HttpResponse.json(META)),
+  // The bench's questions: none, unless a test says otherwise.
+  http.get(`${API}/join/:token/bench`, () => HttpResponse.json({ items: [], ended_at: null })),
+);

@@ -13,28 +13,56 @@ import { cn } from "@/shared/lib/cn";
 import { courtRoomApi } from "../api";
 import { courtRoomKeys, useCourtRoomHearing } from "../hooks";
 import { buildJoinLink } from "../joinLink";
-import type { Attendee, CourtRoomHearing } from "../types";
+import { formatCountdown, useCountdown } from "../countdown";
+import type { Attendee, CourtRoomHearing, Floor, FloorCreate } from "../types";
 import { ArgumentsBox } from "./ArgumentsBox";
+import { CallOnDialog } from "./CallOnDialog";
 import { CaseDetailsDialog } from "./CaseDetailsDialog";
 import { CaseDocuments } from "./CaseDocuments";
-import { HearingConversation } from "./HearingConversation";
+import { BenchQuestions } from "./BenchQuestions";
+import { LiveSpeaking } from "./LiveSpeaking";
+import { useHearingEvents } from "../useHearingEvents";
 import { HearingRetrievalSettings } from "./HearingRetrievalSettings";
+import { HearingPromptNote } from "./HearingPromptNote";
 
 /** Someone expected at the hearing: `name` as they join, `label` as shown (e.g. "Surya Kant (Lead)"). */
 type Person = { name: string; label: string; isYou?: boolean };
 
 const toPeople = (names: string[]): Person[] => names.map((name) => ({ name, label: name }));
 
-/** The bench or one side's advocates as a row of chips: green with the time once joined. */
+/** The time left on the chip of the advocate called on with a time limit. */
+function ChipTimer({ endsAt }: { endsAt: string }) {
+  const secondsLeft = useCountdown(endsAt);
+  if (secondsLeft === null) return null;
+  return (
+    <span
+      className={cn(
+        "rounded-extra-small px-1.5 tabular-nums",
+        secondsLeft > 0 ? "bg-primary text-on-primary" : "bg-error text-on-error",
+      )}
+    >
+      {secondsLeft > 0 ? formatCountdown(secondsLeft) : "Time's up"}
+    </span>
+  );
+}
+
+/** The bench or one side's advocates as a row of chips: green with the time once joined. With
+ *  `onPick` (advocates, for the Lead Judge) each is a button: clicking opens Call on (with a
+ *  time limit), or, for the one called on, their time and End the call. */
 function AttendanceList({
   title,
   people,
   attendance,
+  floor = null,
+  onPick,
 }: {
   title: string;
   people: Person[];
   attendance: Attendee[];
+  floor?: Floor | null;
+  onPick?: ((name: string) => void) | undefined;
 }) {
+  const calledOn = floor?.name ?? null;
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <h3 className="text-title-small text-on-surface">{title}</h3>
@@ -42,25 +70,52 @@ function AttendanceList({
         <ul className="flex flex-wrap gap-2">
           {people.map(({ name, label, isYou = false }) => {
             const joined = attendance.find((attendee) => attendee.name === name);
-            return (
-              <li
-                key={name}
-                className={cn(
-                  "inline-flex h-9 items-center gap-2 rounded-small px-3 text-label-large",
-                  joined
-                    ? "bg-success-container text-on-success-container"
-                    : "border border-outline-variant text-on-surface",
-                  isYou && "ring-2 ring-primary",
-                )}
-              >
-                {joined ? <Icon name="howToReg" className="size-4" /> : null}
+            const isCalled = calledOn === name;
+            const chip = cn(
+              "inline-flex h-9 items-center gap-2 rounded-small px-3 text-label-large",
+              joined
+                ? "bg-success-container text-on-success-container"
+                : "border border-outline-variant text-on-surface",
+              isYou && "ring-2 ring-primary",
+              isCalled && "ring-3 ring-primary ring-offset-2 ring-offset-surface",
+            );
+            const content = (
+              <>
+                {isCalled ? (
+                  <Icon name="recordVoiceOver" className="size-4" />
+                ) : joined ? (
+                  <Icon name="howToReg" className="size-4" />
+                ) : null}
                 <span>
                   {label}
                   {joined
                     ? ` · Joined ${formatTime(new Date(joined.joined_at).toTimeString().slice(0, 5))}`
                     : ""}
                 </span>
+                {isCalled && floor?.ends_at ? <ChipTimer endsAt={floor.ends_at} /> : null}
                 {joined ? null : <span className="sr-only">(not joined)</span>}
+              </>
+            );
+            return (
+              <li key={name}>
+                {onPick ? (
+                  <button
+                    type="button"
+                    className={cn(chip, "cursor-pointer hover:brightness-95")}
+                    aria-pressed={isCalled}
+                    aria-haspopup="dialog"
+                    title={
+                      isCalled
+                        ? `${name}'s time: give more time or end the call`
+                        : `Call on ${name}, with a time limit`
+                    }
+                    onClick={() => onPick(name)}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <span className={chip}>{content}</span>
+                )}
               </li>
             );
           })}
@@ -97,7 +152,7 @@ type CourtHearingDialogProps = { hearingId: string | null; onClose: () => void }
 
 /**
  * A hearing in court: the join link (copy it to the judges and advocates) at the top, then the
- * bench and both sides' advocates, each marked as they join (checked every 10 seconds).
+ * bench and both sides' advocates, each marked as they join (pushed the moment they do).
  */
 export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogProps) {
   const detail = useCourtRoomHearing(hearingId);
@@ -113,8 +168,20 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
       void queryClient.invalidateQueries({ queryKey: ["join"] }); // the record is now in Documents
     },
   });
+  const [pickedName, setPickedName] = useState<string | null>(null);
+  const callOn = useMutation({
+    mutationFn: (body: FloorCreate) => courtRoomApi.callOn(hearingId ?? "", body),
+    onSuccess: (floor, body) => {
+      queryClient.setQueryData<CourtRoomHearing>(courtRoomKeys.hearing(hearingId ?? ""), (hearing) =>
+        hearing ? { ...hearing, floor } : hearing,
+      );
+      if (!body.add_minutes) setPickedName(null); // called on, or the call ended: done
+    },
+  });
   const [copyError, setCopyError] = useState<unknown>(null);
   const data = detail.data;
+  // Everything in the hearing is pushed here as it happens (no checking every few seconds).
+  useHearingEvents(data?.join_token ?? null, { hearingId, isEnded: Boolean(data?.ended_at) });
   const link = data ? buildJoinLink(data.join_token) : "";
   const attendance = data?.attendance ?? [];
   const bench: Person[] =
@@ -221,23 +288,72 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
               title="Petitioner's Advocates"
               people={toPeople(data.petitioner_advocates)}
               attendance={onSide("petitioner")}
+              floor={data.floor}
+              onPick={data.ended_at ? undefined : setPickedName}
             />
             <AttendanceList
               title="Respondent's Advocates"
               people={toPeople(data.respondent_advocates)}
               attendance={onSide("respondent")}
+              floor={data.floor}
+              onPick={data.ended_at ? undefined : setPickedName}
             />
+            {data.ended_at ? null : (
+              <p className="text-body-small text-on-surface-variant" aria-live="polite">
+                {data.floor
+                  ? `Called on: ${data.floor.name} (their screen shows it${data.floor.ends_at ? ", with the time left" : ""}). Click the name for more time or to end the call.`
+                  : "Click an advocate's name to call on them, with a time limit: their screen highlights their name and counts down."}
+              </p>
+            )}
+            <ErrorNotice error={callOn.error} title="Couldn't call on the advocate" />
+            {pickedName && !data.ended_at ? (
+              <CallOnDialog
+                name={pickedName}
+                floor={data.floor}
+                isSaving={callOn.isPending}
+                onSave={(body) => callOn.mutate(body)}
+                onClose={() => {
+                  setPickedName(null);
+                  callOn.reset();
+                }}
+              />
+            ) : null}
             {data.hearing.case_id && !data.ended_at ? (
-              <HearingRetrievalSettings hearingId={data.hearing.id} saved={data.retrieval} />
+              <HearingRetrievalSettings
+                saved={data.retrieval}
+                save={(settings) => courtRoomApi.saveRetrieval(data.hearing.id, settings)}
+                onSaved={(result) =>
+                  queryClient.setQueryData<CourtRoomHearing>(
+                    courtRoomKeys.hearing(data.hearing.id),
+                    (current) => (current ? { ...current, retrieval: result } : current),
+                  )
+                }
+              />
             ) : null}
             {data.hearing.case_id ? (
               <ArgumentsBox
                 token={data.join_token}
                 liveModelLabel={data.live_dictation_model_label ?? null}
+                viewerSide="bench"
               />
             ) : null}
-            <HearingConversation token={data.join_token} isEnded={Boolean(data.ended_at)} />
+            <LiveSpeaking
+              token={data.join_token}
+              viewerName={data.hearing.judges.find((judge) => judge.is_lead)?.name ?? ""}
+            />
+            <BenchQuestions
+              token={data.join_token}
+              advocates={[...data.petitioner_advocates, ...data.respondent_advocates]}
+              calledOn={data.floor?.name ?? null}
+              viewer={{
+                name: data.hearing.judges.find((judge) => judge.is_lead)?.name ?? "",
+                side: "bench",
+              }}
+              liveModelLabel={data.live_dictation_model_label ?? null}
+              isEnded={Boolean(data.ended_at)}
+            />
             {data.hearing.case_id ? <CaseDocuments token={data.join_token} /> : null}
+            <HearingPromptNote />
           </div>
         ) : null}
       </Dialog>

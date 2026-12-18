@@ -556,6 +556,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/court-room/hearings/{hearing_id}/floor": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** The Lead Judge calls on an advocate (their page highlights their name); no name ends it */
+    put: operations["call_on_api_v1_court_room_hearings__hearing_id__floor_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/court-room/hearings/{hearing_id}/retrieval": {
     parameters: {
       query?: never;
@@ -564,7 +581,7 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** The Lead Judge sets the retrieval settings the hearing's AI answers everyone with */
+    /** The Lead Judge's own retrieval settings: the AI answers the Lead Judge's questions with them */
     put: operations["save_retrieval_api_v1_court_room_hearings__hearing_id__retrieval_put"];
     post?: never;
     delete?: never;
@@ -677,6 +694,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/join/{token}/arguments/ai": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** The AI makes your next submission (your side, or the bench's questions), charged to the Lead Judge */
+    post: operations["argue_api_v1_join__token__arguments_ai_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/join/{token}/arguments/{argument_id}/audio": {
     parameters: {
       query?: never;
@@ -686,6 +720,194 @@ export interface paths {
     };
     /** Play an argument's recording */
     get: operations["get_argument_audio_api_v1_join__token__arguments__argument_id__audio_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/arguments/{argument_id}/passages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every passage the search found for an AI argument (the one who pressed AI, and the Lead Judge) */
+    get: operations["get_argument_passages_api_v1_join__token__arguments__argument_id__passages_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/arguments/{argument_id}/prompt": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The prompt an AI argument was made with (the one who pressed AI, and the Lead Judge) */
+    get: operations["get_argument_prompt_api_v1_join__token__arguments__argument_id__prompt_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/bench": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The bench's questions and the replies, oldest first */
+    get: operations["get_bench_api_v1_join__token__bench_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/bench/questions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** A judge's question or comment (Human judges) */
+    post: operations["ask_bench_question_api_v1_join__token__bench_questions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/bench/questions/ai": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** The AI judge puts a question (AI judge window), charged to the Lead Judge */
+    post: operations["ask_ai_bench_question_api_v1_join__token__bench_questions_ai_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/bench/questions/{question_id}/replies": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Send your reply (while you hold the turn) */
+    post: operations["reply_to_bench_api_v1_join__token__bench_questions__question_id__replies_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/bench/questions/{question_id}/replies/ai": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** AI: the AI answers the question for you at once (takes and frees your turn), charged to the Lead Judge */
+    post: operations["ai_reply_to_bench_api_v1_join__token__bench_questions__question_id__replies_ai_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/bench/questions/{question_id}/replies/draft": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** AI drafts your reply for you to edit (while you hold the turn), charged to the Lead Judge */
+    post: operations["draft_bench_reply_api_v1_join__token__bench_questions__question_id__replies_draft_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/bench/questions/{question_id}/turn": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reply: take the turn to reply (one advocate at a time) */
+    post: operations["take_reply_turn_api_v1_join__token__bench_questions__question_id__turn_post"];
+    /** Give up your turn to reply */
+    delete: operations["give_up_reply_turn_api_v1_join__token__bench_questions__question_id__turn_delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/bench/{item_id}/passages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every passage the AI judge's search found for a question (everyone in the hearing) */
+    get: operations["get_bench_passages_api_v1_join__token__bench__item_id__passages_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/bench/{item_id}/prompt": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The prompt an AI judge question was made with (everyone in the hearing) */
+    get: operations["get_bench_prompt_api_v1_join__token__bench__item_id__prompt_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -728,6 +950,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/join/{token}/events": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Push: the hearing's changes as they happen (messages, arguments, who joined, ended)
+     * @description One Server-Sent Events stream per open hearing page: who you are is checked once here,
+     *     then each change is pushed to everyone (no polling, no reads per refresh).
+     */
+    get: operations["hearing_events_api_v1_join__token__events_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/join/{token}/folders": {
     parameters: {
       query?: never;
@@ -757,6 +1000,57 @@ export interface paths {
     put?: never;
     /** Ask in the hearing's conversation; the AI answers (charged to the Lead Judge) */
     post: operations["ask_api_v1_join__token__messages_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/order/draft": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** AI drafts today's order for a judge to edit and save, charged to the Lead Judge */
+    post: operations["draft_order_api_v1_join__token__order_draft_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/retrieval": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Your own retrieval settings: the AI answers your questions in this hearing with them */
+    put: operations["save_my_retrieval_api_v1_join__token__retrieval_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/speaking": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Your words as you dictate an argument, shown live to everyone else (empty: you stopped) */
+    put: operations["update_speaking_api_v1_join__token__speaking_put"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1152,6 +1446,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /**
+     * AiDraft
+     * @description Text the AI drafted for you to check and edit before you send or save it.
+     */
+    AiDraft: {
+      /** Model Label */
+      model_label: string;
+      /** Sources */
+      sources: components["schemas"]["CourtSource"][];
+      /** Text */
+      text: string;
+    };
+    /** AiDraftCreate */
+    AiDraftCreate: {
+      /**
+       * Model Id
+       * @description The chat model that drafts
+       */
+      model_id: string;
+    };
     /** AmountRangeRead */
     AmountRangeRead: {
       /** Default */
@@ -1215,6 +1529,153 @@ export interface components {
        * @enum {string}
        */
       side: "bench" | "petitioner" | "respondent";
+    };
+    /** BenchAiQuestionCreate */
+    BenchAiQuestionCreate: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Made by the sender's browser; sending again with it changes nothing
+       */
+      id: string;
+      /**
+       * Model Id
+       * @description The chat model the AI judge uses
+       */
+      model_id: string;
+      /**
+       * To Name
+       * @description An advocate; None: all counsel
+       */
+      to_name?: string | null;
+    };
+    /** BenchAiReplyCreate */
+    BenchAiReplyCreate: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Made by the sender's browser; sending again with it changes nothing
+       */
+      id: string;
+      /**
+       * Model Id
+       * @description The chat model that answers for you
+       */
+      model_id: string;
+    };
+    /**
+     * BenchItem
+     * @description A question or comment from the bench (kind "question"), or an advocate's reply to one.
+     *     pane: "human" for a judge's own words, "ai" for the AI judge's.
+     */
+    BenchItem: {
+      /** Author Name */
+      author_name: string;
+      /**
+       * Author Side
+       * @enum {string}
+       */
+      author_side: "bench" | "petitioner" | "respondent";
+      /** Created At */
+      created_at: string;
+      /** Error */
+      error: string | null;
+      /**
+       * Has Prompt
+       * @description The AI judge's prompt and passages were kept
+       * @default false
+       */
+      has_prompt: boolean;
+      /** Id */
+      id: string;
+      /**
+       * Is Ai
+       * @default false
+       */
+      is_ai: boolean;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "question" | "reply";
+      /** Model Label */
+      model_label: string | null;
+      /**
+       * Pane
+       * @enum {string}
+       */
+      pane: "human" | "ai";
+      /**
+       * Question Id
+       * @description The question a reply answers
+       */
+      question_id: string | null;
+      /** @description A question's reply turn, while someone holds it */
+      replying: components["schemas"]["BenchTurn"] | null;
+      /** Sources */
+      sources: components["schemas"]["CourtSource"][];
+      /**
+       * Status
+       * @default made
+       * @enum {string}
+       */
+      status: "writing" | "made" | "failed";
+      /** Text */
+      text: string;
+      /**
+       * To Name
+       * @description A question for one advocate; None: for all counsel
+       */
+      to_name: string | null;
+    };
+    /** BenchQuestionCreate */
+    BenchQuestionCreate: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Made by the sender's browser; sending again with it changes nothing
+       */
+      id: string;
+      /** Text */
+      text: string;
+      /**
+       * To Name
+       * @description An advocate; None: all counsel
+       */
+      to_name?: string | null;
+    };
+    /** BenchReplyCreate */
+    BenchReplyCreate: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Made by the sender's browser; sending again with it changes nothing
+       */
+      id: string;
+      /** Text */
+      text: string;
+    };
+    /** BenchThread */
+    BenchThread: {
+      /** Ended At */
+      ended_at: string | null;
+      /** Items */
+      items: components["schemas"]["BenchItem"][];
+    };
+    /**
+     * BenchTurn
+     * @description Who is replying to a question now (one at a time); others wait until it ends.
+     */
+    BenchTurn: {
+      /**
+       * Ends At
+       * @description When the turn ends by itself if no reply is sent
+       */
+      ends_at: string;
+      /** Name */
+      name: string;
+      /** Started At */
+      started_at: string;
     };
     /** Body_add_argument_api_v1_join__token__arguments_post */
     Body_add_argument_api_v1_join__token__arguments_post: {
@@ -1555,9 +2016,24 @@ export interface components {
       /** Search Count */
       search_count: number | null;
     };
+    /** CourtAiArgumentCreate */
+    CourtAiArgumentCreate: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Made by the sender's browser; sending again with it changes nothing
+       */
+      id: string;
+      /**
+       * Model Id
+       * @description The chat model that argues (an enabled chat model)
+       */
+      model_id: string;
+    };
     /**
      * CourtArgument
-     * @description One argument or observation recorded in the hearing (dictated or typed).
+     * @description One argument or observation recorded in the hearing (dictated, typed, or made by the AI
+     *     for the person who pressed AI).
      */
     CourtArgument: {
       /** Author Name */
@@ -1569,14 +2045,46 @@ export interface components {
       author_side: "bench" | "petitioner" | "respondent";
       /** Created At */
       created_at: string;
+      /** Error */
+      error: string | null;
       /**
        * Has Audio
        * @description A recording was saved with it (dictated)
        * @default false
        */
       has_audio: boolean;
+      /**
+       * Has Prompt
+       * @description Its prompt and passages were kept (AI arguments made since Dec 15, 2026)
+       * @default false
+       */
+      has_prompt: boolean;
       /** Id */
       id: string;
+      /**
+       * Is Ai
+       * @description Made by the AI on this person's behalf (the AI button)
+       * @default false
+       */
+      is_ai: boolean;
+      /**
+       * Model Label
+       * @description The model that argued (AI arguments)
+       */
+      model_label: string | null;
+      /**
+       * Sources
+       * @description The documents an AI argument cites, by number
+       * @default []
+       */
+      sources: components["schemas"]["CourtSource"][];
+      /**
+       * Status
+       * @description arguing: the AI is still writing it; failed: see error
+       * @default made
+       * @enum {string}
+       */
+      status: "arguing" | "made" | "failed";
       /** Text */
       text: string;
     };
@@ -1681,6 +2189,8 @@ export interface components {
       case_name: string;
       /** Ended At */
       ended_at: string | null;
+      /** @description The advocate the Lead Judge has called on */
+      floor: components["schemas"]["Floor"] | null;
       hearing: components["schemas"]["HearingRead"];
       /**
        * Join Token
@@ -1985,6 +2495,52 @@ export interface components {
       /** Filed By Side */
       filed_by_side?: string | null;
     };
+    /** Floor */
+    Floor: {
+      /** Called At */
+      called_at: string;
+      /**
+       * Ends At
+       * @description When their time is up (UTC); None: no limit
+       */
+      ends_at: string | null;
+      /**
+       * Name
+       * @description The advocate the bench has called on
+       */
+      name: string;
+      /**
+       * Side
+       * @enum {string}
+       */
+      side: "bench" | "petitioner" | "respondent";
+      /**
+       * Time Limit Minutes
+       * @description The time given in all (None: no limit)
+       */
+      time_limit_minutes: number | null;
+    };
+    /**
+     * FloorCreate
+     * @description The Lead Judge calls on an advocate (clicking their name): their own page highlights it.
+     */
+    FloorCreate: {
+      /**
+       * Add Minutes
+       * @description More time for the advocate already called on (keeps the call; ignores time_limit_minutes)
+       */
+      add_minutes?: number | null;
+      /**
+       * Name
+       * @description The advocate called on; None: nobody (the call is over)
+       */
+      name?: string | null;
+      /**
+       * Time Limit Minutes
+       * @description How long they have, from now; None: no limit
+       */
+      time_limit_minutes?: number | null;
+    };
     /** FolderCreate */
     FolderCreate: {
       /**
@@ -2260,6 +2816,11 @@ export interface components {
      */
     JoinInfo: {
       /**
+       * Attendance
+       * @description Who joined, and when
+       */
+      attendance: components["schemas"]["Attendee"][];
+      /**
        * Bench
        * @description The judges on the bench, Lead Judge first
        */
@@ -2282,6 +2843,8 @@ export interface components {
       court_no: string;
       /** Ended At */
       ended_at: string | null;
+      /** @description The advocate the Lead Judge has called on */
+      floor: components["schemas"]["Floor"] | null;
       /** Hearing Date */
       hearing_date: string;
       /**
@@ -2305,6 +2868,8 @@ export interface components {
       petitioner_advocates: string[];
       /** Respondent Advocates */
       respondent_advocates: string[];
+      /** @description Your Retrieval settings: the AI answers your questions with them */
+      retrieval: components["schemas"]["RetrievalSettingsRead"];
       /** Start Time */
       start_time: string;
     };
@@ -3287,6 +3852,14 @@ export interface components {
       /** Score */
       score: number;
     };
+    /** SpeakingUpdate */
+    SpeakingUpdate: {
+      /**
+       * Text
+       * @description Your words so far; empty: you stopped
+       */
+      text: string;
+    };
     /**
      * StateCreate
      * @description Master -> States: a state or union territory offered for an advocate's address.
@@ -3306,6 +3879,8 @@ export interface components {
     SummaryCreate: {
       /** Model Id */
       model_id: string;
+      /** Thinking Level */
+      thinking_level?: string | null;
     };
     /**
      * SummaryPromptCall
@@ -5161,6 +5736,41 @@ export interface operations {
       };
     };
   };
+  call_on_api_v1_court_room_hearings__hearing_id__floor_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        hearing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FloorCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Floor"] | null;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   save_retrieval_api_v1_court_room_hearings__hearing_id__retrieval_put: {
     parameters: {
       query?: never;
@@ -5428,6 +6038,41 @@ export interface operations {
       };
     };
   };
+  argue_api_v1_join__token__arguments_ai_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CourtAiArgumentCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtArguments"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   get_argument_audio_api_v1_join__token__arguments__argument_id__audio_get: {
     parameters: {
       query?: never;
@@ -5446,6 +6091,407 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_argument_passages_api_v1_join__token__arguments__argument_id__passages_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        argument_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TurnPassagesRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_argument_prompt_api_v1_join__token__arguments__argument_id__prompt_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        argument_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TurnPromptRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_bench_api_v1_join__token__bench_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BenchThread"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  ask_bench_question_api_v1_join__token__bench_questions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BenchQuestionCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BenchThread"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  ask_ai_bench_question_api_v1_join__token__bench_questions_ai_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BenchAiQuestionCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BenchThread"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  reply_to_bench_api_v1_join__token__bench_questions__question_id__replies_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        question_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BenchReplyCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BenchThread"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  ai_reply_to_bench_api_v1_join__token__bench_questions__question_id__replies_ai_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        question_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BenchAiReplyCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BenchThread"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  draft_bench_reply_api_v1_join__token__bench_questions__question_id__replies_draft_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        question_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiDraftCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AiDraft"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  take_reply_turn_api_v1_join__token__bench_questions__question_id__turn_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        question_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BenchThread"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  give_up_reply_turn_api_v1_join__token__bench_questions__question_id__turn_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        question_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BenchThread"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_bench_passages_api_v1_join__token__bench__item_id__passages_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TurnPassagesRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_bench_prompt_api_v1_join__token__bench__item_id__prompt_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TurnPromptRead"];
+        };
       };
       /** @description Validation Error */
       422: {
@@ -5510,6 +6556,37 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  hearing_events_api_v1_join__token__events_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/event-stream": unknown;
+        };
       };
       /** @description Validation Error */
       422: {
@@ -5607,6 +6684,109 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["CourtMessage"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  draft_order_api_v1_join__token__order_draft_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiDraftCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AiDraft"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  save_my_retrieval_api_v1_join__token__retrieval_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RetrievalSettingsCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RetrievalSettingsRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  update_speaking_api_v1_join__token__speaking_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SpeakingUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

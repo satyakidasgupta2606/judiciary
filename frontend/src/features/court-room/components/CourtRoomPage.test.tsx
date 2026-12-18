@@ -49,6 +49,7 @@ const DETAIL: CourtRoomHearing = {
   join_token: "Ab3dEfGh1jKlMnOpQrStUv",
   my_judge_ids: ["sk"],
   ended_at: null,
+  floor: null,
   record_filename: null,
   live_dictation_model_label: null,
   retrieval: {
@@ -129,18 +130,18 @@ describe("CourtRoomPage", () => {
     const dialog = await screen.findByRole("dialog", { name: "WP(C) 640/2025" });
     const settings = await within(dialog).findByRole("region", { name: "Retrieval settings" });
     const advocates = within(dialog).getByRole("region", { name: "Respondent's Advocates" });
-    const argumentsBox = within(dialog).getByRole("region", { name: "Arguments" });
+    const order = within(dialog).getByRole("region", { name: "Order" });
     const isBefore = (first: Node, second: Node) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(isBefore(advocates, settings) && isBefore(settings, argumentsBox)).toBe(true);
+    expect(isBefore(advocates, settings) && isBefore(settings, order)).toBe(true);
+    // Judges don't argue: no Arguments section for them.
+    expect(within(dialog).queryByRole("region", { name: "Arguments" })).not.toBeInTheDocument();
     expect(
       within(settings).getByText(/Automatic · 12 chunks · Similarity · No re-ranking · 2,048 tokens/),
     ).toBeInTheDocument();
     await waitFor(() => expect(saved).toEqual({ ...DETAIL.retrieval, chunk_count: 12 }));
     expect(
-      await within(settings).findByText(
-        /The AI answers everyone's questions in this hearing with these settings/,
-      ),
+      await within(settings).findByText(/The AI answers your questions in this hearing with these settings/),
     ).toBeInTheDocument();
   });
 
@@ -178,7 +179,51 @@ describe("CourtRoomPage", () => {
         .getAllByRole("listitem")
         .map((chip) => chip.textContent),
     ).toEqual([expect.stringMatching(/^Surya Kant \(Lead, You\) · Joined /), "Joymalya Bagchi(not joined)"]);
-    expect(within(bench).getAllByRole("listitem")[0]).toHaveClass("ring-primary"); // you, picked out
+    expect(within(bench).getAllByRole("listitem").at(0)?.firstElementChild).toHaveClass("ring-primary"); // you
+    expect(within(bench).queryAllByRole("button")).toEqual([]); // judges aren't called on
+
+    // Clicking an advocate opens Call on, with a time limit; their page highlights their name.
+    const sent: unknown[] = [];
+    const endsAt = new Date(Date.now() + 5 * 60_000).toISOString();
+    server.use(
+      http.put(`${API}/court-room/hearings/h1/floor`, async ({ request }) => {
+        const body = (await request.json()) as {
+          name: string | null;
+          time_limit_minutes?: number | null;
+          add_minutes?: number | null;
+        };
+        sent.push(body);
+        if (!body.name) return HttpResponse.json(null);
+        const isMore = Boolean(body.add_minutes);
+        return HttpResponse.json({
+          name: body.name,
+          side: "petitioner",
+          called_at: "2026-12-05T05:10:00Z",
+          time_limit_minutes: isMore ? 7 : (body.time_limit_minutes ?? null),
+          ends_at: isMore ? new Date(Date.now() + 7 * 60_000).toISOString() : endsAt,
+        });
+      }),
+    );
+    await user.click(within(petitioners).getByRole("button", { name: /^Prashant Bhushan/ }));
+    const callOn = await screen.findByRole("dialog", { name: "Call on Prashant Bhushan" });
+    await user.selectOptions(within(callOn).getByRole("combobox", { name: "Time limit" }), "5");
+    await user.click(within(callOn).getByRole("button", { name: "Call on" }));
+    await expect.poll(() => sent.at(-1)).toEqual({ name: "Prashant Bhushan", time_limit_minutes: 5 });
+    const called = await within(petitioners).findByRole("button", { pressed: true });
+    expect(called).toHaveTextContent(/Prashant Bhushan.*[45]:\d\d/); // the time left, on the chip
+    expect(screen.queryByRole("dialog", { name: "Call on Prashant Bhushan" })).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/^Called on: Prashant Bhushan/)).toBeInTheDocument();
+
+    // Clicking them again: more time, or end the call.
+    await user.click(called);
+    const floor = await screen.findByRole("dialog", { name: "Prashant Bhushan has the floor" });
+    expect(within(floor).getByText(/[45]:\d\d left \(5 min given\)/)).toBeInTheDocument();
+    await user.click(within(floor).getByRole("button", { name: "+2 min" }));
+    await expect.poll(() => sent.at(-1)).toEqual({ name: "Prashant Bhushan", add_minutes: 2 });
+    expect(await within(floor).findByText(/\(7 min given\)/)).toBeInTheDocument();
+    await user.click(within(floor).getByRole("button", { name: "End the call" }));
+    await expect.poll(() => sent.at(-1)).toEqual({ name: null });
+    await waitFor(() => expect(within(petitioners).queryByRole("button", { pressed: true })).toBeNull());
     expect(within(dialog).getByRole("region", { name: "Respondent's Advocates" })).toHaveTextContent(
       "Rakesh Dwivedi",
     );
@@ -233,8 +278,10 @@ describe("CourtRoomPage", () => {
       within(dialog).getByText(/“Court Room arguments 2026-12-05 10.30 Court 1.txt”/),
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox", { name: "Link to join" })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole("textbox", { name: "Ask about the case" })).not.toBeInTheDocument();
-    expect(within(dialog).getByText("The hearing has ended; nothing was asked.")).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("textbox", { name: "Your question or comment" }),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).getByText("No questions from the judges yet.")).toBeInTheDocument();
     await waitFor(() =>
       expect(within(dialog).queryByRole("button", { name: "End hearing" })).not.toBeInTheDocument(),
     );

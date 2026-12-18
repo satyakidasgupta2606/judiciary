@@ -1,44 +1,44 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type SyntheticEvent } from "react";
-import { joinApi, joinKeys, type CourtArgument } from "@/features/join/api";
+import { useEffect, useState } from "react";
+import {
+  joinApi,
+  joinKeys,
+  type CourtArgument,
+  type CourtArguments,
+  type CourtSource,
+} from "@/features/join/api";
 import { formatTime } from "@/features/roster/dates";
 import { Button } from "@/shared/components/Button";
 import { ErrorNotice } from "@/shared/components/ErrorNotice";
+import { ExpansionPanel } from "@/shared/components/ExpansionPanel";
 import { Icon } from "@/shared/components/Icon";
 import { Notice } from "@/shared/components/Notice";
-import { SelectField } from "@/shared/components/SelectField";
-import { TextArea } from "@/shared/components/TextArea";
-import { useArgumentRecorder } from "@/shared/hooks/useArgumentRecorder";
-import { useDictation } from "@/shared/hooks/useDictation";
-import { useLiveDictation } from "@/shared/hooks/useLiveDictation";
-import { cn } from "@/shared/lib/cn";
+import { PassagesSourceDialog } from "@/features/assistant/components/PassagesDialog";
+import { PromptSourceDialog } from "@/features/assistant/components/PromptDialog";
+import { CitesDialog } from "./CitesDialog";
+import { HumanAiComposer } from "./HumanAiComposer";
 
-const REFRESH_MS = 5_000;
 const ARGUMENT_MAX_CHARS = 20_000;
-const LANGUAGES = [
-  { value: "en-IN", label: "English (India)" },
-  { value: "hi-IN", label: "Hindi" },
-];
 const SIDE_LABEL: Record<CourtArgument["author_side"], string> = {
   bench: "Bench",
   petitioner: "For the petitioner",
   respondent: "For the respondent",
 };
 
-const ENGINE_KEY = "judiciary.dictation_engine"; // "browser" | "live": a UI preference only
-type Engine = "browser" | "live";
+const lastAiArgumentKey = (token: string) => `judiciary.last_ai_argument.${token}`;
 
-function readEngine(): Engine {
+/** The last AI argument made from this browser in this hearing (for Prompt and Passage). */
+function readLastAiArgument(token: string): string | null {
   try {
-    return localStorage.getItem(ENGINE_KEY) === "live" ? "live" : "browser";
+    return localStorage.getItem(lastAiArgumentKey(token));
   } catch {
-    return "browser"; // storage disabled
+    return null;
   }
 }
 
-function writeEngine(engine: Engine) {
+function writeLastAiArgument(token: string, argumentId: string) {
   try {
-    localStorage.setItem(ENGINE_KEY, engine);
+    localStorage.setItem(lastAiArgumentKey(token), argumentId);
   } catch {
     /* storage disabled */
   }
@@ -69,185 +69,275 @@ function Recording({ token, argumentId }: { token: string; argumentId: string })
   );
 }
 
+/** One argument (or part of the order) as recorded: time, who, By AI, the text or its state. */
+function ArgumentItem({
+  token,
+  item,
+  onCites,
+}: {
+  token: string;
+  item: CourtArgument;
+  onCites: (sources: CourtSource[]) => void;
+}) {
+  return (
+    <li className="flex flex-col gap-1">
+      <span className="flex flex-wrap items-center gap-x-2 text-label-medium text-on-surface-variant">
+        {localTime(item.created_at)} · {item.author_name} · {SIDE_LABEL[item.author_side]}
+        {item.is_ai ? (
+          <span className="inline-flex items-center gap-1 rounded-small bg-secondary-container px-1.5 py-0.5 text-on-secondary-container">
+            <Icon name="smartToy" className="size-4" />
+            By AI{item.model_label ? ` · ${item.model_label}` : ""}
+          </span>
+        ) : null}
+      </span>
+      {item.status === "arguing" ? (
+        <p aria-live="polite" className="flex items-center gap-2 text-body-medium text-primary">
+          <span className="size-2.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
+          The AI is arguing for {item.author_name}…
+        </p>
+      ) : item.status === "failed" ? (
+        <p className="text-body-medium text-error">The AI couldn&rsquo;t argue: {item.error}</p>
+      ) : (
+        <p className="text-body-large whitespace-pre-wrap">{item.text}</p>
+      )}
+      {item.sources.length ? (
+        <div>
+          <button
+            type="button"
+            className="rounded-extra-small px-1 text-label-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+            onClick={() => onCites(item.sources)}
+          >
+            {`Cites (${String(item.sources.length)})`}
+          </button>
+        </div>
+      ) : null}
+      {item.has_audio ? <Recording token={token} argumentId={item.id} /> : null}
+    </li>
+  );
+}
+
+function ArgumentList({
+  token,
+  items,
+  emptyText,
+  onCites,
+}: {
+  token: string;
+  items: CourtArgument[];
+  emptyText: string;
+  onCites: (sources: CourtSource[]) => void;
+}) {
+  return items.length ? (
+    <ol className="flex max-h-80 flex-col gap-3 overflow-y-auto rounded-medium border border-outline-variant p-3">
+      {items.map((item) => (
+        <ArgumentItem key={item.id} token={token} item={item} onCites={onCites} />
+      ))}
+    </ol>
+  ) : (
+    <p className="text-body-medium text-on-surface-variant">{emptyText}</p>
+  );
+}
+
 /**
- * Arguments in the hearing: each judge or advocate dictates (recorded) or types, and saves.
- * Arguments are kept as they are made; when the Lead Judge ends the hearing they are merged,
- * in time order, into one record in the case's Court Proceedings.
+ * Arguments in the hearing. Advocates dictate (recorded) or type their arguments and save them,
+ * or press AI for the AI to make their next submission at once. Judges don't argue and don't
+ * get this section: they write the Order (Human, or AI drafts it for them to edit) instead. When
+ * the Lead Judge ends the hearing, everything is merged, in time order, into one record in the
+ * case's Court Proceedings (arguments, the bench's questions and replies, then the order).
  */
 export function ArgumentsBox({
   token,
   liveModelLabel = null,
+  viewerSide = "petitioner",
 }: {
   token: string;
   /** The Live Transcribe model in the master; null: only the browser's dictation is offered. */
   liveModelLabel?: string | null;
+  /** Who is looking: a judge gets Order instead of making arguments. */
+  viewerSide?: CourtArgument["author_side"];
 }) {
   const queryClient = useQueryClient();
   const recorded = useQuery({
     queryKey: joinKeys.arguments(token),
     queryFn: ({ signal }) => joinApi.arguments(token, signal),
-    refetchInterval: REFRESH_MS,
+    // No polling: new arguments are pushed (useHearingEvents on the page).
   });
-  const [draft, setDraft] = useState("");
-  const [language, setLanguage] = useState("en-IN");
-  const recorder = useArgumentRecorder();
-  const [engine, setEngine] = useState<Engine>(readEngine);
-  const addWords = (text: string) =>
-    setDraft((current) => (current.trim() ? `${current.trimEnd()} ${text}` : text));
-  const browserDictation = useDictation(addWords, language);
-  const liveDictation = useLiveDictation(token, addWords);
-  const isLive = engine === "live" && liveModelLabel !== null;
-  const dictation = isLive ? liveDictation : { ...browserDictation, isFinishing: false };
-  const save = useMutation({
-    mutationFn: async (text: string) => {
-      const audio = await recorder.finish();
-      return joinApi.addArgument(token, { id: crypto.randomUUID(), text, audio });
-    },
-    onSuccess: (data) => {
-      queryClient.setQueryData(joinKeys.arguments(token), data);
-      setDraft("");
-    },
+  const isBench = viewerSide === "bench";
+  const [lastAiArgumentId, setLastAiArgumentId] = useState(() => readLastAiArgument(token));
+  const [openView, setOpenView] = useState<"prompt" | "passages" | null>(null);
+  const [cites, setCites] = useState<CourtSource[] | null>(null);
+  const folders = useQuery({
+    queryKey: joinKeys.folders(token),
+    queryFn: ({ signal }) => joinApi.folders(token, signal),
+    enabled: openView === "passages",
   });
+  const folderLabels = new Map((folders.data ?? []).map((folder) => [folder.name, folder.label]));
   const items = recorded.data?.items ?? [];
+  const pleas = items.filter((item) => item.author_side !== "bench");
+  const orders = items.filter((item) => item.author_side === "bench");
+  const lastAiArgument = items.find((item) => item.id === lastAiArgumentId && item.is_ai);
+  const viewReason = !lastAiArgument
+    ? "Press AI first: this shows what the AI was given for your last AI argument"
+    : lastAiArgument.status === "arguing"
+      ? "The AI is still arguing…"
+      : lastAiArgument.has_prompt
+        ? null
+        : "Not kept for this argument (made before this was added)";
   const endedAt = recorded.data?.ended_at ?? null;
+  const setArguments = (data: CourtArguments) => queryClient.setQueryData(joinKeys.arguments(token), data);
+  const save = (text: string, audio: Blob | null) =>
+    joinApi.addArgument(token, { id: crypto.randomUUID(), text, audio }).then(setArguments);
 
-  function toggleDictation() {
-    if (dictation.isListening) {
-      dictation.stop();
-      recorder.pause();
-    } else {
-      dictation.start();
-      void recorder.resume();
-    }
-  }
-
-  function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = draft.trim();
-    if (!text || save.isPending) return;
-    dictation.stop();
-    save.mutate(text);
-  }
+  const endedNotice = endedAt ? (
+    <Notice tone="info" title={`Hearing ended at ${localTime(endedAt)}`}>
+      {recorded.data?.record_filename
+        ? `Everything was merged, in time order, into Court Proceedings as “${recorded.data.record_filename}”.`
+        : "Nothing was recorded."}
+    </Notice>
+  ) : null;
 
   return (
-    <section aria-label="Arguments" className="flex flex-col gap-2">
-      <h3 className="text-title-small text-on-surface">Arguments</h3>
-      <ErrorNotice error={recorded.error} title="Couldn't load the arguments" />
-      {items.length ? (
-        <ol className="flex max-h-80 flex-col gap-3 overflow-y-auto rounded-medium border border-outline-variant p-3">
-          {items.map((item) => (
-            <li key={item.id} className="flex flex-col gap-1">
-              <span className="text-label-medium text-on-surface-variant">
-                {localTime(item.created_at)} · {item.author_name} · {SIDE_LABEL[item.author_side]}
-              </span>
-              <p className="text-body-large whitespace-pre-wrap">{item.text}</p>
-              {item.has_audio ? <Recording token={token} argumentId={item.id} /> : null}
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      {endedAt ? (
-        <Notice tone="info" title={`Hearing ended at ${localTime(endedAt)}`}>
-          {recorded.data?.record_filename
-            ? `All arguments were merged, in time order, into Court Proceedings as “${recorded.data.record_filename}”.`
-            : "No arguments were made."}
-        </Notice>
-      ) : (
-        <form className="flex flex-col gap-2" onSubmit={handleSubmit}>
-          <TextArea
-            label="Your argument"
-            rows={4}
-            maxLength={ARGUMENT_MAX_CHARS}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            supportingText={`Speak with the microphone (your voice is recorded with it) or type; check the words, then save. When the Lead Judge ends the hearing, all arguments go into the court proceedings.${isLive ? ` Dictation by ${liveModelLabel} is charged to the Lead Judge.` : ""}`}
+    <>
+      {/* Judges don't argue: they get Order instead. */}
+      {isBench ? null : (
+        <section aria-label="Arguments" className="flex flex-col gap-2">
+          <h3 className="text-title-small text-on-surface">Arguments</h3>
+          <ErrorNotice error={recorded.error} title="Couldn't load the arguments" />
+          <ArgumentList
+            onCites={setCites}
+            token={token}
+            items={pleas}
+            emptyText="No arguments yet: make the first one below."
           />
-          {dictation.isListening ? (
-            <p aria-live="polite" className="flex items-center gap-2 text-body-medium text-primary">
-              <span className="size-2.5 animate-pulse rounded-full bg-error motion-reduce:animate-none" />
-              {dictation.isFinishing ? "Writing down the last words…" : "Listening and recording…"}
-              {dictation.interim ? (
-                <span className="text-on-surface-variant italic"> {dictation.interim}</span>
-              ) : null}
-            </p>
-          ) : null}
-          {dictation.error ? <p className="text-body-small text-error">{dictation.error}</p> : null}
-          <ErrorNotice error={save.error} title="Couldn't save the argument" />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant={dictation.isListening ? "filled" : "tonal"}
-              icon={dictation.isListening ? "stopCircle" : "mic"}
-              className={cn(dictation.isListening && "bg-error text-on-error")}
-              disabled={dictation.isFinishing}
-              disabledReason={
-                dictation.isSupported
-                  ? null
-                  : isLive
-                    ? "This browser can't stream the microphone"
-                    : "Dictation needs Chrome, Edge or Safari"
+          {endedAt ? (
+            endedNotice
+          ) : (
+            <HumanAiComposer
+              token={token}
+              liveModelLabel={liveModelLabel}
+              textLabel="Your argument"
+              supportingText="Human: speak with the microphone (your voice is recorded with it, and the others see your words live) or type; check the words, then save. AI: the AI makes your next submission from the case documents and the hearing so far, and adds it at once, marked By AI (charged to the Lead Judge). When the Lead Judge ends the hearing, all arguments go into the court proceedings."
+              maxLength={ARGUMENT_MAX_CHARS}
+              isRecorded
+              onLiveText={(text) => void joinApi.speaking(token, text).catch(() => undefined)}
+              submitLabel="Save argument"
+              submitIcon="save"
+              submitErrorTitle="Couldn't save the argument"
+              onSubmit={save}
+              ai={{
+                modelLabel: "Argue with",
+                pendingLabel: "Arguing…",
+                title: "The AI makes your next submission from the case documents and the hearing so far",
+                errorTitle: "The AI couldn't argue",
+                run: async (modelId) => {
+                  const id = crypto.randomUUID();
+                  const savedId = id.replaceAll("-", ""); // the server keeps the id without dashes
+                  setLastAiArgumentId(savedId);
+                  writeLastAiArgument(token, savedId);
+                  setArguments(await joinApi.argue(token, { id, model_id: modelId }));
+                  return null; // posted at once
+                },
+              }}
+              extra={
+                <>
+                  <Button
+                    type="button"
+                    variant="text"
+                    icon="article"
+                    disabledReason={viewReason}
+                    title="The prompt your last AI argument was made with"
+                    onClick={() => setOpenView("prompt")}
+                  >
+                    Prompt
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="text"
+                    icon="manageSearch"
+                    disabledReason={viewReason}
+                    title="The passages the AI's search found for your last AI argument"
+                    onClick={() => setOpenView("passages")}
+                  >
+                    Passage
+                  </Button>
+                </>
               }
-              onClick={toggleDictation}
-            >
-              {dictation.isListening ? "Stop" : "Dictate"}
-            </Button>
-            {liveModelLabel ? (
-              <div className="w-72">
-                <SelectField
-                  label="Dictate with"
-                  value={isLive ? "live" : "browser"}
-                  disabled={dictation.isListening}
-                  onChange={(event) => {
-                    const next = event.target.value as Engine;
-                    setEngine(next);
-                    writeEngine(next);
-                  }}
-                >
-                  <option value="browser">The browser (free)</option>
-                  <option value="live">{liveModelLabel} (charged)</option>
-                </SelectField>
-              </div>
-            ) : null}
-            {isLive ? null : (
-              <div className="w-48">
-                <SelectField
-                  label="Speaking in"
-                  value={language}
-                  disabled={dictation.isListening}
-                  onChange={(event) => setLanguage(event.target.value)}
-                >
-                  {LANGUAGES.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </SelectField>
-              </div>
-            )}
-            <span className="flex-1" />
-            <Button
-              type="submit"
-              icon="save"
-              isLoading={save.isPending}
-              disabledReason={
-                dictation.isFinishing
-                  ? "Writing down the last words…"
-                  : draft.trim()
-                    ? null
-                    : "Speak or type the argument first"
-              }
-            >
-              Save argument
-            </Button>
-          </div>
-          {!dictation.isSupported && !isLive ? (
-            <p className="flex items-center gap-1 text-body-small text-on-surface-variant">
-              <Icon name="info" className="size-4" /> This browser can't take dictation; type instead, or use
-              Chrome, Edge or Safari.
-            </p>
-          ) : null}
-        </form>
+            />
+          )}
+        </section>
       )}
-    </section>
+      {isBench ? (
+        <section aria-label="Order" className="flex flex-col gap-2">
+          {endedAt ? endedNotice : null}
+          {/* Collapsible: closed, it keeps what is being dictated or drafted. */}
+          <ExpansionPanel
+            icon="gavel"
+            summary={
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                Order
+                <span className="text-body-small text-on-surface-variant">
+                  {orders.length
+                    ? `${String(orders.length)} part${orders.length === 1 ? "" : "s"} saved`
+                    : "No order written yet"}
+                </span>
+              </span>
+            }
+          >
+            <div className="flex flex-col gap-2">
+              {orders.length ? (
+                <ArgumentList onCites={setCites} token={token} items={orders} emptyText="" />
+              ) : null}
+              {endedAt ? null : (
+                <HumanAiComposer
+                  token={token}
+                  liveModelLabel={liveModelLabel}
+                  textLabel="The order"
+                  rows={6}
+                  supportingText="Human: dictate (your voice is recorded with it) or type the order; check it, then save. AI: the AI drafts today's order from the case documents, the arguments and the bench's questions and replies, into this box for you to edit before saving (charged to the Lead Judge). Saved parts go into the court proceedings as the ORDER when the hearing ends."
+                  maxLength={ARGUMENT_MAX_CHARS}
+                  isRecorded
+                  submitLabel="Save order"
+                  submitIcon="save"
+                  submitErrorTitle="Couldn't save the order"
+                  onSubmit={save}
+                  ai={{
+                    modelLabel: "Draft with",
+                    pendingLabel: "Drafting…",
+                    title: "The AI drafts today's order into the box, for you to edit before saving",
+                    errorTitle: "The AI couldn't draft the order",
+                    run: async (modelId) => (await joinApi.draftOrder(token, { model_id: modelId })).text,
+                  }}
+                />
+              )}
+            </div>
+          </ExpansionPanel>
+        </section>
+      ) : null}
+      <CitesDialog token={token} sources={cites} onClose={() => setCites(null)} />
+      <PromptSourceDialog
+        source={
+          openView === "prompt" && lastAiArgument
+            ? {
+                queryKey: ["join", token, "arguments", lastAiArgument.id, "prompt"],
+                load: (signal) => joinApi.argumentPrompt(token, lastAiArgument.id, signal),
+                lastPartTitle: "Case details, retrieved passages and the arguments so far",
+              }
+            : null
+        }
+        onClose={() => setOpenView(null)}
+      />
+      <PassagesSourceDialog
+        source={
+          openView === "passages" && lastAiArgument
+            ? {
+                queryKey: ["join", token, "arguments", lastAiArgument.id, "passages"],
+                load: (signal) => joinApi.argumentPassages(token, lastAiArgument.id, signal),
+              }
+            : null
+        }
+        getFolderLabel={(name) => folderLabels.get(name) ?? name}
+        onClose={() => setOpenView(null)}
+      />
+    </>
   );
 }

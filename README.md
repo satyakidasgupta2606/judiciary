@@ -382,22 +382,69 @@ On the page: who you are (e.g. "You are Prashant Bhushan, advocate for the petit
 
 ### Arguments (dictated and recorded)
 
-**Retrieval settings** sit between the Respondent's Advocates and the Arguments box, in the
-Lead Judge's Court Room view only. They are the same settings as Ask AI (Material sent with each
-question, Chunks pulled per Query, Similarity/MMR and Variety, Rank passages with, Max Token;
-one setting, remembered in the browser). Each change is saved on the hearing
-(`PUT /court-room/hearings/{id}/retrieval`, roster record field `retrieval`), and the hearing's
-AI answers every question with them — the bench's and the advocates' — over all of the case's
-folders, charged to the Lead Judge. A hearing nobody has set uses the defaults. Each answer
-notes the settings it used ("12 chunks · MMR, variety 50% · No re-ranking · 48 searched") and
-any warning (ranking failed, documents without a saved summary). The material and search code
-is shared with Ask AI (`app/services/answer_material.py`).
+**Retrieval settings**: everyone in the hearing has their own. They sit between the
+Respondent's Advocates and the Arguments box in the Lead Judge's Court Room view, and above the
+Arguments box on each judge's and advocate's hearing page (while the hearing runs). They are the
+same settings as Ask AI (Material sent with each question, Chunks pulled per Query,
+Similarity/MMR and Variety, Rank passages with, Max Token; remembered in that person's browser).
+Each change is saved on the hearing for that person alone (`roster/{id}/retrieval/{user_id}`;
+the Lead Judge through `PUT /court-room/hearings/{id}/retrieval`, others through
+`PUT /join/{token}/retrieval`), and the AI answers each person's questions with their own
+settings, over all of the case's folders, charged to the Lead Judge. Someone who hasn't set them
+gets the defaults (a Lead Judge's settings saved on the hearing by an earlier version still
+count for the Lead Judge). Each answer notes the settings it used ("12 chunks · MMR, variety
+50% · No re-ranking · 48 searched") and any warning (ranking failed, documents without a saved
+summary). The material and search code is shared with Ask AI (`app/services/answer_material.py`).
+`GET /meta` (the ranges and model choices the panel needs) is open to any signed-in account
+with a verified email, so advocates outside the court's allowlist can load it; it holds nothing
+private.
 
 Before the conversation, an **Arguments** box for the Lead Judge, the bench and the advocates.
-**Dictate** types what you say (English (India) or Hindi) as you speak, and **records your voice**
+**Human** (dictation) types what you say (English (India) or Hindi) as you speak, and **records your voice**
 at the same time (paused when you press Stop, resumed when you dictate again). Check or correct
 the words, then **Save argument**: the text and its recording are saved together with who made it
 (bench, or which side) and when, and everyone on the hearing sees it, with **Play recording**.
+
+**Calling on an advocate, with a time limit.** In the Lead Judge's Court Room view each
+advocate's name is a button. Clicking it opens **Call on <name>** with a **Time limit** (No limit,
+2–60 minutes, or Other: up to `FLOOR_TIME_LIMIT_MAX_MINUTES`, 180). Once called on, their chip
+shows the time left (red "Time's up" when it runs out), and their own page turns their name by
+**Hearing** into a highlighted badge with the same countdown ("· 4:59 left"; red with "Time's up ·
+1:05 over" after; screen readers are told). Clicking the name again shows their time, with
+**+2 / +5 / +10 min** (added to what is left, or from now once it's up; with no limit yet, a
+limit from now) and **End the call**. Calling on someone else ends the current call. Nothing is
+cut off when the time is up. `PUT /court-room/hearings/{id}/floor` with `{name,
+time_limit_minutes}`, `{name, add_minutes}` or `{name: null}`; saved on the hearing (`floor`:
+name, side, called_at, time_limit_minutes, ends_at) and pushed to everyone at once. The countdown
+runs in each browser from `ends_at`.
+
+**Live words.** From the moment an advocate presses **Human** until they save the argument,
+their words so far (including the ones still being recognised) go to the server about once a
+second (`PUT /join/{token}/speaking`) and are pushed to everyone else in the hearing: a pop-up at
+the bottom right, "Kapil Sibal is speaking… · for the petitioner", with the words growing and a
+button to hide them. Saving the argument (or emptying the box) ends it; the argument then
+appears as usual. Nothing is stored: the hub keeps the latest words in memory so a page opened
+mid-speech sees them, and drops them after `SPEAKING_STALE_SECONDS` without an update. The
+"may this person speak" check is reused for `SPEAKING_CHECK_SECONDS`, so a long dictation
+doesn't read Firestore every second.
+
+**AI** (beside it, with **Argue with**: the enabled chat models, remembered in the browser) makes
+your next submission for you and adds it at once, marked **By AI · <model>**: for an advocate,
+their side's argument; for a judge, the bench's questions and observations (it never decides the
+case). It reads the case's documents with your own Retrieval settings (your Max Token is its
+length) and the arguments so far (the latest `AI_ARGUMENT_TRANSCRIPT_MAX_CHARS`), answers the
+latest points, and cites the documents by number (listed under it as "Cites: …"). Everyone sees
+"The AI is arguing for <name>…" at once, then the text, by push; if it fails, the reason shows
+instead. `POST /join/{token}/arguments/ai` with `{id, model_id}`; charged to the Lead Judge.
+Saved like any argument; in the merged record it is marked `[made by AI: <model>]`, and failed
+ones are left out. Prompt: `COURT_ARGUE_SYSTEM_PROMPT` / `COURT_ARGUE_DUTIES` in
+`app/llm/prompts.py`.
+**Prompt** and **Passage** (right of **Save argument**) show what the AI was given for the last
+AI argument made from this browser in this hearing (remembered per hearing in the browser): the
+prompt part by part with **Copy all**, and every passage the search found with its scores and
+its [n] if sent, the same dialogs as Ask AI's. Kept for each AI argument
+(`roster/{id}/argument_prompts|argument_passages/{argument_id}`); only the one who pressed AI and
+the Lead Judge may read them (`GET /join/{token}/arguments/{id}/prompt|passages`; others 403).
 
 **Kept temporarily, merged at the end.** While the hearing is on, each argument is kept on its own:
 
@@ -422,8 +469,42 @@ where the box takes typing only, saved without a recording). In Chrome and Edge 
 recognised by the browser maker's online service, so it needs a connection and the audio leaves
 the device for that; the recording itself goes only to this app's storage.
 
-### The conversation
+### Ask about the case: the bench's questions (replaces the AI conversation)
 
+Two windows side by side: **Human judges** (a judge's own question or comment, dictated or
+typed) and **AI judge** (a judge presses **AI**, with **Ask with**: the AI puts the bench's next
+question at once, from the case's documents with that judge's Retrieval settings and the hearing
+so far, marked "AI judge · <model>"; charged to the Lead Judge; `COURT_BENCH_QUESTION_SYSTEM_PROMPT`).
+Under them, for judges only, the same row as Arguments: **To** (all counsel, or one advocate),
+the text box, **Human** / Dictate with, **AI** / Ask with, **Ask**.
+
+Advocates reply, **one at a time**: under each question open to them, **Reply** takes the turn
+(the first to press it); everyone sees "Mr. A is replying · 4:59 left" and the others' Reply waits.
+A question for one advocate can only be answered by them. The one replying gets **Your reply**
+with Human (dictate/type) and **AI** (**Draft with**: the AI drafts the reply into the box to edit
+before sending; `COURT_REPLY_SYSTEM_PROMPT`), **Send reply**, and **Give up turn**. Sending (or
+giving up) frees the turn for the next advocate; an unused turn ends by itself after
+`REPLY_TURN_MAX_MINUTES` (10). Several advocates can reply to one question, one after another.
+
+Stored in `roster/{id}/bench/{item_id}` (kind question/reply, pane human/ai, to_name,
+question_id, replying {name, user_id, started_at, ends_at}); pushed as `{"type": "bench"}`.
+`app/services/bench.py`; routes under `/join/{token}/bench…`. The AI judge's prompt and
+passages are kept like an AI argument's. The AI also reads these questions and replies when it
+argues for an advocate.
+
+### Order (judges) and the record
+
+Judges don't argue: they see the advocates' **Arguments** (read-only) and write the **Order**
+below it: Human (dictated, recorded, or typed) or **AI** (**Draft with**: the AI drafts today's
+order from the case's documents, the arguments and the bench's questions and replies into the box
+to edit, then **Save order**; `POST /join/{token}/order/draft`; `COURT_ORDER_SYSTEM_PROMPT`).
+A judge pressing AI in Arguments is refused (`judges_do_not_argue`). When the Lead Judge ends the
+hearing, the record has three parts: **ARGUMENTS** (the advocates'), **QUESTIONS FROM THE BENCH**
+(each with its replies), and **ORDER** (what the judges saved).
+
+### The AI conversation (no longer shown)
+
+The earlier AI conversation is no longer on the pages; its endpoints remain for old hearings.
 One shared thread per hearing, seen by the Lead Judge in Court Room and by everyone on the
 hearing page (refreshed every 3 seconds). Each message is a question to the AI, which answers
 from the case's documents (all folders) with numbered sources, and **remembers every earlier
@@ -433,6 +514,29 @@ prompt: an impartial assistant to the court that stays neutral between the parti
 formal order only when a judge asks. It uses the default chat model. **All its AI usage is
 charged to the Lead Judge's account**, recorded when they open the hearing in Court Room (the
 AI waits until they have). Stored at `roster/{hearing_id}/messages`.
+
+
+**Push, not polling.** An open hearing page (the Lead Judge's Court Room window and every
+judge's or advocate's join page) keeps one stream open to the server, `GET
+/join/{token}/events` (Server-Sent Events, `app/services/hearing_events.py`). Who you are is
+checked once when it opens; after that, every change is pushed to everyone the moment it
+happens and written straight into the page: a question (shown as "answering") and its answer,
+an argument, someone joining (names turn green), the hearing ending. Nothing is re-read from
+Firestore to show it, so an open page costs no reads while nothing happens (it used to ask
+every 3–10 seconds, each time reading the judges, lawyers and every message). Firestore still
+stores the hearing (it is the record, and pages load it once when opened). A dropped
+connection reconnects by itself (after 2 s, then up to 30 s) and reloads the hearing once.
+The streams live in the API process's memory, so all of a hearing's browsers must reach the
+same process: one uvicorn worker (as the Dockerfile runs it) and one Cloud Run instance
+(`--max-instances 1`); several instances would need a shared channel such as Redis or Pub/Sub.
+When the server is told to stop (Ctrl+C, a `--reload` after a code change, or Cloud Run
+stopping it), every open stream ends within a second (`app/infra/shutdown.py`) so the server
+doesn't sit on "Waiting for connections to close"; the pages reconnect to the new server.
+
+**Signed-in tokens.** A Firebase ID token that has been verified is remembered for up to 5
+minutes (never past its own expiry; `VERIFIED_TOKEN_CACHE_SECONDS`), so the many requests a page
+makes don't each verify it again. That stops the harmless urllib3 warning "Connection pool is
+full, discarding connection: www.googleapis.com", which came from many verifications at once.
 
 ## Ask AI: the prompt behind an answer
 
@@ -498,6 +602,15 @@ where it stopped when you click **Embed** again:
   nothing is charged twice.
 
 The row shows the error with "Embed again to carry on from where it stopped".
+
+**Rate limits while cleaning.** Pages are read `READ_PAGES_CONCURRENCY` (8) at a time. When the
+Read Pages model answers "too many requests" (429, e.g. Gemini's free tier of about 15 requests a
+minute), that page waits (Google's suggested delay, else 15 s doubling to 60 s) and is read
+again, up to `READ_PAGES_RATE_LIMIT_ATTEMPTS` times, and the rest of the document is read one
+page at a time. A daily quota (`…PerDay…`) isn't waited for: the cleaning stops with "has used
+up its daily Google quota … resets at midnight US Pacific time". Either way every page read
+before the stop is kept (also the others in the same batch), and the error says how many, so
+clicking the scanner icon again reads only the rest.
 
 ## When a model call fails
 

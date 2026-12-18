@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from app.deps import AppServices, CurrentUser
 from app.schemas.chat import RetrievalSettingsCreate, RetrievalSettingsRead
-from app.schemas.court_room import CourtArguments, CourtRoomHearing, CourtRoomToday
+from app.schemas.court_room import CourtArguments, CourtRoomHearing, CourtRoomToday, Floor, FloorCreate
 from app.services.court_room import CourtRoomService
 
 router = APIRouter(prefix="/court-room", tags=["court-room"])
@@ -27,12 +27,21 @@ async def get_hearing(hearing_id: str, services: AppServices, user: CurrentUser)
 @router.put(
     "/hearings/{hearing_id}/retrieval",
     response_model=RetrievalSettingsRead,
-    summary="The Lead Judge sets the retrieval settings the hearing's AI answers everyone with",
+    summary="The Lead Judge's own retrieval settings: the AI answers the Lead Judge's questions with them",
 )
 async def save_retrieval(
     hearing_id: str, body: RetrievalSettingsCreate, services: AppServices, user: CurrentUser
 ) -> RetrievalSettingsRead:
     return await CourtRoomService(services).save_retrieval(hearing_id, body, user)
+
+
+@router.put(
+    "/hearings/{hearing_id}/floor",
+    response_model=Floor | None,
+    summary="The Lead Judge calls on an advocate (their page highlights their name); no name ends it",
+)
+async def call_on(hearing_id: str, body: FloorCreate, services: AppServices, user: CurrentUser) -> Floor | None:
+    return await CourtRoomService(services).call_on(hearing_id, body, user)
 
 
 @router.post(

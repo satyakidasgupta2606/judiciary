@@ -20,10 +20,12 @@ from app.core.logging import RequestIdMiddleware, configure_logging
 from app.core.rate_limit import RateLimiter
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.startup import check_config
+from app.core.token_cache import VerifiedTokenCache
 from app.infra.blob_store import LocalBlobStore
 from app.infra.container import Services
 from app.infra.firebase import firestore_client, init_firebase
 from app.infra.razorpay import RazorpayGateway
+from app.infra.shutdown import ending_streams_on_exit
 from app.jobs.runner import JobRunner
 from app.llm.models import ProviderModelFactory
 from app.rag.embeddings import RegistryEmbedderProvider
@@ -32,6 +34,7 @@ from app.rag.vector_store import VectorStore
 from app.repositories.documents import DocumentRepository
 from app.repositories.jobs import JobRepository
 from app.repositories.models import ModelRepository
+from app.services.hearing_events import hearing_hub
 from app.services.speech import GeminiSpeech
 from app.services.transcription import WhisperTranscriber
 
@@ -74,7 +77,11 @@ def build_services() -> Services:
             max_runtime_seconds=config.JOB_MAX_RUNTIME_SECONDS,
             stale_after_seconds=config.JOB_STALE_AFTER_SECONDS,
         ),
-        verify_token=verify_token,
+        verify_token=VerifiedTokenCache(
+            verify_token,
+            max_age_seconds=config.VERIFIED_TOKEN_CACHE_SECONDS,
+            max_size=config.VERIFIED_TOKEN_CACHE_SIZE,
+        ),
         transcriber=WhisperTranscriber(),
         speech=GeminiSpeech(),
         llm_rate_limiter=RateLimiter(config.LLM_REQUESTS_PER_MINUTE),
@@ -91,14 +98,22 @@ def create_app(services: Services | None = None) -> FastAPI:
         check_config()  # refuse to start without required settings
         owned = services is None
         app.state.services = services or build_services()
-        reset_count = await DocumentRepository(app.state.services.db).fail_unfinished_embeddings(
-            config.INTERRUPTED_EMBEDDING_MESSAGE
-        )
+        try:
+            reset_count = await DocumentRepository(app.state.services.db).fail_unfinished_embeddings(
+                config.INTERRUPTED_EMBEDDING_MESSAGE
+            )
+        except Exception as error:  # e.g. Firestore's daily quota used up: start anyway
+            reset_count = 0
+            logger.warning(
+                "Couldn't reset documents left embedding or cleaning; will try again at the next start",
+                extra={"fields": {"error": f"{type(error).__name__}: {error}"}},
+            )
         if reset_count:
             logger.warning("Reset documents left embedding", extra={"fields": {"count": reset_count}})
         logger.info("API started", extra={"fields": {"environment": config.ENVIRONMENT}})
         try:
-            yield
+            with ending_streams_on_exit(hearing_hub.close_all):
+                yield
         finally:
             s: Services = app.state.services
             await s.job_runner.shutdown()

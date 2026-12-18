@@ -143,6 +143,12 @@ READ_PAGES_TIMEOUT_SECONDS: float = 180.0
 # A page the model returns nothing for is asked again; still nothing, its own text is kept with a
 # note, the rest of the document goes on, and embedding again retries just those pages.
 READ_PAGES_ATTEMPTS: int = 2
+# When the provider says "too many requests" (a per-minute limit, e.g. Gemini's free tier), a page
+# waits (Google's suggested delay, else 15 s doubling to at most 60 s) and is read again; from then
+# on the document's pages are read one at a time. A daily quota isn't waited for.
+READ_PAGES_RATE_LIMIT_ATTEMPTS: int = 6
+READ_PAGES_RATE_LIMIT_FIRST_WAIT_SECONDS: float = 15.0
+READ_PAGES_RATE_LIMIT_MAX_WAIT_SECONDS: float = 60.0
 # The cleaned PDF (Documents -> Download -> Cleaned PDF): the text that is embedded and summarized,
 # one original page per page, built when first downloaded and kept until the text changes.
 INTERRUPTED_CLEANING_MESSAGE: str = (
@@ -390,6 +396,7 @@ RESERVED_THINKING_PARAMETERS: frozenset[str] = frozenset(
     {"model", "model_provider", "api_key", "temperature", "max_tokens", "timeout", "max_retries", "streaming"}
 )
 MODEL_ID_MAX_CHARS: int = 64
+THINKING_LEVEL_MAX_CHARS: int = 40  # a thinking level's name, e.g. "Medium"
 PROVIDER_MODEL_ID_MAX_CHARS: int = 120
 MODEL_LABEL_MAX_CHARS: int = 60
 PRICING_LINE_MAX_COUNT: int = 20
@@ -547,13 +554,33 @@ JUDGE_ID_MAX_CHARS: int = 160
 
 # Court Room: a judge's hearings today, and the advocates' join link for each.
 COURT_UTC_OFFSET_MINUTES: int = 330  # India Standard Time (no daylight saving): what "today" means
+HEARING_EVENTS_KEEPALIVE_SECONDS: float = 20.0  # a comment on a quiet hearing stream, so proxies keep it open
+HEARING_EVENTS_CHECK_SECONDS: float = 1.0  # how soon an open stream notices the server stopping
+HEARING_EVENTS_QUEUE_SIZE: int = 200  # events held for one slow browser before it must reload
 JOIN_TOKEN_BYTES: int = 16  # the join link's secret: 22 URL-safe characters, unguessable
 JOIN_RATE_LIMIT_PER_MINUTE: int = 30  # per join link, for the no-sign-in join page
 JUDGE_EMAIL_MAX_CHARS: int = 254
 COLLECTION_HEARING_MESSAGES: str = "messages"  # roster/{hearing_id}/messages: the hearing's conversation
 COURT_QUESTION_MAX_CHARS: int = 4000
+COLLECTION_HEARING_RETRIEVAL: str = "retrieval"  # roster/{hearing_id}/retrieval/{user_id}: each person's settings
 COLLECTION_HEARING_ARGUMENTS: str = "arguments"  # roster/{hearing_id}/arguments: spoken/typed arguments
+# roster/{hearing_id}/argument_prompts|argument_passages/{argument_id}: an AI argument's prompt and passages
+COLLECTION_HEARING_BENCH: str = "bench"  # roster/{hearing_id}/bench/{item_id}: the bench's questions and replies
+COLLECTION_HEARING_ARGUMENT_PROMPTS: str = "argument_prompts"
+COLLECTION_HEARING_ARGUMENT_PASSAGES: str = "argument_passages"
 ARGUMENT_MAX_CHARS: int = 20_000  # one argument (a few minutes of dictation)
+BENCH_TEXT_MAX_CHARS: int = 10_000  # one question, comment or reply
+SPEAKING_STALE_SECONDS: int = 90  # live words not updated for this long are no longer shown (the speaker left)
+DATABASE_QUOTA_MESSAGE: str = (
+    "The database's free daily quota is used up. It resets at midnight Pacific time "
+    "(about 1:30 PM in India). Turn on billing for the Firebase project to keep working before then."
+)
+MASTER_LIST_CACHE_SECONDS: float = 300.0  # Judges/Advocates lists reused per process; saves Firestore reads
+SPEAKING_CHECK_SECONDS: int = 60  # how long the hearing page's "may this person speak" check is reused
+REPLY_TURN_MAX_MINUTES: int = 10  # a turn to reply that isn't used ends by itself, so others can reply
+FLOOR_TIME_LIMIT_MAX_MINUTES: int = 180  # the longest time limit the Lead Judge can give an advocate
+AI_ARGUMENT_TRANSCRIPT_MAX_CHARS: int = 60_000  # the latest arguments the AI reads before it argues
+AI_ARGUMENT_QUERY_MAX_CHARS: int = 2_000  # the latest arguments, as the search for its material
 # Each argument's text and recording, kept in the case's storage (not a document folder):
 # <case prefix>/court-room/<case no> <date> <time> Court <no>/<speaker> (<side>)/<time said>.txt|.webm
 COURT_ROOM_STORAGE_FOLDER: str = "court-room"
@@ -798,3 +825,8 @@ SUMMARY_FILENAME_SUFFIX: str = " - Summary"  # "Day 26.pdf" -> "Day 26 - Summary
 # both, chosen from the case's own parties (split from its Petitioners / Respondents text).
 FILED_BY_CATEGORIES: tuple[str, ...] = ("writ-petition", "affidavit")
 FILED_BY_SIDES: tuple[str, ...] = ("petitioner", "respondent")
+
+# Firebase ID tokens already checked, kept so every request doesn't check the same token again
+# (each check may call www.googleapis.com; many at once fill its connection pool).
+VERIFIED_TOKEN_CACHE_SECONDS: int = 300
+VERIFIED_TOKEN_CACHE_SIZE: int = 1_000

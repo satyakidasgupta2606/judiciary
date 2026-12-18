@@ -1,8 +1,8 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CourtArguments } from "@/features/join/api";
+import type { CourtArgument, CourtArguments } from "@/features/join/api";
 import { renderWithClient } from "@/test/render";
 import { API, server } from "@/test/server";
 import { ArgumentsBox } from "./ArgumentsBox";
@@ -86,6 +86,7 @@ function useArguments(state: CourtArguments, sent: Sent[]) {
         text: item.text,
         created_at: "2026-12-05T05:12:00Z",
         has_audio: item.audio !== null,
+        ...MADE,
       });
       return HttpResponse.json(state);
     }),
@@ -97,9 +98,142 @@ function useArguments(state: CourtArguments, sent: Sent[]) {
   );
 }
 
+/** The fields of an argument a person made themselves. */
+const MADE: Pick<CourtArgument, "is_ai" | "status" | "model_label" | "error" | "sources" | "has_prompt"> = {
+  is_ai: false,
+  has_prompt: false,
+  status: "made",
+  model_label: null,
+  error: null,
+  sources: [],
+};
+
 const empty = (): CourtArguments => ({ items: [], ended_at: null, record_filename: null });
 
 describe("ArgumentsBox", () => {
+  it("lets the AI argue for you with the chosen model, and shows it marked By AI", async () => {
+    const state = empty();
+    let request: { id: string; model_id: string } | null = null;
+    server.use(
+      http.get(`${API}/join/${TOKEN}/arguments`, () => HttpResponse.json(state)),
+      http.post(`${API}/join/${TOKEN}/arguments/ai`, async ({ request: sent }) => {
+        request = (await sent.json()) as { id: string; model_id: string };
+        state.items.push({
+          id: request.id.replaceAll("-", ""), // as the server keeps it
+          author_name: "Prashant Bhushan",
+          author_side: "petitioner",
+          text: "My Lords, Section 21 requires a summary revision [1].",
+          created_at: "2026-12-05T05:12:00Z",
+          has_audio: false,
+          is_ai: true,
+          has_prompt: true,
+          status: "made",
+          model_label: "Gemini 2.5 Flash Lite",
+          error: null,
+          sources: [{ citation_number: 1, category: "acts", filename: "RP Act.pdf" }],
+        });
+        return HttpResponse.json(state);
+      }),
+    );
+    server.use(
+      http.get(`${API}/join/${TOKEN}/arguments/:id/prompt`, () =>
+        HttpResponse.json({
+          messages: [
+            { role: "system", content: "You take part in a live hearing, speaking for Prashant Bhushan." },
+            { role: "human", content: "CASE DETAILS: … ARGUMENTS SO FAR: We open." },
+          ],
+          is_truncated: false,
+        }),
+      ),
+      http.get(`${API}/join/${TOKEN}/arguments/:id/passages`, () =>
+        HttpResponse.json({
+          search_type: "similarity",
+          mmr_variety: null,
+          rerank_model_label: null,
+          material_sent: "search",
+          rank_warning: null,
+          items: [
+            {
+              position: 1,
+              category: "acts",
+              filename: "RP Act.pdf",
+              text: "Section 21 …",
+              similarity: 0.81,
+              mmr_order: null,
+              rerank_score: null,
+              citation_number: 1,
+            },
+          ],
+        }),
+      ),
+      http.get(`${API}/join/${TOKEN}/folders`, () =>
+        HttpResponse.json([{ name: "acts", label: "Acts", is_built_in: true }]),
+      ),
+    );
+    localStorage.clear();
+    renderWithClient(<ArgumentsBox token={TOKEN} />);
+    expect(await screen.findByRole("combobox", { name: "Argue with" })).toHaveValue("gemini-2.5-flash-lite");
+    // Prompt and Passage wait for an AI argument made here.
+    expect(screen.getByRole("button", { name: "Prompt" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Human" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "AI" }));
+    expect(
+      await screen.findByText("My Lords, Section 21 requires a summary revision [1]."),
+    ).toBeInTheDocument();
+    expect(request).toMatchObject({ model_id: "gemini-2.5-flash-lite" });
+    expect(screen.getByText(/By AI · Gemini 2.5 Flash Lite/)).toBeInTheDocument();
+    // Its citations, in a dialog: each document to open.
+    await userEvent.click(screen.getByRole("button", { name: "Cites (1)" }));
+    const cites = await screen.findByRole("dialog", { name: "Cited documents" });
+    expect(within(cites).getByText("RP Act.pdf")).toBeInTheDocument();
+    expect(within(cites).getByRole("button", { name: "Open RP Act.pdf" })).toBeInTheDocument();
+    await userEvent.click(within(cites).getByRole("button", { name: "Close" }));
+
+    // What the AI was given for it: the prompt…
+    await userEvent.click(screen.getByRole("button", { name: "Prompt" }));
+    const prompt = await screen.findByRole("dialog", { name: "Prompt sent to the model" });
+    expect(await within(prompt).findByText(/speaking for Prashant Bhushan/)).toBeInTheDocument();
+    expect(
+      within(prompt).getByText(/^Case details, retrieved passages and the arguments so far ·/),
+    ).toBeInTheDocument();
+    await userEvent.click(within(prompt).getByRole("button", { name: "Close" }));
+    // …and the passages found.
+    await userEvent.click(screen.getByRole("button", { name: "Passage" }));
+    const passages = await screen.findByRole("dialog", { name: "Passages found" });
+    expect(await within(passages).findByText("Acts — RP Act.pdf")).toBeInTheDocument();
+    localStorage.clear();
+  });
+
+  it("shows everyone that the AI is arguing, and when it couldn't", async () => {
+    const base: Omit<CourtArgument, "id" | "status" | "error"> = {
+      author_name: "K. K. Venugopal",
+      author_side: "respondent",
+      text: "",
+      created_at: "2026-12-05T05:12:00Z",
+      has_audio: false,
+      is_ai: true,
+      has_prompt: true,
+      model_label: "Gemini 2.5 Flash Lite",
+      sources: [],
+    };
+    useArguments(
+      {
+        items: [
+          { ...base, id: "a", status: "arguing", error: null },
+          { ...base, id: "b", status: "failed", error: "The model returned nothing. Try again." },
+        ],
+        ended_at: null,
+        record_filename: null,
+      },
+      [],
+    );
+    renderWithClient(<ArgumentsBox token={TOKEN} />);
+    expect(await screen.findByText("The AI is arguing for K. K. Venugopal…")).toBeInTheDocument();
+    expect(
+      screen.getByText("The AI couldn’t argue: The model returned nothing. Try again."),
+    ).toBeInTheDocument();
+  });
+
   it("types what is dictated, records the voice, and keeps the argument with its recording", async () => {
     (window as Window).MediaRecorder = FakeRecorder;
     vi.stubGlobal("MediaRecorder", FakeRecorder);
@@ -108,10 +242,17 @@ describe("ArgumentsBox", () => {
       value: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop: () => undefined }] }) },
     });
     const sent: Sent[] = [];
+    const live: string[] = [];
     useArguments(empty(), sent);
+    server.use(
+      http.put(`${API}/join/${TOKEN}/speaking`, async ({ request }) => {
+        live.push(((await request.json()) as { text: string }).text);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
     renderWithClient(<ArgumentsBox token={TOKEN} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Dictate" }));
+    await userEvent.click(screen.getByRole("button", { name: "Human" }));
     expect(FakeRecognition.last?.lang).toBe("en-IN");
     // Chrome ends recognition by itself after a silence: it starts again, still listening.
     const first = FakeRecognition.last;
@@ -120,6 +261,8 @@ describe("ArgumentsBox", () => {
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
     act(() => FakeRecognition.last?.hear("the revision excludes", false));
     expect(screen.getByText(/the revision excludes/)).toBeInTheDocument(); // still being recognised
+    // The others see the words live, even those still being recognised.
+    await waitFor(() => expect(live).toContain("the revision excludes"), { timeout: 2500 });
     act(() => FakeRecognition.last?.hear("The revision excludes Aadhaar as proof.", true));
     const box = screen.getByRole("textbox", { name: "Your argument" });
     expect(box).toHaveValue("The revision excludes Aadhaar as proof.");
@@ -133,6 +276,10 @@ describe("ArgumentsBox", () => {
     expect(sent[0]?.audio?.type).toBe("audio/webm");
     expect(screen.getByText(/Prashant Bhushan · For the petitioner/)).toBeInTheDocument();
     expect(box).toHaveValue("");
+    // Saved: no more live words are sent (the server ends them with the argument).
+    const sentLive = live.length;
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(live).toHaveLength(sentLive);
 
     await userEvent.click(screen.getByRole("button", { name: "Play recording" }));
     expect(await screen.findByLabelText("Recording")).toHaveAttribute("src", expect.stringMatching(/^blob:/));
@@ -170,7 +317,7 @@ describe("ArgumentsBox", () => {
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Dictate with" }), "live");
     expect(screen.queryByRole("combobox", { name: "Speaking in" })).not.toBeInTheDocument();
     expect(screen.getByText(/charged to the Lead Judge/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Dictate" }));
+    await userEvent.click(screen.getByRole("button", { name: "Human" }));
     const socket = FakeSocket.last;
     expect(socket?.url).toBe(`ws://localhost/api/v1/join/${TOKEN}/live-dictation`);
     act(() => socket?.say({ type: "interim", text: "the revision" }));
@@ -184,7 +331,7 @@ describe("ArgumentsBox", () => {
     expect(socket?.sent.at(-1)).toEqual({ type: "stop" });
     expect(screen.getAllByText("Writing down the last words…").length).toBeGreaterThan(0);
     act(() => socket?.close()); // the server closes once the last words are sent
-    expect(screen.getByRole("button", { name: "Dictate" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Human" })).toBeInTheDocument();
     expect(localStorage.getItem("judiciary.dictation_engine")).toBe("live");
     localStorage.removeItem("judiciary.dictation_engine");
   });
@@ -193,7 +340,7 @@ describe("ArgumentsBox", () => {
     useArguments(empty(), []);
     renderWithClient(<ArgumentsBox token={TOKEN} />);
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Speaking in" }), "hi-IN");
-    await userEvent.click(screen.getByRole("button", { name: "Dictate" }));
+    await userEvent.click(screen.getByRole("button", { name: "Human" }));
     expect(FakeRecognition.last?.lang).toBe("hi-IN");
   });
 
@@ -202,7 +349,7 @@ describe("ArgumentsBox", () => {
     const sent: Sent[] = [];
     useArguments(empty(), sent);
     renderWithClient(<ArgumentsBox token={TOKEN} />);
-    expect(screen.getByRole("button", { name: "Dictate" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Human" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/This browser can't take dictation/)).toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: "Your argument" }), "Typed argument.");
     await userEvent.click(screen.getByRole("button", { name: "Save argument" }));
@@ -222,6 +369,7 @@ describe("ArgumentsBox", () => {
             text: "Heard.",
             created_at: "2026-12-05T05:12:00Z",
             has_audio: false,
+            ...MADE,
           },
         ],
         ended_at: "2026-12-05T06:00:00Z",
