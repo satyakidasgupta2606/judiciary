@@ -22,7 +22,7 @@ from app.core.errors import AppError
 Provider = Literal["google_genai", "openai", "groq", "cohere"]  # same values as config.MODEL_PROVIDERS
 
 
-ModelType = Literal["chat", "embed", "rerank", "transcribe", "live_transcribe", "read_pages"]
+ModelType = Literal["chat", "embed", "rerank", "transcribe", "live_transcribe", "read_pages", "live_voice"]
 Billing = Literal["per_token", "per_search"]  # same values as config.BILLING_TYPES  # same values as config.MODEL_TYPES
 
 

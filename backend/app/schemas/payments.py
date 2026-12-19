@@ -30,6 +30,9 @@ class CostRead(ReadModel):
     billing: BillingName
     input_usd_per_million_tokens: float | None
     output_usd_per_million_tokens: float | None
+    input_audio_usd_per_million_tokens: float | None = Field(default=None, description="Live Voice only")
+    input_video_usd_per_million_tokens: float | None = Field(default=None, description="Live Voice only")
+    output_audio_usd_per_million_tokens: float | None = Field(default=None, description="Live Voice only")
     price_usd: float | None = Field(description="Per-search billing: US$ for search_count searches")
     search_count: int | None
     is_free: bool

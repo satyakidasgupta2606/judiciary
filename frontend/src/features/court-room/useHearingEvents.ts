@@ -13,18 +13,27 @@ import {
 } from "@/features/join/api";
 import { readSseJson } from "@/shared/lib/sse";
 import { courtRoomKeys } from "./hooks";
+import { emitLiveEvent, PAGE_PEER_ID, type LiveEvent } from "./liveBus";
 import type { Attendee, CourtRoomHearing, Floor } from "./types";
 
 /** What the server pushes (app/services/hearing_events.py; not in the OpenAPI schema). */
 export type HearingEvent =
-  | { type: "hello" }
+  | LiveEvent
   | { type: "message"; message: CourtMessage }
   | { type: "argument"; argument: CourtArgument }
   | { type: "attendance"; attendance: Attendee[] }
   | { type: "ended"; ended_at: string; record_filename: string | null }
   | { type: "floor"; floor: Floor | null }
   | { type: "bench"; item: BenchItem }
-  | { type: "speaking"; name: string; side: Speaking["side"] | null; text: string | null; at: string | null };
+  | {
+      type: "speaking";
+      name: string;
+      side: Speaking["side"] | null;
+      text: string | null;
+      at: string | null;
+      is_ai?: boolean;
+      model_label?: string | null;
+    };
 
 /** Waits before reconnecting a dropped stream: 2 s, then longer, up to 30 s. */
 const RECONNECT_MS = [2_000, 5_000, 10_000, 30_000];
@@ -77,6 +86,12 @@ export function useHearingEvents(
     function apply(event: HearingEvent) {
       if (!token) return;
       switch (event.type) {
+        case "rtc_peer":
+        case "rtc_leave":
+        case "rtc_signal":
+        case "voice":
+          emitLiveEvent(token, event);
+          break;
         case "message":
           if (queryClient.getQueryData(joinKeys.messages(token)) === undefined) {
             reload(joinKeys.messages(token));
@@ -141,6 +156,7 @@ export function useHearingEvents(
         case "hello":
           // (Re)connected: whoever is speaking now follows the hello; forget the rest.
           queryClient.setQueryData<Record<string, Speaking>>(joinKeys.speaking(token), {});
+          emitLiveEvent(token, event); // whoever is on audio/video goes on again
           break;
         case "speaking":
           queryClient.setQueryData<Record<string, Speaking>>(joinKeys.speaking(token), (current = {}) => {
@@ -150,7 +166,14 @@ export function useHearingEvents(
             return event.text && event.side && event.at
               ? {
                   ...others,
-                  [event.name]: { name: event.name, side: event.side, text: event.text, at: event.at },
+                  [event.name]: {
+                    name: event.name,
+                    side: event.side,
+                    text: event.text,
+                    at: event.at,
+                    is_ai: event.is_ai ?? false,
+                    model_label: event.model_label ?? null,
+                  },
                 }
               : others;
           });
@@ -161,7 +184,7 @@ export function useHearingEvents(
     async function run() {
       while (!isStopped()) {
         try {
-          const body = await joinApi.events(token as string, controller.signal);
+          const body = await joinApi.events(token as string, controller.signal, PAGE_PEER_ID);
           if (attempt > 0) {
             // Back after a break: reload once, for anything pushed while away.
             void queryClient.invalidateQueries({ queryKey: joinKeys.info(token as string) });

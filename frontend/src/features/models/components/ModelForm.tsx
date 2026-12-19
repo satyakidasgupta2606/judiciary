@@ -42,6 +42,41 @@ const TOKEN_FIELDS: PricingField[] = [
   { field: "output_usd_per_million_tokens", label: "Output Price (US$)", placeholder: "0.40", isPrice: true },
   { field: "output_token_limit", label: "Output Token Limit", placeholder: "65536", isPrice: false },
 ];
+// Live Voice models (Gemini Live) price sound and pictures apart from text.
+const LIVE_VOICE_FIELDS: PricingField[] = [
+  {
+    field: "input_usd_per_million_tokens",
+    label: "Text in (US$)",
+    placeholder: "0.75",
+    isPrice: true,
+  },
+  {
+    field: "input_audio_usd_per_million_tokens",
+    label: "Audio in (US$)",
+    placeholder: "3.00",
+    isPrice: true,
+  },
+  {
+    field: "input_video_usd_per_million_tokens",
+    label: "Image/video in (US$)",
+    placeholder: "1.00",
+    isPrice: true,
+  },
+  { field: "input_token_limit", label: "Input Token Limit", placeholder: "131072", isPrice: false },
+  {
+    field: "output_usd_per_million_tokens",
+    label: "Text out (US$)",
+    placeholder: "4.50",
+    isPrice: true,
+  },
+  {
+    field: "output_audio_usd_per_million_tokens",
+    label: "Audio out (US$)",
+    placeholder: "12.00",
+    isPrice: true,
+  },
+  { field: "output_token_limit", label: "Output Token Limit", placeholder: "65536", isPrice: false },
+];
 // Embed models write no output, so their output price and limit may be 0.
 const EMBED_TOKEN_FIELDS: PricingField[] = TOKEN_FIELDS.map((item) =>
   item.field === "output_token_limit" ? { ...item, minimum: 0, placeholder: "0" } : item,
@@ -65,6 +100,8 @@ const MODEL_TYPE_HELP: Record<ModelTypeName, string> = {
     "Turns a hearing recording into text (Court Proceedings → Transcribe recording), with speaker labels or the case's names. Only one can be enabled; with none, OpenAI Whisper is used free of charge. Google models only, e.g. google_genai:gemini-3.5-transcribe. Prices per 1M tokens: Google counts 25 tokens per second of audio.",
   live_transcribe:
     "Writes down speech as it is spoken (Court Room → Dictate, \u201cGemini live\u201d), charged to the Lead Judge. Only one can be enabled; with none, only the browser's free dictation is offered. Google models only, e.g. google_genai:gemini-3.5-transcribe-live. Prices per 1M tokens: Google counts 25 tokens per second of audio.",
+  live_voice:
+    "Speaks the AI advocate's words aloud in a hearing (Court Room → AI advocate, and AI answers to the bench): everyone in the hearing hears it as it is written, and an AI argument keeps it as its recording. Charged to the Lead Judge. Only one can be enabled; with none, AI arguments are text only. Google Gemini Live models only, e.g. google_genai:gemini-live-1. Prices per 1M tokens: Google counts audio by its length.",
   read_pages:
     "Reads PDF pages that are images (scanned annexures, photos, handwritten Hindi minutes) or whose text is garbled, when a document is embedded: transcribes them in their own script with an English translation, and describes photos and charts. Each page is read once per model. Several can be enabled: Documents → Chunking settings → Read pages with chooses one for each upload or Embed; with none, image pages stay unread. A Google or OpenAI model that reads images, e.g. google_genai:gemini-3.5-flash-lite.",
   rerank:
@@ -82,7 +119,12 @@ const toRows = (fields: PricingField[], lines: Record<string, unknown>[]): Prici
     ? lines.map((line) => ({
         key: crypto.randomUUID(),
         effective_date: String(line.effective_date),
-        ...Object.fromEntries(fields.map(({ field }) => [field, String(line[field])])),
+        ...Object.fromEntries(
+          fields.map(({ field }) => {
+            const value = line[field];
+            return [field, typeof value === "number" || typeof value === "string" ? String(value) : ""];
+          }),
+        ),
       }))
     : [newRow(fields)];
 
@@ -145,8 +187,8 @@ export function ModelForm({
   const [isEnabled, setIsEnabled] = useState(existingModel?.is_enabled ?? true);
   const [billing, setBilling] = useState<Billing>(existingModel?.billing ?? "per_token");
   // Both schedules are kept while editing, so switching Billing back and forth loses nothing.
-  const [tokenRows, setTokenRows] = useState<PricingRow[]>(() =>
-    toRows(TOKEN_FIELDS, existingModel?.pricing ?? []),
+  const [tokenRows, setTokenRows] = useState<PricingRow[]>(
+    () => toRows(LIVE_VOICE_FIELDS, existingModel?.pricing ?? []), // every token field: switching type loses nothing
   );
   const [searchRows, setSearchRows] = useState<PricingRow[]>(() =>
     toRows(SEARCH_FIELDS, existingModel?.search_pricing ?? []),
@@ -158,7 +200,9 @@ export function ModelForm({
       ? SEARCH_FIELDS
       : modelType === "embed"
         ? EMBED_TOKEN_FIELDS
-        : TOKEN_FIELDS;
+        : modelType === "live_voice"
+          ? LIVE_VOICE_FIELDS
+          : TOKEN_FIELDS;
   const rows = activeBilling === "per_search" ? searchRows : tokenRows;
   const setRows = activeBilling === "per_search" ? setSearchRows : setTokenRows;
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -186,7 +230,7 @@ export function ModelForm({
       billing: activeBilling,
       ...(activeBilling === "per_search"
         ? { pricing: [], search_pricing: toLines(SEARCH_FIELDS, searchRows) as ModelCreate["search_pricing"] }
-        : { pricing: toLines(TOKEN_FIELDS, tokenRows) as ModelCreate["pricing"], search_pricing: [] }),
+        : { pricing: toLines(fields, tokenRows) as ModelCreate["pricing"], search_pricing: [] }),
     });
   }
 
@@ -257,9 +301,11 @@ export function ModelForm({
               ? "e.g. cohere:rerank-v3.5 (Reasoning Model: No), or google_genai:gemini-2.5-flash-lite to grade passages"
               : modelType === "read_pages"
                 ? "e.g. google_genai:gemini-3.5-flash-lite"
-                : modelType === "transcribe" || modelType === "live_transcribe"
-                  ? `e.g. google_genai:gemini-3.5-transcribe${modelType === "live_transcribe" ? "-live" : ""}`
-                  : "Providers: google_genai, openai, groq (cohere for Rank only). e.g. google_genai:gemini-2.5-flash-lite, openai:gpt-4.1, groq:qwen/qwen3-32b"
+                : modelType === "live_voice"
+                  ? "e.g. google_genai:gemini-live-1"
+                  : modelType === "transcribe" || modelType === "live_transcribe"
+                    ? `e.g. google_genai:gemini-3.5-transcribe${modelType === "live_transcribe" ? "-live" : ""}`
+                    : "Providers: google_genai, openai, groq (cohere for Rank only). e.g. google_genai:gemini-2.5-flash-lite, openai:gpt-4.1, groq:qwen/qwen3-32b"
           }
           onChange={(event) => setProviderModelId(event.target.value)}
         />
@@ -276,7 +322,11 @@ export function ModelForm({
 
       <PricingSchedule
         fields={fields}
-        note={PRICING_NOTES[activeBilling]}
+        note={
+          modelType === "live_voice"
+            ? "Prices are US$ per 1 million tokens. Gemini Live prices text, audio and image/video apart: the AI advocate's voice is audio output (Google counts about 25 tokens a second); the words it reads are text input."
+            : PRICING_NOTES[activeBilling]
+        }
         rows={rows}
         rowErrors={rowErrors}
         error={errors.pricing}

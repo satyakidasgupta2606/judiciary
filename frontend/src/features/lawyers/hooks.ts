@@ -32,3 +32,13 @@ export function useDeleteLawyer() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: lawyerKeys.all }),
   });
 }
+
+/** Set (a File) or remove (null) an advocate's photo. */
+export function useLawyerPhoto(lawyerId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (photo: File | null) =>
+      photo ? lawyersApi.setPhoto(lawyerId, photo) : lawyersApi.deletePhoto(lawyerId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: lawyerKeys.all }),
+  });
+}

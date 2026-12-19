@@ -21,4 +21,5 @@ export const MODEL_TYPE_LABELS: Record<ModelTypeName, string> = {
   transcribe: "Transcribe",
   live_transcribe: "Live Transcribe",
   read_pages: "Read Pages",
+  live_voice: "Live Voice",
 };

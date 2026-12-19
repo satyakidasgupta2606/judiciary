@@ -75,6 +75,13 @@ class CourtRoomHearing(ReadModel):
     live_dictation_model_label: str | None = Field(
         default=None, description="The enabled Live Transcribe model (Dictate with it, charged to the Lead Judge)"
     )
+    live_voice_model_label: str | None = Field(
+        default=None, description="The enabled Live Voice model: the AI advocate's words are read aloud with it"
+    )
+    advocate_photos: dict[str, str] = Field(
+        default_factory=dict,
+        description="Advocates with a photo (Master -> Advocates): name -> id for GET /join/{token}/photos/{id}",
+    )
     retrieval: RetrievalSettingsRead = Field(
         default_factory=RetrievalSettingsRead,
         description="Retrieval settings for the hearing's AI (set by the Lead Judge; used for everyone's questions)",
@@ -93,6 +100,11 @@ class JoinInfo(ReadModel):
 
     case_no: str
     case_name: str = ""
+    # Case Details (the parties, key issues and description), as the Lead Judge sees them.
+    petitioners: str = ""
+    respondents: str = ""
+    key_issues: list[str] = Field(default_factory=list)
+    case_description: str = ""
     court: str = ""
     court_no: str
     hearing_date: str
@@ -109,6 +121,13 @@ class JoinInfo(ReadModel):
     me: Participant = Field(description="You, as recognised by your sign-in email")
     live_dictation_model_label: str | None = Field(
         default=None, description="The enabled Live Transcribe model (Dictate with it, charged to the Lead Judge)"
+    )
+    live_voice_model_label: str | None = Field(
+        default=None, description="The enabled Live Voice model: the AI advocate's words are read aloud with it"
+    )
+    advocate_photos: dict[str, str] = Field(
+        default_factory=dict,
+        description="Advocates with a photo (Master -> Advocates): name -> id for GET /join/{token}/photos/{id}",
     )
     retrieval: RetrievalSettingsRead = Field(
         default_factory=RetrievalSettingsRead,
@@ -221,12 +240,22 @@ class BenchQuestionCreate(BaseModel):
 class BenchAiQuestionCreate(BaseModel):
     id: uuid.UUID = Field(description="Made by the sender's browser; sending again with it changes nothing")
     model_id: str = Field(min_length=1, description="The chat model the AI judge uses")
+    thinking_level: str | None = Field(
+        default=None,
+        max_length=config.THINKING_LEVEL_MAX_CHARS,
+        description="One of the model's thinking levels (Thinking ▾); omitted or unknown: the model's default",
+    )
     to_name: str | None = Field(default=None, max_length=200, description="An advocate; None: all counsel")
 
 
 class BenchAiReplyCreate(BaseModel):
     id: uuid.UUID = Field(description="Made by the sender's browser; sending again with it changes nothing")
     model_id: str = Field(min_length=1, description="The chat model that answers for you")
+    thinking_level: str | None = Field(
+        default=None,
+        max_length=config.THINKING_LEVEL_MAX_CHARS,
+        description="One of the model's thinking levels (Thinking ▾); omitted or unknown: the model's default",
+    )
 
 
 class BenchReplyCreate(BaseModel):
@@ -253,6 +282,11 @@ class AiDraft(ReadModel):
 class CourtAiArgumentCreate(BaseModel):
     id: uuid.UUID = Field(description="Made by the sender's browser; sending again with it changes nothing")
     model_id: str = Field(min_length=1, description="The chat model that argues (an enabled chat model)")
+    thinking_level: str | None = Field(
+        default=None,
+        max_length=config.THINKING_LEVEL_MAX_CHARS,
+        description="One of the model's thinking levels (Thinking ▾); omitted or unknown: the model's default",
+    )
 
 
 class CourtMessageCreate(BaseModel):
@@ -260,3 +294,82 @@ class CourtMessageCreate(BaseModel):
 
     id: uuid.UUID = Field(description="Made by the sender's browser; sending again with it changes nothing")
     question: str = Field(min_length=1, max_length=config.COURT_QUESTION_MAX_CHARS)
+
+
+class RtcIceServer(ReadModel):
+    urls: list[str]
+    username: str | None = None
+    credential: str | None = None
+
+
+class RtcConfig(ReadModel):
+    """How browsers find a route to each other for live audio/video (STUN, and TURN if set)."""
+
+    ice_servers: list[RtcIceServer]
+    max_peers: int
+
+
+class RtcPeerCreate(BaseModel):
+    """Going on audio/video from one open hearing page (its peer id, also on its push stream)."""
+
+    peer_id: str = Field(pattern=config.RTC_PEER_ID_PATTERN)
+    mic: bool = True
+    cam: bool = True
+
+
+class RtcPeerUpdate(BaseModel):
+    mic: bool
+    cam: bool
+
+
+class RtcPeer(ReadModel):
+    peer_id: str
+    name: str
+    side: Literal["bench", "petitioner", "respondent"]
+    mic: bool
+    cam: bool
+
+
+class RtcPeers(ReadModel):
+    peers: list[RtcPeer] = Field(description="The others already on audio/video: connect to each")
+
+
+class RtcSignal(BaseModel):
+    """An offer or answer (description) or a network candidate, from one page to another."""
+
+    from_peer: str = Field(pattern=config.RTC_PEER_ID_PATTERN)
+    to_peer: str = Field(pattern=config.RTC_PEER_ID_PATTERN)
+    description: dict[str, str] | None = None
+    candidate: dict[str, str | int | None] | None = None
+
+
+class AiBriefUpdate(BaseModel):
+    """An advocate's points for their AI advocate: what to argue, stress, correct or answer."""
+
+    text: str = Field(max_length=config.AI_BRIEF_MAX_CHARS)
+
+
+class AiBriefRead(ReadModel):
+    text: str = ""
+    updated_at: str | None = None
+
+
+class HumanPointsUpdate(BaseModel):
+    """An advocate's own notes for their next turn: only they see them."""
+
+    text: str = Field(max_length=config.HUMAN_POINTS_MAX_CHARS)
+
+
+class HumanPointsReview(BaseModel):
+    """Have the AI review your latest argument and add to (or tweak) your notes."""
+
+    model_id: str = Field(min_length=1, description="The chat model that reviews")
+    thinking_level: str | None = Field(default=None, max_length=config.THINKING_LEVEL_MAX_CHARS)
+
+
+class HumanPointsRead(ReadModel):
+    text: str = ""
+    updated_at: str | None = None
+    reviewed_at: str | None = Field(default=None, description="When the AI last reviewed and updated them")
+    previous_text: str | None = Field(default=None, description="Before the AI's last update: to undo it")
+    model_label: str | None = Field(default=None, description="The model of the AI's last update")

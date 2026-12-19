@@ -60,5 +60,6 @@ class LawyerRead(ReadModel):
     address: str = ""
     state: str = ""
     pin: str = ""
+    has_photo: bool = False  # shown for the AI advocate while it speaks for them in a hearing
     created_at: str | None = None
     updated_at: str | None = None

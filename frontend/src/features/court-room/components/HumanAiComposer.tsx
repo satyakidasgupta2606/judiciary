@@ -9,10 +9,10 @@ import { TextArea } from "@/shared/components/TextArea";
 import { useArgumentRecorder } from "@/shared/hooks/useArgumentRecorder";
 import { useDictation } from "@/shared/hooks/useDictation";
 import { useLiveDictation } from "@/shared/hooks/useLiveDictation";
-import { useMeta } from "@/shared/hooks/useMeta";
 import { cn } from "@/shared/lib/cn";
+import { LiveControls } from "./LiveRoom";
 import { MicMenu } from "./MicMenu";
-import { ModelMenu } from "./ModelMenu";
+import { useAiModel } from "../useAiModel";
 
 const LANGUAGES = [
   { value: "en-IN", label: "English (India)" },
@@ -22,7 +22,6 @@ const LANGUAGES = [
 const ENGINE_KEY = "judiciary.dictation_engine"; // "browser" | "live": a UI preference only
 type Engine = "browser" | "live";
 const LIVE_TEXT_EVERY_MS = 1_000; // how often the words so far are sent while speaking
-const AI_MODEL_KEY = "judiciary.argue_model"; // the model the AI buttons use: a UI preference
 
 function readStored(key: string): string | null {
   try {
@@ -50,7 +49,9 @@ export type ComposerAi = {
   errorTitle: string;
   /** Runs the AI with the chosen model. Text returned goes into the box to check and edit
    *  (a draft); null: the AI's words were posted directly. */
-  run: (modelId: string) => Promise<string | null>;
+  run: (modelId: string, thinkingLevel: string | null) => Promise<string | null>;
+  /** Show Thinking ▾ beside the model (AI arguments and the AI judge; not drafts). */
+  hasThinking?: boolean;
   disabledReason?: string | null;
 };
 
@@ -97,6 +98,7 @@ export function HumanAiComposer({
   draftStyle = "field",
   draftCaption = "Not sent yet",
   layout,
+  hasLiveControls = false,
 }: {
   token: string;
   liveModelLabel: string | null;
@@ -130,6 +132,8 @@ export function HumanAiComposer({
   draftCaption?: string;
   /** Arranges the parts differently (e.g. Human under one window, AI under another). */
   layout?: (parts: ComposerParts) => ReactNode;
+  /** The bubble style: the AI's voice and Join audio and video, left of the microphone and of AI. */
+  hasLiveControls?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const isBubble = draftStyle === "bubble";
@@ -146,12 +150,8 @@ export function HumanAiComposer({
   const dictation = isLive ? liveDictation : { ...browserDictation, isFinishing: false };
   const liveNote = isLive ? ` Dictation by ${liveModelLabel} is charged to the Lead Judge.` : "";
 
-  const meta = useMeta();
-  const chatModels = meta.data?.models ?? [];
-  const [chosenModel, setChosenModel] = useState<string | null>(() => readStored(AI_MODEL_KEY));
-  const modelId = chatModels.some((model) => model.id === chosenModel)
-    ? (chosenModel ?? "")
-    : (meta.data?.default_model_id ?? "");
+  const aiModel = useAiModel(); // chosen under Retrieval settings
+  const { modelId, thinking } = aiModel;
 
   // Live words: from pressing Human until the text is submitted (or emptied), the words so far
   // go to `onLiveText` about once a second, only when they changed.
@@ -190,7 +190,8 @@ export function HumanAiComposer({
     },
   });
   const runAi = useMutation({
-    mutationFn: (id: string) => (ai ? ai.run(id) : Promise.resolve(null)),
+    mutationFn: (id: string) =>
+      ai ? ai.run(id, ai.hasThinking ? thinking.level : null) : Promise.resolve(null),
     onSuccess: (text) => {
       if (text) setDraft(text); // a draft to check and edit
     },
@@ -245,7 +246,8 @@ export function HumanAiComposer({
       {dictation.interim ? (
         <p className="text-body-medium text-on-surface-variant italic">{dictation.interim}</p>
       ) : null}
-      <div className="flex items-center justify-end gap-1">
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        {hasLiveControls ? <LiveControls /> : null}
         <MicMenu
           isListening={dictation.isListening}
           isBusy={dictation.isFinishing}
@@ -396,25 +398,6 @@ export function HumanAiComposer({
       >
         {runAi.isPending ? ai.pendingLabel : "AI"}
       </Button>
-      {chatModels.length ? (
-        <div className="w-64">
-          <SelectField
-            label={ai.modelLabel}
-            value={modelId}
-            disabled={runAi.isPending}
-            onChange={(event) => {
-              setChosenModel(event.target.value);
-              writeStored(AI_MODEL_KEY, event.target.value);
-            }}
-          >
-            {chatModels.map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.label}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-      ) : null}
       {aiExtra}
     </>
   ) : null;
@@ -433,17 +416,8 @@ export function HumanAiComposer({
         ) : (
           <p className="min-h-12 text-body-large text-on-surface-variant">{ai.title}</p>
         )}
-        <div className="flex items-center justify-end gap-1">
-          <ModelMenu
-            label={ai.modelLabel}
-            models={chatModels}
-            value={modelId}
-            isDisabled={runAi.isPending}
-            onChange={(id) => {
-              setChosenModel(id);
-              writeStored(AI_MODEL_KEY, id);
-            }}
-          />
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          {hasLiveControls ? <LiveControls /> : null}
           <button
             type="button"
             aria-label="AI"

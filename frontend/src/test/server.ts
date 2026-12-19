@@ -66,4 +66,6 @@ export const server = setupServer(
   http.get(`${API}/meta`, () => HttpResponse.json(META)),
   // The bench's questions: none, unless a test says otherwise.
   http.get(`${API}/join/:token/bench`, () => HttpResponse.json({ items: [], ended_at: null })),
+  http.get(`${API}/join/:token/brief`, () => HttpResponse.json({ text: "", updated_at: null })),
+  http.get(`${API}/join/:token/human-points`, () => HttpResponse.json({ text: "", updated_at: null })),
 );

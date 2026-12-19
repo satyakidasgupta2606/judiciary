@@ -52,6 +52,8 @@ const DETAIL: CourtRoomHearing = {
   floor: null,
   record_filename: null,
   live_dictation_model_label: null,
+  live_voice_model_label: null,
+  advocate_photos: {},
   retrieval: {
     material_mode: "auto",
     chunk_count: 8,
@@ -111,7 +113,7 @@ function renderPage(today: object, { hasPreferences = false } = {}) {
 }
 
 describe("CourtRoomPage", () => {
-  it("shows the Retrieval settings after the advocates and saves them on the hearing", async () => {
+  it("opens the Retrieval settings with Settings beside Case Details and saves them on the hearing", async () => {
     localStorage.clear();
     localStorage.setItem("judiciary.chunk_count", "12"); // chosen on Ask AI: the same setting
     let saved: unknown = null;
@@ -128,16 +130,22 @@ describe("CourtRoomPage", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: /WP\(C\) 640\/2025/ }));
     const dialog = await screen.findByRole("dialog", { name: "WP(C) 640/2025" });
-    const settings = await within(dialog).findByRole("region", { name: "Retrieval settings" });
-    const advocates = within(dialog).getByRole("region", { name: "Respondent's Advocates" });
-    const order = within(dialog).getByRole("region", { name: "Order" });
+    const order = await within(dialog).findByRole("region", { name: "Order" });
     const isBefore = (first: Node, second: Node) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(isBefore(advocates, settings) && isBefore(settings, order)).toBe(true);
-    // Judges don't argue: no Arguments section for them.
-    expect(within(dialog).queryByRole("region", { name: "Arguments" })).not.toBeInTheDocument();
+    const caseDetails = within(dialog).getByRole("button", { name: "Case Details" });
+    const settingsButton = within(dialog).getByRole("button", { name: "Settings" });
+    expect(isBefore(caseDetails, settingsButton)).toBe(true);
+    await userEvent.click(settingsButton);
+    const popup = await screen.findByRole("dialog", { name: "Settings" });
+    const settings = within(popup).getByRole("region", { name: "Retrieval settings" });
+    // Judges don't argue: their Arguments section only lists the advocates' arguments.
+    const argumentsSection = within(dialog).getByRole("region", { name: "Arguments" });
+    expect(isBefore(argumentsSection, order)).toBe(true);
+    expect(within(argumentsSection).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(within(argumentsSection).getByRole("button", { name: /^Chime is/ })).toBeInTheDocument();
     expect(
-      within(settings).getByText(/Automatic · 12 chunks · Similarity · No re-ranking · 2,048 tokens/),
+      within(popup).getByText(/Automatic · 12 chunks · Similarity · No re-ranking · 2,048 tokens/),
     ).toBeInTheDocument();
     await waitFor(() => expect(saved).toEqual({ ...DETAIL.retrieval, chunk_count: 12 }));
     expect(
@@ -181,6 +189,16 @@ describe("CourtRoomPage", () => {
     ).toEqual([expect.stringMatching(/^Surya Kant \(Lead, You\) · Joined /), "Joymalya Bagchi(not joined)"]);
     expect(within(bench).getAllByRole("listitem").at(0)?.firstElementChild).toHaveClass("ring-primary"); // you
     expect(within(bench).queryAllByRole("button")).toEqual([]); // judges aren't called on
+
+    // An advocate who hasn't joined can't be called on.
+    const absent = within(dialog).getByRole("button", { name: /^Rakesh Dwivedi/ });
+    expect(absent).toHaveAttribute("aria-disabled", "true");
+    expect(absent).toHaveAttribute(
+      "title",
+      "Rakesh Dwivedi hasn't joined yet: you can call on them once they join",
+    );
+    await user.click(absent);
+    expect(screen.queryByRole("dialog", { name: "Call on Rakesh Dwivedi" })).not.toBeInTheDocument();
 
     // Clicking an advocate opens Call on, with a time limit; their page highlights their name.
     const sent: unknown[] = [];

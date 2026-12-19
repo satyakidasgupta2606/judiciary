@@ -24,6 +24,7 @@ import { LiveSpeaking } from "./LiveSpeaking";
 import { useHearingEvents } from "../useHearingEvents";
 import { HearingRetrievalSettings } from "./HearingRetrievalSettings";
 import { HearingPromptNote } from "./HearingPromptNote";
+import { LiveRoom, LiveRoomProvider } from "./LiveRoom";
 
 /** Someone expected at the hearing: `name` as they join, `label` as shown (e.g. "Surya Kant (Lead)"). */
 type Person = { name: string; label: string; isYou?: boolean };
@@ -96,20 +97,31 @@ function AttendanceList({
                 {joined ? null : <span className="sr-only">(not joined)</span>}
               </>
             );
+            // Only an advocate who has joined can be called on; the one called on stays clickable
+            // so the Lead Judge can give more time or end the call.
+            const canPick = Boolean(joined) || isCalled;
             return (
               <li key={name}>
                 {onPick ? (
                   <button
                     type="button"
-                    className={cn(chip, "cursor-pointer hover:brightness-95")}
+                    className={cn(
+                      chip,
+                      canPick ? "cursor-pointer hover:brightness-95" : "cursor-not-allowed",
+                    )}
                     aria-pressed={isCalled}
-                    aria-haspopup="dialog"
+                    aria-haspopup={canPick ? "dialog" : undefined}
+                    aria-disabled={!canPick}
                     title={
                       isCalled
                         ? `${name}'s time: give more time or end the call`
-                        : `Call on ${name}, with a time limit`
+                        : canPick
+                          ? `Call on ${name}, with a time limit`
+                          : `${name} hasn't joined yet: you can call on them once they join`
                     }
-                    onClick={() => onPick(name)}
+                    onClick={() => {
+                      if (canPick) onPick(name);
+                    }}
                   >
                     {content}
                   </button>
@@ -158,6 +170,7 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
   const detail = useCourtRoomHearing(hearingId);
   const [isCopied, setIsCopied] = useState(false);
   const [isCaseDetailsOpen, setIsCaseDetailsOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isEndOpen, setIsEndOpen] = useState(false);
   const queryClient = useQueryClient();
   const end = useMutation({
@@ -229,9 +242,16 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
         }
         headerAction={
           data ? (
-            <Button variant="outlined" icon="article" onClick={() => setIsCaseDetailsOpen(true)}>
-              Case Details
-            </Button>
+            <span className="flex flex-wrap items-center gap-2">
+              <Button variant="outlined" icon="article" onClick={() => setIsCaseDetailsOpen(true)}>
+                Case Details
+              </Button>
+              {data.hearing.case_id && !data.ended_at ? (
+                <Button variant="outlined" icon="tune" onClick={() => setIsSettingsOpen(true)}>
+                  Settings
+                </Button>
+              ) : null}
+            </span>
           ) : null
         }
         variant="wide"
@@ -252,109 +272,123 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
         <ErrorNotice error={end.error} title="Couldn't end the hearing" />
         <ErrorNotice error={detail.error} title="Couldn't open the hearing" />
         {data ? (
-          <div className="flex flex-col gap-5">
-            {data.ended_at ? null : (
-              <div className="flex flex-col gap-1">
-                <div className="flex items-start gap-2">
-                  <TextField
-                    label="Link to join"
-                    className="flex-1"
-                    value={link}
-                    readOnly
-                    onFocus={(event) => event.target.select()}
-                    supportingText="Send this to the judges and advocates. It works today only; they sign in with the email the court has for them."
-                  />
-                  <Button
-                    variant="tonal"
-                    icon={isCopied ? "check" : "contentCopy"}
-                    className="mt-2"
-                    onClick={() => void copyLink()}
-                  >
-                    {isCopied ? "Copied" : "Copy"}
-                  </Button>
+          <LiveRoomProvider
+            token={data.join_token}
+            voiceModelLabel={data.live_voice_model_label ?? null}
+            isEnded={Boolean(data.ended_at)}
+          >
+            <div className="flex flex-col gap-5">
+              {data.ended_at ? null : (
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-start gap-2">
+                    <TextField
+                      label="Link to join"
+                      className="flex-1"
+                      value={link}
+                      readOnly
+                      onFocus={(event) => event.target.select()}
+                      supportingText="Send this to the judges and advocates. It works today only; they sign in with the email the court has for them."
+                    />
+                    <Button
+                      variant="tonal"
+                      icon={isCopied ? "check" : "contentCopy"}
+                      className="mt-2"
+                      onClick={() => void copyLink()}
+                    >
+                      {isCopied ? "Copied" : "Copy"}
+                    </Button>
+                  </div>
+                  <ErrorNotice error={copyError} title="Couldn't copy: select the link and copy it instead" />
                 </div>
-                <ErrorNotice error={copyError} title="Couldn't copy: select the link and copy it instead" />
-              </div>
-            )}
-            <p className="text-label-large text-on-surface-variant" aria-live="polite">
-              Bench: {countJoined(bench, onSide("bench"))} · Advocates:{" "}
-              {countJoined(
-                advocates,
-                attendance.filter((attendee) => attendee.side !== "bench"),
               )}
-            </p>
-            <AttendanceList title="Bench" people={bench} attendance={onSide("bench")} />
-            <AttendanceList
-              title="Petitioner's Advocates"
-              people={toPeople(data.petitioner_advocates)}
-              attendance={onSide("petitioner")}
-              floor={data.floor}
-              onPick={data.ended_at ? undefined : setPickedName}
-            />
-            <AttendanceList
-              title="Respondent's Advocates"
-              people={toPeople(data.respondent_advocates)}
-              attendance={onSide("respondent")}
-              floor={data.floor}
-              onPick={data.ended_at ? undefined : setPickedName}
-            />
-            {data.ended_at ? null : (
-              <p className="text-body-small text-on-surface-variant" aria-live="polite">
-                {data.floor
-                  ? `Called on: ${data.floor.name} (their screen shows it${data.floor.ends_at ? ", with the time left" : ""}). Click the name for more time or to end the call.`
-                  : "Click an advocate's name to call on them, with a time limit: their screen highlights their name and counts down."}
+              <p className="text-label-large text-on-surface-variant" aria-live="polite">
+                Bench: {countJoined(bench, onSide("bench"))} · Advocates:{" "}
+                {countJoined(
+                  advocates,
+                  attendance.filter((attendee) => attendee.side !== "bench"),
+                )}
               </p>
-            )}
-            <ErrorNotice error={callOn.error} title="Couldn't call on the advocate" />
-            {pickedName && !data.ended_at ? (
-              <CallOnDialog
-                name={pickedName}
+              <AttendanceList title="Bench" people={bench} attendance={onSide("bench")} />
+              <AttendanceList
+                title="Petitioner's Advocates"
+                people={toPeople(data.petitioner_advocates)}
+                attendance={onSide("petitioner")}
                 floor={data.floor}
-                isSaving={callOn.isPending}
-                onSave={(body) => callOn.mutate(body)}
-                onClose={() => {
-                  setPickedName(null);
-                  callOn.reset();
-                }}
+                onPick={data.ended_at ? undefined : setPickedName}
               />
-            ) : null}
-            {data.hearing.case_id && !data.ended_at ? (
-              <HearingRetrievalSettings
-                saved={data.retrieval}
-                save={(settings) => courtRoomApi.saveRetrieval(data.hearing.id, settings)}
-                onSaved={(result) =>
-                  queryClient.setQueryData<CourtRoomHearing>(
-                    courtRoomKeys.hearing(data.hearing.id),
-                    (current) => (current ? { ...current, retrieval: result } : current),
-                  )
-                }
+              <AttendanceList
+                title="Respondent's Advocates"
+                people={toPeople(data.respondent_advocates)}
+                attendance={onSide("respondent")}
+                floor={data.floor}
+                onPick={data.ended_at ? undefined : setPickedName}
               />
-            ) : null}
-            {data.hearing.case_id ? (
-              <ArgumentsBox
-                token={data.join_token}
-                liveModelLabel={data.live_dictation_model_label ?? null}
+              {data.ended_at ? null : (
+                <p className="text-body-small text-on-surface-variant" aria-live="polite">
+                  {data.floor
+                    ? `Called on: ${data.floor.name} (their screen shows it${data.floor.ends_at ? ", with the time left" : ""}). Click the name for more time or to end the call.`
+                    : "Click the name of an advocate who has joined (green) to call on them, with a time limit: their screen highlights their name and counts down."}
+                </p>
+              )}
+              <ErrorNotice error={callOn.error} title="Couldn't call on the advocate" />
+              {pickedName && !data.ended_at ? (
+                <CallOnDialog
+                  name={pickedName}
+                  floor={data.floor}
+                  isSaving={callOn.isPending}
+                  onSave={(body) => callOn.mutate(body)}
+                  onClose={() => {
+                    setPickedName(null);
+                    callOn.reset();
+                  }}
+                />
+              ) : null}
+              {data.hearing.case_id && !data.ended_at ? (
+                <HearingRetrievalSettings
+                  isOpen={isSettingsOpen}
+                  onClose={() => setIsSettingsOpen(false)}
+                  saved={data.retrieval}
+                  save={(settings) => courtRoomApi.saveRetrieval(data.hearing.id, settings)}
+                  onSaved={(result) =>
+                    queryClient.setQueryData<CourtRoomHearing>(
+                      courtRoomKeys.hearing(data.hearing.id),
+                      (current) => (current ? { ...current, retrieval: result } : current),
+                    )
+                  }
+                />
+              ) : null}
+              {data.hearing.case_id ? (
+                <ArgumentsBox
+                  token={data.join_token}
+                  liveModelLabel={data.live_dictation_model_label ?? null}
+                  viewerSide="bench"
+                />
+              ) : null}
+              <LiveRoom
+                viewerName={data.hearing.judges.find((judge) => judge.is_lead)?.name ?? ""}
                 viewerSide="bench"
+                photos={data.advocate_photos}
               />
-            ) : null}
-            <LiveSpeaking
-              token={data.join_token}
-              viewerName={data.hearing.judges.find((judge) => judge.is_lead)?.name ?? ""}
-            />
-            <BenchQuestions
-              token={data.join_token}
-              advocates={[...data.petitioner_advocates, ...data.respondent_advocates]}
-              calledOn={data.floor?.name ?? null}
-              viewer={{
-                name: data.hearing.judges.find((judge) => judge.is_lead)?.name ?? "",
-                side: "bench",
-              }}
-              liveModelLabel={data.live_dictation_model_label ?? null}
-              isEnded={Boolean(data.ended_at)}
-            />
-            {data.hearing.case_id ? <CaseDocuments token={data.join_token} /> : null}
-            <HearingPromptNote />
-          </div>
+              <LiveSpeaking
+                isChiming
+                token={data.join_token}
+                viewerName={data.hearing.judges.find((judge) => judge.is_lead)?.name ?? ""}
+              />
+              <BenchQuestions
+                token={data.join_token}
+                advocates={[...data.petitioner_advocates, ...data.respondent_advocates]}
+                calledOn={data.floor?.name ?? null}
+                viewer={{
+                  name: data.hearing.judges.find((judge) => judge.is_lead)?.name ?? "",
+                  side: "bench",
+                }}
+                liveModelLabel={data.live_dictation_model_label ?? null}
+                isEnded={Boolean(data.ended_at)}
+              />
+              {data.hearing.case_id ? <CaseDocuments token={data.join_token} /> : null}
+              <HearingPromptNote />
+            </div>
+          </LiveRoomProvider>
         ) : null}
       </Dialog>
       <ConfirmDialog
@@ -372,7 +406,18 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
       </ConfirmDialog>
       {/* Beside the hearing dialog (not inside it), and only while open. */}
       {data && isCaseDetailsOpen ? (
-        <CaseDetailsDialog detail={data} isOpen onClose={() => setIsCaseDetailsOpen(false)} />
+        <CaseDetailsDialog
+          detail={{
+            caseNo: data.hearing.case_no,
+            caseName: data.case_name,
+            petitioners: data.petitioners,
+            respondents: data.respondents,
+            keyIssues: data.key_issues,
+            description: data.case_description,
+          }}
+          isOpen
+          onClose={() => setIsCaseDetailsOpen(false)}
+        />
       ) : null}
     </>
   );

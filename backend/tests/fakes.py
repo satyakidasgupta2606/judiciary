@@ -389,6 +389,8 @@ class FakeSpeech:
         self.file_calls: list[dict[str, Any]] = []
         self.live_calls: list[dict[str, Any]] = []
         self.audio_bytes = 0
+        self.voice_calls: list[dict[str, Any]] = []  # each open_voice: its instruction and texts spoken
+        self.voice_error: Exception | None = None
 
     async def transcribe_file(
         self, spec: Any, audio: bytes, content_type: str, *, vocabulary: list[str], has_speakers: bool
@@ -414,5 +416,29 @@ class FakeSpeech:
             live = FakeLiveSession(speech)
             live.queue = asyncio.Queue()
             yield live
+
+        return session()
+
+    def open_voice(self, spec: Any, *, instruction: str) -> Any:
+        import contextlib
+
+        from app.llm.output import Usage
+        from app.services.speech import SpokenPiece
+
+        speech = self
+        call: dict[str, Any] = {"model": spec.model, "instruction": instruction, "texts": []}
+
+        class Voice:
+            async def speak(self, text: str) -> Any:
+                if speech.voice_error is not None:
+                    raise speech.voice_error
+                call["texts"].append(text)
+                yield SpokenPiece(audio=b"\x01\x00" * 12_000)  # half a second at 24 kHz
+                yield SpokenPiece(usage=Usage(len(text), 100, False, output_audio_tokens=100))
+
+        @contextlib.asynccontextmanager
+        async def session() -> Any:
+            speech.voice_calls.append(call)
+            yield Voice()
 
         return session()

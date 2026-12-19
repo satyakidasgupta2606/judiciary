@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useParams } from "react-router";
 import { useAuth } from "@/features/auth/hooks";
 import { ArgumentsBox } from "@/features/court-room/components/ArgumentsBox";
+import { CaseDetailsDialog } from "@/features/court-room/components/CaseDetailsDialog";
 import { CaseDocuments } from "@/features/court-room/components/CaseDocuments";
 import { BenchQuestions } from "@/features/court-room/components/BenchQuestions";
 import { LiveSpeaking } from "@/features/court-room/components/LiveSpeaking";
@@ -23,6 +24,7 @@ import { auth } from "@/shared/lib/firebase";
 import { ApiError } from "@/shared/lib/apiError";
 import { joinApi, joinKeys, type JoinInfo } from "../api";
 import { HearingPromptNote } from "@/features/court-room/components/HearingPromptNote";
+import { LiveRoom, LiveRoomProvider } from "@/features/court-room/components/LiveRoom";
 
 const SIDE_LABEL: Record<JoinInfo["me"]["side"], string> = {
   bench: "on the bench",
@@ -164,6 +166,8 @@ export function JoinPage() {
   const { token = "" } = useParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [isCaseDetailsOpen, setIsCaseDetailsOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const info = useQuery({
     queryKey: joinKeys.info(token),
     queryFn: ({ signal }) => joinApi.info(token, signal),
@@ -180,7 +184,7 @@ export function JoinPage() {
   const hasJoined = Boolean(data?.joined.includes(data.me.name));
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-4xl flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex min-h-dvh max-w-[1100px] flex-col gap-6 px-4 py-8">
       <header className="flex items-center gap-3">
         <Icon name="balance" className="size-8 text-primary" />
         <h1 className="flex flex-1 flex-wrap items-baseline gap-x-3 text-headline-small">
@@ -223,10 +227,24 @@ export function JoinPage() {
         </p>
       ) : null}
       {data ? (
-        <>
+        <LiveRoomProvider
+          token={token}
+          voiceModelLabel={data.live_voice_model_label ?? null}
+          isEnded={Boolean(data.ended_at)}
+        >
           <Card variant="outlined" className="flex flex-col gap-3 p-5">
             <div className="flex flex-col gap-1">
-              <p className="text-title-large">{data.case_no}</p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <p className="text-title-large">{data.case_no}</p>
+                <Button variant="outlined" icon="article" onClick={() => setIsCaseDetailsOpen(true)}>
+                  Case Details
+                </Button>
+                {data.case_id && !data.ended_at ? (
+                  <Button variant="outlined" icon="tune" onClick={() => setIsSettingsOpen(true)}>
+                    Settings
+                  </Button>
+                ) : null}
+              </div>
               {data.case_name ? <p className="text-body-large">{data.case_name}</p> : null}
               <p className="text-body-medium font-bold">
                 {[
@@ -278,6 +296,8 @@ export function JoinPage() {
           </Card>
           {data.case_id && !data.ended_at ? (
             <HearingRetrievalSettings
+              isOpen={isSettingsOpen}
+              onClose={() => setIsSettingsOpen(false)}
               saved={data.retrieval}
               save={(settings) => joinApi.saveRetrieval(token, settings)}
               onSaved={(result) =>
@@ -294,7 +314,22 @@ export function JoinPage() {
               viewerSide={data.me.side}
             />
           ) : null}
-          <LiveSpeaking token={token} viewerName={data.me.name} />
+          {isCaseDetailsOpen ? (
+            <CaseDetailsDialog
+              detail={{
+                caseNo: data.case_no,
+                caseName: data.case_name,
+                petitioners: data.petitioners,
+                respondents: data.respondents,
+                keyIssues: data.key_issues,
+                description: data.case_description,
+              }}
+              isOpen
+              onClose={() => setIsCaseDetailsOpen(false)}
+            />
+          ) : null}
+          <LiveRoom viewerName={data.me.name} viewerSide={data.me.side} photos={data.advocate_photos} />
+          <LiveSpeaking token={token} viewerName={data.me.name} isChiming={data.me.side === "bench"} />
           <BenchQuestions
             token={token}
             advocates={[...data.petitioner_advocates, ...data.respondent_advocates]}
@@ -305,7 +340,7 @@ export function JoinPage() {
           />
           {data.case_id ? <CaseDocuments token={token} /> : null}
           <HearingPromptNote />
-        </>
+        </LiveRoomProvider>
       ) : null}
     </main>
   );

@@ -48,11 +48,28 @@ def compute_cost_micro_usd(record: dict[str, Any] | None, usage: Usage | None, s
     rate = get_current_rate(record.get("pricing") or [], today)
     if rate is None or usage is None:
         return 0
+    return to_micro_usd(compute_token_cost_usd(rate, usage))
+
+
+def compute_token_cost_usd(rate: dict[str, Any], usage: Usage) -> Decimal:
+    """Text at the text prices; a Live Voice model's sound and pictures at their own prices (a
+    rate without them prices everything as text)."""
+
+    def price(name: str, fallback: str) -> Decimal:
+        value = rate.get(name)
+        return Decimal(str(value if value is not None else rate[fallback]))
+
+    media_in = usage.input_audio_tokens + usage.input_video_tokens
+    text_in = max(0, usage.input_tokens - media_in)
+    text_out = max(0, usage.output_tokens - usage.output_audio_tokens)
     cost = (
-        Decimal(str(rate["input_usd_per_million_tokens"])) * usage.input_tokens
-        + Decimal(str(rate["output_usd_per_million_tokens"])) * usage.output_tokens
-    ) / _MILLION
-    return to_micro_usd(cost)
+        price("input_usd_per_million_tokens", "input_usd_per_million_tokens") * text_in
+        + price("input_audio_usd_per_million_tokens", "input_usd_per_million_tokens") * usage.input_audio_tokens
+        + price("input_video_usd_per_million_tokens", "input_usd_per_million_tokens") * usage.input_video_tokens
+        + price("output_usd_per_million_tokens", "output_usd_per_million_tokens") * text_out
+        + price("output_audio_usd_per_million_tokens", "output_usd_per_million_tokens") * usage.output_audio_tokens
+    )
+    return cost / _MILLION
 
 
 class BillingService:

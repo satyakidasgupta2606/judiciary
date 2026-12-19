@@ -9,17 +9,20 @@ documents and remembers every earlier turn. AI usage is charged to the Lead Judg
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import logging
+import re
 import secrets
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, HumanMessage
 from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import Runnable, RunnableConfig
 
 from app import config
 from app.core.errors import AppError
@@ -47,6 +50,8 @@ from app.repositories.models import ModelRepository
 from app.repositories.roster import RosterRepository
 from app.schemas.chat import RetrievalSettingsCreate, RetrievalSettingsRead, TurnPassagesRead, TurnPromptRead
 from app.schemas.court_room import (
+    AiBriefRead,
+    AiBriefUpdate,
     Attendee,
     CourtAiArgumentCreate,
     CourtArgument,
@@ -62,12 +67,14 @@ from app.schemas.court_room import (
     Participant,
 )
 from app.schemas.documents import ChunkingCreate, DocumentRead, FolderRead
+from app.services.advocate_voice import VoiceReader
 from app.services.answer_material import check_summaries, gather_answer_material
 from app.services.billing import BillingService
 from app.services.cases import format_case_block
 from app.services.chat import build_passages_record, build_prompt_record
 from app.services.documents import DocumentService
 from app.services.hearing_events import hearing_hub
+from app.services.lawyers import LawyerService, build_lawyer_id
 from app.services.models import ModelService
 from app.services.roster import to_hearing_read
 
@@ -307,10 +314,68 @@ def build_transcript(arguments: list[dict[str, Any]], max_chars: int) -> str:
     return "\n\n".join(note + list(reversed(kept)))
 
 
+_CITATIONS = re.compile(r"\s*\[\d+(?:\s*[,–-]\s*\d+)*\]")
+_FIRST_SENTENCE = re.compile(r"^(.+?[.?!])(?:\s|$)", re.DOTALL)
+OPPOSING_SIDE = {"petitioner": "respondent", "respondent": "petitioner"}
+
+
+def pick_thinking_level(spec: ModelSpec, name: str | None) -> str | None:
+    """The model's own name for the thinking level chosen under Thinking ▾ (None: the model's
+    default, also for a level this model doesn't have or a model that doesn't think)."""
+    wanted = (name or "").strip().lower()
+    if not wanted or not spec.is_reasoning_model:
+        return None
+    return next((level for level, _ in spec.thinking_levels if level.lower() == wanted), None)
+
+
+def hide_brief(saved: dict[str, Any], is_author: bool) -> dict[str, Any]:
+    """A saved prompt without its "brief" key; for anyone but the advocate who wrote the brief
+    (the Lead Judge), with the brief's text replaced by a note: it is private to them."""
+    brief = str(saved.get("brief") or "")
+    prompt = {key: value for key, value in saved.items() if key != "brief"}
+    if is_author or not brief:
+        return prompt
+    messages = [
+        {**message, "content": str(message.get("content", "")).replace(brief, config.AI_BRIEF_HIDDEN)}
+        for message in prompt.get("messages", [])
+    ]
+    return {**prompt, "messages": messages}
+
+
+def build_own_points(arguments: list[dict[str, Any]], side: str, max_chars: int) -> str:
+    """What `side` has already submitted, briefly: for each of its earlier arguments, the first
+    sentence of each paragraph (without citation numbers), so the AI doesn't make them again.
+    The latest ones only, when they don't all fit."""
+    blocks: list[str] = []
+    made = [item for item in arguments if item.get("status", "made") == "made" and item.get("author_side") == side]
+    for number, item in enumerate(made, start=1):
+        paragraphs = [part.strip() for part in str(item.get("text", "")).split("\n") if part.strip()]
+        firsts = []
+        for paragraph in paragraphs:
+            clean = _CITATIONS.sub("", paragraph)
+            match = _FIRST_SENTENCE.match(clean)
+            firsts.append((match.group(1) if match else clean)[: config.AI_ARGUMENT_OWN_POINT_MAX_CHARS])
+        who = str(item.get("author_name", ""))
+        blocks.append(f"Submission {number} ({who}):\n" + "\n".join(f"- {first}" for first in firsts))
+    kept: list[str] = []
+    size = 0
+    for block in reversed(blocks):
+        if kept and size + len(block) > max_chars:
+            break
+        kept.append(block[:max_chars])
+        size += len(block)
+    return "\n\n".join(reversed(kept)) if kept else "Nothing yet: this is your side's first submission."
+
+
 def build_argue_query(case: dict[str, Any] | None, side: str, arguments: list[dict[str, Any]], max_chars: int) -> str:
-    """What to search the case's documents for: the case, the side, and the latest arguments."""
-    made = [str(item.get("text", "")) for item in arguments if item.get("status", "made") == "made"]
-    latest = " ".join(made)[-max_chars:]
+    """What to search the case's documents for: the case, the side, and above all the other
+    side's latest argument (what must be answered now), so each submission finds new passages
+    instead of the ones its side already used; the latest arguments when the other side hasn't
+    argued yet."""
+    made = [item for item in arguments if item.get("status", "made") == "made" and str(item.get("text", "")).strip()]
+    opposing = [item for item in made if item.get("author_side") == OPPOSING_SIDE.get(side)]
+    focus = str(opposing[-1].get("text", "")) if opposing else " ".join(str(item.get("text", "")) for item in made)
+    latest = _CITATIONS.sub("", focus)[-max_chars:]
     name = str((case or {}).get("case_name") or "")
     return f"{name} {SIDE_LABELS.get(side, side)} submissions. {latest}".strip()
 
@@ -329,6 +394,36 @@ def read_retrieval_for(record: dict[str, Any], user_id: str, saved: dict[str, An
     if saved is None and user_id == record.get("lead_user_id"):
         saved = record.get("retrieval")
     return read_retrieval({"retrieval": saved})
+
+
+async def stream_with_live_text(
+    chain: Runnable[dict[str, str], Any],
+    inputs: dict[str, str],
+    run_config: RunnableConfig,
+    on_text: Callable[[str], None],
+) -> AIMessageChunk:
+    """Runs `chain` streaming, calling `on_text` with the text so far about every
+    LIVE_AI_TEXT_SECONDS (and once more at the end); returns the whole reply, with its usage."""
+    final: AIMessageChunk | None = None
+    parts: list[str] = []
+    last_sent = time.monotonic()
+    chunks = chain.astream(inputs, config=run_config)
+    try:
+        async for chunk in chunks:
+            final = chunk if final is None else final + chunk
+            piece = get_message_text(chunk)
+            if piece:
+                parts.append(piece)
+                if time.monotonic() - last_sent >= config.LIVE_AI_TEXT_SECONDS:
+                    on_text("".join(parts))
+                    last_sent = time.monotonic()
+    finally:
+        await chunks.aclose()  # type: ignore[attr-defined]  # a cancelled argument stops paying for tokens
+    if final is None:
+        raise AppError(502, "empty_answer", "The model returned nothing. Try again.")
+    if parts:
+        on_text("".join(parts))
+    return final
 
 
 class CourtRoomService:
@@ -421,6 +516,8 @@ class CourtRoomService:
             my_judge_ids=[judge["id"] for judge in record.get("judges") or [] if judge["id"] in ids],
             attendance=[Attendee(**attendee) for attendee in attendance],
             live_dictation_model_label=await self._live_model_label(),
+            live_voice_model_label=await self._live_voice_label(),
+            advocate_photos=await self._advocate_photos([*petitioner_advocates, *respondent_advocates]),
             retrieval=await self._retrieval_for(record, user.id),
         )
 
@@ -478,6 +575,33 @@ class CourtRoomService:
             "Ask the court to add it to your entry in Master -> Judges or Master -> Advocates.",
         )
 
+    async def participant(self, token: str, user: User) -> tuple[dict[str, Any], Participant]:
+        """The running hearing of `token`, and who `user` is in it (403 if not on it)."""
+        return await self._participant(token, user)
+
+    async def _advocate_photos(self, names: list[str]) -> dict[str, str]:
+        """Of these advocates, those with a photo in Master -> Advocates: name -> its id."""
+        with_photo = {str(lawyer["id"]) for lawyer in await self.lawyers.list_all() if lawyer.get("photo_path")}
+        photos: dict[str, str] = {}
+        for name in names:
+            with contextlib.suppress(AppError):  # a name with no letters has no id
+                lawyer_id = build_lawyer_id(name)
+                if lawyer_id in with_photo:
+                    photos[name] = lawyer_id
+        return photos
+
+    async def advocate_photo(self, token: str, user: User, lawyer_id: str) -> tuple[bytes, str]:
+        """An advocate's photo, for those on the hearing: only an advocate of this hearing."""
+        record, _ = await self._participant(token, user)
+        petitioners, respondents, _ = await self._advocates_and_case(record)
+        if lawyer_id not in (await self._advocate_photos([*petitioners, *respondents])).values():
+            raise AppError(404, "photo_not_found", "No photo for that advocate in this hearing.")
+        return await LawyerService(self.lawyers).photo(self.services.blob_store, lawyer_id)
+
+    async def _live_voice_label(self) -> str | None:
+        spec = await ModelRepository(self.services.db).get_single_enabled_spec("live_voice")
+        return spec.label if spec else None
+
     async def _participant(self, token: str, user: User) -> tuple[dict[str, Any], Participant]:
         record = await self._open_hearing(token)
         return record, await self._identify(record, user)
@@ -497,6 +621,10 @@ class CourtRoomService:
         return JoinInfo(
             case_no=str(record.get("case_no", "")),
             case_name=str(case.get("case_name", "")),
+            petitioners=str(case.get("petitioners", "")),
+            respondents=str(case.get("respondents", "")),
+            key_issues=[str(issue) for issue in case.get("key_issues") or []],
+            case_description=str(case.get("case_description", "")),
             court=str(record.get("court", "")),
             court_no=str(record.get("court_no", "")),
             hearing_date=str(record["hearing_date"]),
@@ -512,6 +640,8 @@ class CourtRoomService:
             floor=record.get("floor"),
             me=me,
             live_dictation_model_label=await self._live_model_label(),
+            live_voice_model_label=await self._live_voice_label(),
+            advocate_photos=await self._advocate_photos([*petitioner_advocates, *respondent_advocates]),
             retrieval=await self._retrieval_for(record, user_id),
         )
 
@@ -716,21 +846,39 @@ class CourtRoomService:
         }
         await self.roster.save_argument(hearing_id, argument_id, entry)
         self._publish_argument(hearing_id, argument_id, entry)  # everyone sees "arguing…"
+        base = build_argument_path(record, case, me, str(entry["created_at"]), argument_id)
+
+        async def keep_voice(wav: bytes) -> None:  # the AI's voice becomes the argument's recording
+            audio_path = f"{base}.wav"
+            await self.services.blob_store.put(audio_path, wav, "audio/wav")
+            saved = await self.roster.get_argument(hearing_id, argument_id)
+            if saved is not None and saved.get("status") == "made":
+                saved |= {"audio_path": audio_path, "audio_content_type": "audio/wav"}
+                await self.roster.save_argument(hearing_id, argument_id, saved)
+                self._publish_argument(hearing_id, argument_id, saved)
+
+        voice = await self.voice_reader(record, me, billing, argument_id, on_audio=keep_voice)
         try:
-            entry |= await self._argue(record, case, me, user.id, spec, earlier, billing, argument_id)
-            base = build_argument_path(record, case, me, str(entry["created_at"]), argument_id)
+            entry |= await self._argue(
+                record, case, me, user.id, spec, earlier, billing, argument_id, voice, body.thinking_level
+            )
             entry["text_path"] = f"{base}.txt"
             await self.services.blob_store.put(
                 entry["text_path"], str(entry["text"]).encode("utf-8"), config.CONTENT_TYPES[".txt"]
             )
         except Exception as error:
+            if voice is not None:
+                voice.cancel()
             if not isinstance(error, AppError):
                 logger.exception("AI argument failed", extra={"fields": {"hearing_id": hearing_id}})
             detail = error.detail if isinstance(error, AppError) else None
             text = str(detail["message"]) if isinstance(detail, dict) else "The AI couldn't argue. Try again."
             entry |= {"status": "failed", "error": text}
+        hearing_hub.set_speaking(hearing_id, me.name, None)  # the live words became the argument
         await self.roster.save_argument(hearing_id, argument_id, entry)
         self._publish_argument(hearing_id, argument_id, entry)
+        if voice is not None:
+            voice.text_saved()  # its recording may be attached now
         return await self._arguments(record)
 
     async def argument_prompt(self, token: str, user: User, argument_id: str) -> TurnPromptRead:
@@ -739,7 +887,8 @@ class CourtRoomService:
         saved = await self.roster.get_argument_extra(record["id"], argument_id, "prompt")
         if saved is None:
             raise AppError(404, "prompt_not_saved", "The prompt wasn't kept for this argument.")
-        return TurnPromptRead.model_validate(saved)
+        argument = await self.roster.get_argument(record["id"], argument_id) or {}
+        return TurnPromptRead.model_validate(hide_brief(saved, user.id == argument.get("author_user_id")))
 
     async def argument_passages(self, token: str, user: User, argument_id: str) -> TurnPassagesRead:
         """Every passage the search found for an AI argument, with its scores and its [n] if sent."""
@@ -748,6 +897,26 @@ class CourtRoomService:
         if saved is None:
             raise AppError(404, "passages_not_saved", "The passages weren't kept for this argument.")
         return TurnPassagesRead.model_validate(saved)
+
+    async def brief_text(self, hearing_id: str, user_id: str) -> str:
+        saved = await self.roster.get_brief(hearing_id, user_id)
+        return str((saved or {}).get("text", "")).strip()
+
+    async def get_brief(self, token: str, user: User) -> AiBriefRead:
+        """Your points for the AI advocate in this hearing (advocates only; private to you)."""
+        record, me = await self._participant(token, user)
+        if me.side == "bench":
+            raise AppError(403, "advocates_only", "Only advocates brief the AI advocate.")
+        return AiBriefRead.model_validate(await self.roster.get_brief(record["id"], user.id) or {})
+
+    async def save_brief(self, token: str, user: User, body: AiBriefUpdate) -> AiBriefRead:
+        """Saved as typed: the AI uses the latest the next time it argues or answers for you."""
+        record, me = await self._participant(token, user)
+        if me.side == "bench":
+            raise AppError(403, "advocates_only", "Only advocates brief the AI advocate.")
+        data = {"text": body.text.strip(), "updated_at": get_utc_now()}
+        await self.roster.save_brief(record["id"], user.id, data)
+        return AiBriefRead.model_validate(data)
 
     async def _own_ai_argument(self, token: str, user: User, argument_id: str) -> dict[str, Any]:
         record, _ = await self._participant(token, user)
@@ -763,6 +932,32 @@ class CourtRoomService:
         argument = to_court_argument({**entry, "id": argument_id})
         hearing_hub.publish(hearing_id, {"type": "argument", "argument": argument.model_dump()})
 
+    async def voice_reader(
+        self,
+        record: dict[str, Any],
+        me: Participant,
+        billing: BillingService,
+        voice_id: str,
+        *,
+        on_audio: Callable[[bytes], Awaitable[None]] | None = None,
+    ) -> VoiceReader | None:
+        """The AI advocate's voice for `me`, if a Live Voice model is enabled (None: text only)."""
+        spec = await ModelRepository(self.services.db).get_single_enabled_spec("live_voice")
+        if spec is None:
+            return None
+        role, _ = COURT_ARGUE_DUTIES.get(me.side, ("counsel", ""))
+        return VoiceReader(
+            self.services.speech,
+            spec,
+            billing,
+            hearing_id=str(record["id"]),
+            voice_id=voice_id,
+            name=me.name,
+            side=me.side,
+            role=role,
+            on_audio=on_audio,
+        )
+
     async def _argue(
         self,
         record: dict[str, Any],
@@ -773,9 +968,31 @@ class CourtRoomService:
         earlier: list[dict[str, Any]],
         billing: BillingService,
         argument_id: str,
+        voice: VoiceReader | None = None,
+        thinking_level: str | None = None,
     ) -> dict[str, Any]:
         role, duty = COURT_ARGUE_DUTIES[me.side]
+
+        def show_words(text: str) -> None:  # the others see (and, with a voice, hear) it as written
+            hearing_hub.set_speaking(
+                record["id"],
+                me.name,
+                {
+                    "type": "speaking",
+                    "name": me.name,
+                    "side": me.side,
+                    "text": text[-config.ARGUMENT_MAX_CHARS :],
+                    "is_ai": True,
+                    "model_label": spec.label,
+                    "at": get_utc_now(),
+                    "_t": time.monotonic(),
+                },
+            )
+            if voice is not None:
+                voice.feed(text)
+
         bench_items = await self.roster.list_bench(record["id"])
+        brief = await self.brief_text(record["id"], user_id)
         made = await self.generate(
             record,
             case,
@@ -788,11 +1005,17 @@ class CourtRoomService:
                 "system": COURT_ARGUE_SYSTEM_PROMPT.format(name=me.name, role=role, duty=duty),
                 "transcript": build_transcript(earlier, config.AI_ARGUMENT_TRANSCRIPT_MAX_CHARS)
                 + format_bench_transcript(bench_items),
+                "own_points": build_own_points(earlier, me.side, config.AI_ARGUMENT_OWN_POINTS_MAX_CHARS),
+                "brief": brief or "None given.",
                 "name": me.name,
             },
             run_name="court_argue",
+            on_text=show_words,
+            thinking_level=thinking_level,
         )
-        await self.roster.save_argument_extra(record["id"], argument_id, "prompt", made.prompt)
+        if voice is not None:
+            voice.finish(made.text[: config.ARGUMENT_MAX_CHARS])
+        await self.roster.save_argument_extra(record["id"], argument_id, "prompt", {**made.prompt, "brief": brief})
         await self.roster.save_argument_extra(record["id"], argument_id, "passages", made.passages)
         return {"status": "made", "text": made.text[: config.ARGUMENT_MAX_CHARS], "sources": made.sources}
 
@@ -808,18 +1031,21 @@ class CourtRoomService:
         prompt: ChatPromptTemplate,
         inputs: dict[str, str],
         run_name: str,
+        on_text: Callable[[str], None] | None = None,
+        thinking_level: str | None = None,
     ) -> Generated:
         """The AI's text for the hearing (an argument, the AI judge's question, a reply or an
         order draft): material from the case's documents with `user_id`'s Retrieval settings
         (their Max Token is its length), then `prompt` with `inputs` plus the case details and
-        that material. Charged to `billing` (the Lead Judge)."""
+        that material. Charged to `billing` (the Lead Judge). With `on_text`, the text is streamed
+        and `on_text` gets it so far, about every LIVE_AI_TEXT_SECONDS (live words for the others)."""
         models = ModelService(self.services)
         settings = await self._retrieval_for(record, user_id)
         model = self.services.model_factory(
             spec,
             max_tokens=await models.get_max_output_tokens(spec, settings.max_output_tokens),
             temperature=config.CHAT_TEMPERATURE,
-            thinking_level=None,
+            thinking_level=pick_thinking_level(spec, thinking_level),
         )
         context = CaseContext(
             id=case["id"],
@@ -842,11 +1068,16 @@ class CourtRoomService:
         full_inputs = {**inputs, "case_block": format_case_block(case), "context": format_sources(sources)}
         prompt_chars = sum(len(str(value)) for value in full_inputs.values())
         started = time.monotonic()
+        run_config: RunnableConfig = {
+            "run_name": run_name,
+            "tags": ["court", spec.id],
+            "metadata": {"hearing_id": record["id"]},
+        }
         with reporting_model_errors(spec.label, spec.provider):
-            reply = await prompt.pipe(model).ainvoke(
-                full_inputs,
-                config={"run_name": run_name, "tags": ["court", spec.id], "metadata": {"hearing_id": record["id"]}},
-            )
+            if on_text is None:
+                reply = await prompt.pipe(model).ainvoke(full_inputs, config=run_config)
+            else:
+                reply = await stream_with_live_text(prompt.pipe(model), full_inputs, run_config, on_text)
         text = get_message_text(reply).strip()
         is_cut_off = has_hit_output_limit(reply)
         if not text:
@@ -921,6 +1152,13 @@ class CourtRoomService:
             )
             if side is None:
                 raise AppError(422, "not_an_advocate", f"{body.name} isn't an advocate on this case.")
+            attendance = record.get("attendance") or []
+            if not any(item.get("name") == body.name and item.get("side") == side for item in attendance):
+                raise AppError(
+                    409,
+                    "advocate_not_joined",
+                    f"{body.name} hasn't joined the hearing yet: call on them once they join.",
+                )
             now = get_utc_now()
             floor = {"name": body.name, "side": side, "called_at": now, "time_limit_minutes": None, "ends_at": None}
             if body.time_limit_minutes:

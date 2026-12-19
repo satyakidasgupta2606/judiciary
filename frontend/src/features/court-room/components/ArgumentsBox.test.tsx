@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CourtArgument, CourtArguments } from "@/features/join/api";
 import { renderWithClient } from "@/test/render";
 import { API, server } from "@/test/server";
+import { joinKeys } from "@/features/join/api";
+import * as chime from "../chime";
 import { ArgumentsBox } from "./ArgumentsBox";
 
 const TOKEN = "Ab3dEfGh1jKlMnOpQrStUv";
@@ -171,16 +173,32 @@ describe("ArgumentsBox", () => {
       ),
     );
     localStorage.clear();
+    localStorage.setItem("judiciary.court_thinking", "Medium"); // chosen under Retrieval settings
     renderWithClient(<ArgumentsBox token={TOKEN} />);
-    expect(await screen.findByRole("combobox", { name: "Argue with" })).toHaveValue("gemini-2.5-flash-lite");
-    // Prompt and Passage wait for an AI argument made here.
+    // Two boxes: Human advocate and AI advocate.
+    expect(screen.getByRole("region", { name: "Human advocate" })).toBeInTheDocument();
+    const aiAdvocate = screen.getByRole("region", { name: "AI advocate" });
+    // A ? beside each title explains the box on hover.
+    expect(
+      within(screen.getByRole("region", { name: "Human advocate" })).getByRole("img", {
+        name: /^About Human advocate: Type, or press the microphone/,
+      }),
+    ).toHaveAttribute("title", expect.stringMatching(/↵ or Enter saves it\.$/) as string);
+    expect(within(aiAdvocate).getByRole("img", { name: /^About AI advocate:/ })).toHaveAttribute(
+      "title",
+      expect.stringMatching(/^The AI makes your next submission.*chosen in Retrieval settings\.$/) as string,
+    );
+    // Its model and thinking are chosen under Retrieval settings (here: Medium, from before): no
+    // caption in the box.
+    expect(within(aiAdvocate).queryByText(/\(Retrieval settings\)/)).not.toBeInTheDocument();
+    // Prompt and Passages wait for an AI argument made here.
     expect(screen.getByRole("button", { name: "Prompt" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("button", { name: "Human" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dictate" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "AI" }));
     expect(
       await screen.findByText("My Lords, Section 21 requires a summary revision [1]."),
     ).toBeInTheDocument();
-    expect(request).toMatchObject({ model_id: "gemini-2.5-flash-lite" });
+    expect(request).toMatchObject({ model_id: "gemini-2.5-flash-lite", thinking_level: "Medium" });
     expect(screen.getByText(/By AI · Gemini 2.5 Flash Lite/)).toBeInTheDocument();
     // Its citations, in a dialog: each document to open.
     await userEvent.click(screen.getByRole("button", { name: "Cites (1)" }));
@@ -198,7 +216,7 @@ describe("ArgumentsBox", () => {
     ).toBeInTheDocument();
     await userEvent.click(within(prompt).getByRole("button", { name: "Close" }));
     // …and the passages found.
-    await userEvent.click(screen.getByRole("button", { name: "Passage" }));
+    await userEvent.click(screen.getByRole("button", { name: "Passages" }));
     const passages = await screen.findByRole("dialog", { name: "Passages found" });
     expect(await within(passages).findByText("Acts — RP Act.pdf")).toBeInTheDocument();
     localStorage.clear();
@@ -252,13 +270,13 @@ describe("ArgumentsBox", () => {
     );
     renderWithClient(<ArgumentsBox token={TOKEN} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Human" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dictate" }));
     expect(FakeRecognition.last?.lang).toBe("en-IN");
     // Chrome ends recognition by itself after a silence: it starts again, still listening.
     const first = FakeRecognition.last;
     act(() => first?.onend?.());
     expect(FakeRecognition.last).not.toBe(first);
-    expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop dictating" })).toBeInTheDocument();
     act(() => FakeRecognition.last?.hear("the revision excludes", false));
     expect(screen.getByText(/the revision excludes/)).toBeInTheDocument(); // still being recognised
     // The others see the words live, even those still being recognised.
@@ -314,10 +332,23 @@ describe("ArgumentsBox", () => {
     useArguments(empty(), []);
     renderWithClient(<ArgumentsBox token={TOKEN} liveModelLabel="Gemini 3.5 Transcribe Live" />);
 
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Dictate with" }), "live");
-    expect(screen.queryByRole("combobox", { name: "Speaking in" })).not.toBeInTheDocument();
-    expect(screen.getByText(/charged to the Lead Judge/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Human" }));
+    // The microphone's ▾: how to dictate.
+    await userEvent.click(screen.getByRole("button", { name: "How to dictate" }));
+    await userEvent.click(
+      screen.getByRole("menuitemradio", { name: "Gemini 3.5 Transcribe Live (charged)" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "How to dictate" }));
+    expect(screen.queryByRole("menuitemradio", { name: "Hindi" })).not.toBeInTheDocument(); // it hears any language
+    await userEvent.keyboard("{Escape}");
+    expect(
+      within(screen.getByRole("region", { name: "Human advocate" })).getByRole("img", {
+        name: /^About Human advocate/,
+      }),
+    ).toHaveAttribute(
+      "title",
+      expect.stringMatching(/Dictation by .* is charged to the Lead Judge\.$/) as string,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Dictate" }));
     const socket = FakeSocket.last;
     expect(socket?.url).toBe(`ws://localhost/api/v1/join/${TOKEN}/live-dictation`);
     act(() => socket?.say({ type: "interim", text: "the revision" }));
@@ -327,11 +358,11 @@ describe("ArgumentsBox", () => {
       "The revision excludes Aadhaar.",
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await userEvent.click(screen.getByRole("button", { name: "Stop dictating" }));
     expect(socket?.sent.at(-1)).toEqual({ type: "stop" });
-    expect(screen.getAllByText("Writing down the last words…").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /^(Dictate|Stop dictating)$/ })).toBeDisabled(); // writing down the last words
     act(() => socket?.close()); // the server closes once the last words are sent
-    expect(screen.getByRole("button", { name: "Human" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dictate" })).toBeInTheDocument();
     expect(localStorage.getItem("judiciary.dictation_engine")).toBe("live");
     localStorage.removeItem("judiciary.dictation_engine");
   });
@@ -339,8 +370,9 @@ describe("ArgumentsBox", () => {
   it("dictates in Hindi when chosen", async () => {
     useArguments(empty(), []);
     renderWithClient(<ArgumentsBox token={TOKEN} />);
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Speaking in" }), "hi-IN");
-    await userEvent.click(screen.getByRole("button", { name: "Human" }));
+    await userEvent.click(screen.getByRole("button", { name: "How to dictate" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Hindi" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dictate" }));
     expect(FakeRecognition.last?.lang).toBe("hi-IN");
   });
 
@@ -349,7 +381,7 @@ describe("ArgumentsBox", () => {
     const sent: Sent[] = [];
     useArguments(empty(), sent);
     renderWithClient(<ArgumentsBox token={TOKEN} />);
-    expect(screen.getByRole("button", { name: "Human" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Dictate" })).toBeDisabled();
     expect(screen.getByText(/This browser can't take dictation/)).toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: "Your argument" }), "Typed argument.");
     await userEvent.click(screen.getByRole("button", { name: "Save argument" }));
@@ -381,5 +413,47 @@ describe("ArgumentsBox", () => {
     expect(await screen.findByText(/^Hearing ended at/)).toBeInTheDocument();
     expect(screen.getByText(/merged, in time order, into Court Proceedings/)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Your argument" })).not.toBeInTheDocument();
+  });
+});
+
+describe("ArgumentsBox for a judge", () => {
+  it("lists the advocates' arguments live, highlighting and chiming for a new one; the bell mutes it", async () => {
+    const played = vi.spyOn(chime, "playChime");
+    const first: CourtArgument = {
+      id: "a1",
+      author_name: "Kapil Sibal",
+      author_side: "petitioner",
+      text: "My Lords, we open.",
+      created_at: "2026-12-05T05:10:00Z",
+      has_audio: false,
+      ...MADE,
+    };
+    useArguments({ items: [first], ended_at: null, record_filename: null }, []);
+    const { queryClient } = renderWithClient(<ArgumentsBox token={TOKEN} viewerSide="bench" />);
+    const section = await screen.findByRole("region", { name: "Arguments" });
+    expect(await within(section).findByText("My Lords, we open.")).toBeInTheDocument();
+    expect(within(section).queryByRole("textbox")).not.toBeInTheDocument(); // judges don't argue
+    expect(within(section).queryByText("New argument.")).not.toBeInTheDocument(); // the first load
+    expect(played).not.toHaveBeenCalled();
+
+    // A pushed argument: highlighted, with a chime.
+    act(() => {
+      queryClient.setQueryData<CourtArguments>(joinKeys.arguments(TOKEN), {
+        items: [
+          first,
+          { ...first, id: "a2", author_name: "Rakesh Dwivedi", author_side: "respondent", text: "We reply." },
+        ],
+        ended_at: null,
+        record_filename: null,
+      });
+    });
+    expect(await within(section).findByText("New argument.")).toBeInTheDocument();
+    expect(played).toHaveBeenCalledTimes(1);
+
+    const bell = within(section).getByRole("button", { name: "Chime is on: turn it off" });
+    await userEvent.click(bell);
+    expect(within(section).getByRole("button", { name: "Chime is off: turn it on" })).toBeInTheDocument();
+    expect(localStorage.getItem("judiciary.court_chime")).toBe("off");
+    played.mockRestore();
   });
 });

@@ -61,6 +61,12 @@ function ModelSummary({ model }: { model: ModelDetail }) {
           <SummaryItem icon="arrowUpward">
             Out: {formatUsd(rate.output_usd_per_million_tokens)}/1M
           </SummaryItem>
+          {typeof rate.output_audio_usd_per_million_tokens === "number" ? (
+            <SummaryItem icon="volumeUp">
+              Audio in {formatUsd(rate.input_audio_usd_per_million_tokens ?? 0)} · out{" "}
+              {formatUsd(rate.output_audio_usd_per_million_tokens)}/1M
+            </SummaryItem>
+          ) : null}
         </>
       ) : (
         <SummaryItem icon="warning">No current price</SummaryItem>

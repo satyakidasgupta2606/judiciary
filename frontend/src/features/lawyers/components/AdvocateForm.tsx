@@ -7,6 +7,7 @@ import { TextArea } from "@/shared/components/TextArea";
 import { TextField } from "@/shared/components/TextField";
 import { useSnackbar } from "@/shared/hooks/useSnackbar";
 import { useAddLawyer, useUpdateLawyer } from "../hooks";
+import { AdvocatePhoto } from "./AdvocatePhoto";
 import type { Lawyer, LawyerCreate } from "../types";
 import { ADVOCATE_LIMITS, checkAdvocate, type AdvocateFieldErrors } from "../validation";
 
@@ -143,6 +144,7 @@ export function AdvocateForm({ editing, onDone }: AdvocateFormProps) {
           error={errors.pin}
         />
       </div>
+      {editing ? <AdvocatePhoto advocate={editing} /> : null}
       <ErrorNotice
         error={mutation.error}
         title={editing ? "Couldn't save the advocate" : "Couldn't add the advocate"}

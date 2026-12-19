@@ -210,6 +210,12 @@ class ModelService:
                     f"{label} models must be Google models, e.g. google_genai:gemini-3.5-transcribe"
                     f"{'-live' if body.model_type == 'live_transcribe' else ''}.",
                 )
+        if body.model_type == "live_voice" and provider not in config.LIVE_VOICE_PROVIDERS:
+            raise AppError(
+                422,
+                "live_voice_provider_not_supported",
+                "Live Voice models must be Google Gemini Live models, e.g. google_genai:gemini-live-1.",
+            )
         if body.model_type == "read_pages" and provider not in config.READ_PAGES_PROVIDERS:
             raise AppError(
                 422,

@@ -42,6 +42,11 @@ class Usage:
     is_estimated: bool = False
     thinking_tokens: int = 0  # the part of output_tokens spent thinking (reasoning models)
     cached_tokens: int = 0  # the part of input_tokens the provider read from its prompt cache
+    # Live Voice: the parts of input_tokens / output_tokens that were sound or pictures (priced
+    # apart from text); the rest is text.
+    input_audio_tokens: int = 0
+    input_video_tokens: int = 0
+    output_audio_tokens: int = 0
 
     def __add__(self, other: Usage) -> Usage:
         return Usage(
@@ -50,6 +55,9 @@ class Usage:
             self.is_estimated or other.is_estimated,
             self.thinking_tokens + other.thinking_tokens,
             self.cached_tokens + other.cached_tokens,
+            self.input_audio_tokens + other.input_audio_tokens,
+            self.input_video_tokens + other.input_video_tokens,
+            self.output_audio_tokens + other.output_audio_tokens,
         )
 
 

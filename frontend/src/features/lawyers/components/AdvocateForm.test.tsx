@@ -25,6 +25,7 @@ const PB: Lawyer = {
   pin: "201301",
   created_at: null,
   updated_at: null,
+  has_photo: false,
 };
 
 function renderAdvocates(sent: { method: string; body: unknown }[]) {

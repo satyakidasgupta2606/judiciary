@@ -46,6 +46,28 @@ class RosterRepository(Repository):
     async def save_retrieval(self, hearing_id: str, user_id: str, data: dict[str, Any]) -> None:
         await self._retrieval(hearing_id).document(user_id).set(data)
 
+    async def get_brief(self, hearing_id: str, user_id: str) -> dict[str, Any] | None:
+        """An advocate's points for their AI advocate in this hearing (None: none yet)."""
+        snapshot = await self._briefs(hearing_id).document(user_id).get()
+        return snapshot.to_dict() if snapshot.exists else None
+
+    async def save_brief(self, hearing_id: str, user_id: str, data: dict[str, Any]) -> None:
+        await self._briefs(hearing_id).document(user_id).set(data)
+
+    async def get_human_points(self, hearing_id: str, user_id: str) -> dict[str, Any] | None:
+        """An advocate's own notes for their next turn (the AI reviews and adds to them)."""
+        snapshot = await self._human_points(hearing_id).document(user_id).get()
+        return snapshot.to_dict() if snapshot.exists else None
+
+    async def save_human_points(self, hearing_id: str, user_id: str, data: dict[str, Any]) -> None:
+        await self._human_points(hearing_id).document(user_id).set(data)
+
+    def _human_points(self, hearing_id: str) -> Any:
+        return self._collection().document(hearing_id).collection(config.COLLECTION_HEARING_HUMAN_POINTS)
+
+    def _briefs(self, hearing_id: str) -> Any:
+        return self._collection().document(hearing_id).collection(config.COLLECTION_HEARING_AI_BRIEFS)
+
     async def save_argument_extra(self, hearing_id: str, argument_id: str, kind: str, data: dict[str, Any]) -> None:
         """An AI argument's prompt (kind "prompt") or passages found (kind "passages")."""
         await self._argument_extra(hearing_id, kind).document(argument_id).set(data)

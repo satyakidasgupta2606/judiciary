@@ -39,6 +39,7 @@ from app.services.court_room import (
     add_minutes_to,
     build_transcript,
     format_bench_transcript,
+    hide_brief,
 )
 from app.services.hearing_events import hearing_hub
 
@@ -94,7 +95,7 @@ class BenchService:
         saved = await self.roster.get_argument_extra(record["id"], item_id, kind)
         if saved is None:
             raise AppError(404, f"{kind}_not_saved", f"The {kind} wasn't kept for this question.")
-        return saved
+        return hide_brief(saved, user.id == item.get("author_user_id")) if kind == "prompt" else saved
 
     # ---- the bench asks -------------------------------------------------------------------
 
@@ -139,6 +140,7 @@ class BenchService:
                     "task": f"Now put the bench's next question to {addressee}.",
                 },
                 run_name="court_bench_question",
+                thinking_level=body.thinking_level,
             )
             await self.roster.save_argument_extra(record["id"], item_id, "prompt", made.prompt)
             await self.roster.save_argument_extra(record["id"], item_id, "passages", made.passages)
@@ -227,8 +229,10 @@ class BenchService:
             "has_prompt": True,
         }
         await self._save(record["id"], item_id, item)
+        voice = await self.court.voice_reader(record, me, billing, item_id)  # heard as it is written
         try:
             role, _ = COURT_ARGUE_DUTIES[me.side]
+            brief = await self.court.brief_text(record["id"], user.id)
             arguments = await self.roster.list_arguments(record["id"])
             bench = await self.roster.list_bench(record["id"])
             made = await self.court.generate(
@@ -243,14 +247,23 @@ class BenchService:
                     "system": COURT_REPLY_SYSTEM_PROMPT.format(name=me.name, role=role),
                     "transcript": build_hearing_transcript(arguments, bench),
                     "task": f"The question to answer, from {question.get('author_name', 'the bench')}:\n"
-                    f"<question>\n{question.get('text', '')}\n</question>\n\nNow give {me.name}'s answer.",
+                    f"<question>\n{question.get('text', '')}\n</question>\n\n"
+                    f"COUNSEL'S POINTS (from {me.name}; private to them):\n"
+                    f"<counsel_points>\n{brief or 'None given.'}\n</counsel_points>\n\n"
+                    f"Now give {me.name}'s answer.",
                 },
                 run_name="court_reply",
+                thinking_level=body.thinking_level,
+                on_text=voice.feed if voice is not None else None,
             )
-            await self.roster.save_argument_extra(record["id"], item_id, "prompt", made.prompt)
+            if voice is not None:
+                voice.finish(made.text[: config.BENCH_TEXT_MAX_CHARS])
+            await self.roster.save_argument_extra(record["id"], item_id, "prompt", {**made.prompt, "brief": brief})
             await self.roster.save_argument_extra(record["id"], item_id, "passages", made.passages)
             item |= {"status": "made", "text": made.text[: config.BENCH_TEXT_MAX_CHARS], "sources": made.sources}
         except Exception as error:
+            if voice is not None:
+                voice.cancel()
             item |= {"status": "failed", "error": describe_failure(error)}
             if not isinstance(error, AppError):
                 logger.exception("AI reply failed", extra={"fields": {"hearing_id": record["id"]}})

@@ -12,7 +12,6 @@ import { Button } from "@/shared/components/Button";
 import { useAiModel } from "../useAiModel";
 import { CitesDialog } from "./CitesDialog";
 import { HumanAiComposer } from "./HumanAiComposer";
-import { ModelMenu } from "./ModelMenu";
 
 const TEXT_MAX_CHARS = 10_000; // config.BENCH_TEXT_MAX_CHARS
 const SIDE_LABEL: Record<BenchItem["author_side"], string> = {
@@ -219,18 +218,14 @@ function BenchPane({
                       </div>
                     ) : (
                       // The AI answers for you at once: Ask with ▾ chooses the model.
-                      <div className="flex items-center justify-end gap-1">
-                        <ModelMenu
-                          label="Ask with"
-                          models={aiModel.models}
-                          value={aiModel.modelId}
-                          isDisabled={answeringId !== null}
-                          onChange={aiModel.choose}
-                        />
+                      <div className="flex flex-wrap items-center justify-end gap-1">
                         <button
                           type="button"
                           aria-label={`AI: answer ${question.author_name}`}
-                          title={block ?? "The AI answers this for you at once, from the case documents"}
+                          title={
+                            block ??
+                            `The AI answers this for you at once, from the case documents, with ${aiModel.modelLabel} (Retrieval settings)`
+                          }
                           disabled={Boolean(block) || answeringId !== null || !aiModel.modelId}
                           className="ml-1 flex h-9 items-center gap-1 rounded-medium bg-primary px-3 text-label-large text-on-primary disabled:bg-on-surface/12 disabled:text-on-surface/38"
                           onClick={() => onAiReply(question.id)}
@@ -296,7 +291,11 @@ export function BenchQuestions({
   const aiModel = useAiModel();
   const answer = useMutation({
     mutationFn: (questionId: string) =>
-      joinApi.replyAi(token, questionId, { id: crypto.randomUUID(), model_id: aiModel.modelId }),
+      joinApi.replyAi(token, questionId, {
+        id: crypto.randomUUID(),
+        model_id: aiModel.modelId,
+        ...(aiModel.thinking.level ? { thinking_level: aiModel.thinking.level } : {}),
+      }),
     onSuccess: setThread,
   });
   const answeringId = answer.isPending ? answer.variables : null;
@@ -444,6 +443,7 @@ export function BenchQuestions({
           liveModelLabel={liveModelLabel}
           textLabel="Your question or comment"
           draftStyle="bubble"
+          hasLiveControls
           draftCaption="Ask a question or make a comment…"
           rows={2}
           supportingText=""
@@ -460,15 +460,17 @@ export function BenchQuestions({
           }
           ai={{
             modelLabel: "Ask with",
+            hasThinking: true,
             pendingLabel: "The AI judge is writing…",
             title: "Press AI: the AI judge puts the bench's next question, here.",
             errorTitle: "The AI judge couldn't ask",
-            run: async (modelId) => {
+            run: async (modelId, thinkingLevel) => {
               setThread(
                 await joinApi.askAiJudge(token, {
                   id: crypto.randomUUID(),
                   model_id: modelId,
                   to_name: aiToName || null,
+                  ...(thinkingLevel ? { thinking_level: thinkingLevel } : {}),
                 }),
               );
               setAiTo(null); // the next question follows the call-on again

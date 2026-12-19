@@ -13,6 +13,10 @@ const TOKEN = "Ab3dEfGh1jKlMnOpQrStUv";
 const INFO: JoinInfo = {
   case_no: "WP(C) 640/2025",
   case_name: "Association for Democratic Reforms v. Election Commission of India",
+  petitioners: "Association for Democratic Reforms",
+  respondents: "Election Commission of India",
+  key_issues: ["Validity of the special intensive revision"],
+  case_description: "Challenge to the revision of electoral rolls in Bihar.",
   court: "Supreme Court",
   court_no: "1",
   hearing_date: "2026-12-05",
@@ -28,6 +32,8 @@ const INFO: JoinInfo = {
   ended_at: null,
   me: { name: "Rakesh Dwivedi", side: "respondent" },
   live_dictation_model_label: null,
+  live_voice_model_label: null,
+  advocate_photos: {},
   retrieval: {
     material_mode: "auto",
     chunk_count: 8,
@@ -222,12 +228,16 @@ describe("JoinPage", () => {
       }),
     );
     renderJoin();
-    const settings = await screen.findByRole("region", { name: "Retrieval settings" });
-    const argumentsBox = screen.getByRole("region", { name: "Arguments" });
-    expect(Boolean(settings.compareDocumentPosition(argumentsBox) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
-      true,
-    );
-    expect(within(settings).getByText(/Automatic · 12 chunks · Similarity/)).toBeInTheDocument();
+    // Settings, right of Case Details, opens them in a pop-up.
+    const caseDetails = await screen.findByRole("button", { name: "Case Details" });
+    const settingsButton = screen.getByRole("button", { name: "Settings" });
+    expect(
+      Boolean(caseDetails.compareDocumentPosition(settingsButton) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    await userEvent.click(settingsButton);
+    const popup = await screen.findByRole("dialog", { name: "Settings" });
+    const settings = within(popup).getByRole("region", { name: "Retrieval settings" });
+    expect(within(popup).getByText(/Automatic · 12 chunks · Similarity/)).toBeInTheDocument();
     await waitFor(() => expect(saved).toEqual({ ...INFO.retrieval, chunk_count: 12 }));
     expect(
       await within(settings).findByText(/The AI answers your questions in this hearing/),
@@ -281,11 +291,14 @@ describe("JoinPage", () => {
     expect(within(human).queryByRole("button", { name: "Prompt" })).not.toBeInTheDocument();
     // An advocate asks nothing: they reply.
     expect(screen.queryByRole("textbox", { name: "Your question or comment" })).not.toBeInTheDocument();
-    // Human judges: Reply takes the turn. AI judge: Ask with ▾ and AI answer at once.
+    // Human judges: Reply takes the turn. AI judge: AI answers at once (its model: Retrieval settings).
     expect(within(human).getByRole("button", { name: "Reply" })).toBeInTheDocument();
     expect(within(human).queryByRole("button", { name: /^AI: answer / })).not.toBeInTheDocument();
     expect(within(ai).getByRole("button", { name: /^AI: answer / })).toBeInTheDocument();
-    expect(within(ai).getByRole("button", { name: /^Ask with: / })).toBeInTheDocument();
+    expect(within(ai).getByRole("button", { name: /^AI: answer / })).toHaveAttribute(
+      "title",
+      expect.stringContaining("with Gemini 2.5 Flash Lite (Retrieval settings)") as string,
+    );
     expect(within(ai).queryByRole("button", { name: "Reply" })).not.toBeInTheDocument();
 
     const documents = screen.getByRole("region", { name: "Documents" });
@@ -578,7 +591,9 @@ describe("JoinPage", () => {
     await userEvent.click(within(orderSection).getByText("Order"));
     expect(orderPanel).toHaveAttribute("open");
     expect(screen.queryByRole("textbox", { name: "Your argument" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Arguments" })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Arguments" })).queryByRole("textbox"),
+    ).not.toBeInTheDocument();
 
     // The last box in Human judges is always there to type in (like a message box): the
     // microphone and its ▾ inside it, and ↵ to ask. No Human, Type or Dictate with buttons.
@@ -608,19 +623,21 @@ describe("JoinPage", () => {
 
     const follows = (first: Element, second: Element) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
-    // The AI judge's last box: where the AI writes, with Ask with ▾ and AI (rightmost) inside.
+    // The AI judge's last box: where the AI writes, with AI (rightmost) and which model and
+    // thinking it uses (chosen under Retrieval settings).
     const aiButton = within(ai).getByRole("button", { name: "AI" });
     expect(within(askForm).queryByRole("combobox", { name: "Ask with" })).not.toBeInTheDocument();
-    const askWith = within(ai).getByRole("button", { name: "Ask with: Gemini 2.5 Flash Lite" });
-    expect(follows(askWith, aiButton)).toBe(true);
-    await userEvent.click(askWith);
-    const models = within(ai).getByRole("menu", { name: "Ask with" });
-    expect(within(models).getByRole("menuitemradio", { name: "Gemini 2.5 Flash Lite" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    await userEvent.keyboard("{Escape}");
-    expect(within(ai).queryByRole("menu")).not.toBeInTheDocument();
+    expect(within(ai).queryByText(/\(Retrieval settings\)/)).not.toBeInTheDocument();
+    // The AI's voice and Join audio and video: left of AI, and left of the microphone.
+    for (const [box, button] of [
+      [ai, aiButton],
+      [human, mic],
+    ] as const) {
+      const join = within(box).getByRole("button", { name: "Join audio and video" });
+      expect(join).toHaveAttribute("title", expect.stringMatching(/^See and hear the bench/) as string);
+      expect(follows(join, button)).toBe(true);
+      expect(follows(within(box).getByRole("button", { name: /AI advocate's voice/ }), join)).toBe(true);
+    }
     expect(follows(ai, aiButton)).toBe(true);
     expect(
       within(askForm).getByText(/^Type in the box, or press the microphone and speak/),
@@ -733,6 +750,17 @@ describe("JoinPage", () => {
     await waitFor(() =>
       expect(screen.queryByRole("region", { name: "Prashant Bhushan is speaking" })).not.toBeInTheDocument(),
     );
+
+    // The AI arguing for an advocate: its words live too, marked By AI.
+    push({
+      ...words("A.M. Singhvi", "petitioner", "My Lords, the Commission"),
+      is_ai: true,
+      model_label: "Gemini 3.7 Flash",
+    });
+    const ai = await screen.findByRole("region", { name: "The AI is arguing for A.M. Singhvi" });
+    expect(within(ai).getByText("The AI is arguing for A.M. Singhvi…")).toBeInTheDocument();
+    expect(within(ai).getByText("for the petitioner · By AI · Gemini 3.7 Flash")).toBeInTheDocument();
+    expect(within(ai).getByText("My Lords, the Commission")).toBeInTheDocument();
   });
 
   it("tells someone not on the hearing why, and how to switch accounts", async () => {
@@ -791,4 +819,16 @@ describe("JoinPage", () => {
     renderJoin();
     expect(await screen.findByText("This link works only on the day of the hearing.")).toBeInTheDocument();
   });
+});
+
+it("advocates and the other judges open Case Details beside the case number", async () => {
+  useHearing([], []);
+  renderJoin();
+  await userEvent.click(await screen.findByRole("button", { name: "Case Details" }));
+  const dialog = await screen.findByRole("dialog", { name: /Case Details · WP\(C\) 640\/2025/ });
+  expect(within(dialog).getByText("Election Commission of India")).toBeInTheDocument();
+  expect(within(dialog).getByText("Validity of the special intensive revision")).toBeInTheDocument();
+  expect(
+    within(dialog).getByText("Challenge to the revision of electoral rolls in Bihar."),
+  ).toBeInTheDocument();
 });

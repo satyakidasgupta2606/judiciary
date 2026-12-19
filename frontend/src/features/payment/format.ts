@@ -21,6 +21,15 @@ export function describePrice(cost: Cost): string {
     parts.push(`${formatPrice(cost.input_usd_per_million_tokens)} per 1M input tokens`);
   if (cost.output_usd_per_million_tokens)
     parts.push(`${formatPrice(cost.output_usd_per_million_tokens)} per 1M output tokens`);
+  // Live Voice models price sound and pictures apart from text.
+  const media: [number | null | undefined, string][] = [
+    [cost.input_audio_usd_per_million_tokens, "audio input"],
+    [cost.input_video_usd_per_million_tokens, "image/video input"],
+    [cost.output_audio_usd_per_million_tokens, "audio output"],
+  ];
+  for (const [price, what] of media) {
+    if (price !== null && price !== undefined) parts.push(`${formatPrice(price)} per 1M ${what} tokens`);
+  }
   return parts.join(" · ") || "No current price";
 }
 

@@ -9,7 +9,7 @@ from app import config
 from app.schemas.common import ReadModel
 
 ProviderName = Literal["google_genai", "openai", "groq", "cohere"]
-ModelTypeName = Literal["chat", "embed", "rerank", "transcribe", "live_transcribe", "read_pages"]
+ModelTypeName = Literal["chat", "embed", "rerank", "transcribe", "live_transcribe", "read_pages", "live_voice"]
 BillingName = Literal["per_token", "per_search"]  # same values as config.BILLING_TYPES
 
 
@@ -22,7 +22,24 @@ class PriceRate(BaseModel):
     output_token_limit: int = Field(
         ge=0, le=config.TOKEN_LIMIT_MAX, description="Most output tokens per call; 0 only for Embed models"
     )
+    # Live Voice models only (Gemini Live prices sound and pictures apart from text):
+    input_audio_usd_per_million_tokens: float | None = Field(
+        default=None, ge=0, le=config.PRICE_USD_PER_MILLION_TOKENS_MAX, description="Live Voice: audio input"
+    )
+    input_video_usd_per_million_tokens: float | None = Field(
+        default=None, ge=0, le=config.PRICE_USD_PER_MILLION_TOKENS_MAX, description="Live Voice: image/video input"
+    )
+    output_audio_usd_per_million_tokens: float | None = Field(
+        default=None, ge=0, le=config.PRICE_USD_PER_MILLION_TOKENS_MAX, description="Live Voice: audio output"
+    )
     effective_date: date = Field(description="From this date on, this line is the current rate")
+
+
+_MEDIA_PRICES = (
+    "input_audio_usd_per_million_tokens",
+    "input_video_usd_per_million_tokens",
+    "output_audio_usd_per_million_tokens",
+)
 
 
 class SearchPriceRate(BaseModel):
@@ -87,6 +104,12 @@ class ModelUpdate(BaseModel):
         # Embed models write no output tokens, so their output price and limit may be 0.
         if self.model_type != "embed" and any(rate.output_token_limit < 1 for rate in self.pricing):
             raise ValueError("Output Token Limit must be 1 or more (it can be 0 only for Embed models).")
+        for rate in self.pricing:
+            prices = [getattr(rate, name) for name in _MEDIA_PRICES]
+            if self.model_type == "live_voice" and any(price is None for price in prices):
+                raise ValueError("Live Voice models need the audio input, video input and audio output prices.")
+            if self.model_type != "live_voice" and any(price is not None for price in prices):
+                raise ValueError("Audio and video prices are only for Live Voice models.")
         return self
 
 
@@ -105,6 +128,9 @@ class PriceRateRead(ReadModel):
     input_token_limit: int
     output_usd_per_million_tokens: float
     output_token_limit: int
+    input_audio_usd_per_million_tokens: float | None = None
+    input_video_usd_per_million_tokens: float | None = None
+    output_audio_usd_per_million_tokens: float | None = None
     effective_date: str = Field(description="YYYY-MM-DD")
 
 

@@ -22,6 +22,44 @@ async function fillLine(index: number, values: [string, string, string, string])
 }
 
 describe("ModelForm", () => {
+  it("asks a Live Voice model for its text, audio and image/video prices and sends them", async () => {
+    const onSubmit = renderForm();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Model Type" }), "live_voice");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Reasoning Model" }), "no");
+    await userEvent.type(screen.getByRole("textbox", { name: "Model Id" }), "google_genai:gemini-live-1");
+    await userEvent.type(screen.getByRole("textbox", { name: "Display Name" }), "Gemini Live 1");
+    const line = screen.getByRole("group", { name: "Pricing line 1" });
+    const values: [string, string][] = [
+      ["Text in (US$)", "0.75"],
+      ["Audio in (US$)", "3"],
+      ["Image/video in (US$)", "1"],
+      ["Input Token Limit", "131072"],
+      ["Text out (US$)", "4.5"],
+      ["Audio out (US$)", "12"],
+      ["Output Token Limit", "65536"],
+    ];
+    for (const [name, value] of values)
+      await userEvent.type(within(line).getByRole("spinbutton", { name }), value);
+    await userEvent.click(screen.getByRole("button", { name: "Add Model" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model_type: "live_voice",
+        pricing: [
+          {
+            effective_date: getLocalToday(),
+            input_usd_per_million_tokens: 0.75,
+            input_audio_usd_per_million_tokens: 3,
+            input_video_usd_per_million_tokens: 1,
+            input_token_limit: 131072,
+            output_usd_per_million_tokens: 4.5,
+            output_audio_usd_per_million_tokens: 12,
+            output_token_limit: 65536,
+          },
+        ],
+      }),
+    );
+  });
+
   it("explains what is missing when Add Model is pressed on an empty form", async () => {
     const onSubmit = renderForm();
     await userEvent.click(screen.getByRole("button", { name: "Add Model" }));

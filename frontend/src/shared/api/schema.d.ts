@@ -916,6 +916,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/join/{token}/brief": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Your points for the AI advocate (private) */
+    get: operations["get_ai_brief_api_v1_join__token__brief_get"];
+    /**
+     * Save your points for the AI advocate
+     * @description The AI uses the latest the next time it argues or answers the bench for you.
+     */
+    put: operations["save_ai_brief_api_v1_join__token__brief_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/join/{token}/documents": {
     parameters: {
       query?: never;
@@ -960,7 +981,8 @@ export interface paths {
     /**
      * Push: the hearing's changes as they happen (messages, arguments, who joined, ended)
      * @description One Server-Sent Events stream per open hearing page: who you are is checked once here,
-     *     then each change is pushed to everyone (no polling, no reads per refresh).
+     *     then each change is pushed to everyone (no polling, no reads per refresh). With `peer`, the
+     *     page's audio/video connection messages come here too, and it leaves audio/video when it closes.
      */
     get: operations["hearing_events_api_v1_join__token__events_get"];
     put?: never;
@@ -982,6 +1004,41 @@ export interface paths {
     get: operations["list_folders_api_v1_join__token__folders_get"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/human-points": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Your own points (private) */
+    get: operations["get_human_points_api_v1_join__token__human_points_get"];
+    /** Save your own points */
+    put: operations["save_human_points_api_v1_join__token__human_points_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/human-points/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** The AI reviews your latest argument and adds to your points */
+    post: operations["review_human_points_api_v1_join__token__human_points_review_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1023,6 +1080,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/join/{token}/photos/{lawyer_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** An advocate's photo, for the AI advocate's picture while it speaks */
+    get: operations["get_advocate_photo_api_v1_join__token__photos__lawyer_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/join/{token}/retrieval": {
     parameters: {
       query?: never;
@@ -1034,6 +1108,75 @@ export interface paths {
     /** Your own retrieval settings: the AI answers your questions in this hearing with them */
     put: operations["save_my_retrieval_api_v1_join__token__retrieval_put"];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/rtc": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Live audio/video: how browsers find each other */
+    get: operations["get_rtc_config_api_v1_join__token__rtc_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/rtc/peers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Go on live audio/video; who else is on */
+    post: operations["join_rtc_api_v1_join__token__rtc_peers_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/rtc/peers/{peer_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Your microphone or camera on or off (the others see it) */
+    put: operations["update_rtc_api_v1_join__token__rtc_peers__peer_id__put"];
+    post?: never;
+    /** Leave live audio/video */
+    delete: operations["leave_rtc_api_v1_join__token__rtc_peers__peer_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/rtc/signal": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Pass a connection message (offer, answer or network candidate) to another page */
+    post: operations["signal_rtc_api_v1_join__token__rtc_signal_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1124,6 +1267,28 @@ export interface paths {
     post?: never;
     /** Remove an advocate from the list (admins); cases that list them keep them */
     delete: operations["delete_lawyer_api_v1_lawyers__lawyer_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/lawyers/{lawyer_id}/photo": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** An advocate's photo (Master -> Advocates) */
+    get: operations["get_lawyer_photo_api_v1_lawyers__lawyer_id__photo_get"];
+    /**
+     * Set an advocate's photo (admins)
+     * @description Shown, gently animated and marked AI, while the AI advocate speaks for them in a hearing.
+     */
+    put: operations["set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put"];
+    post?: never;
+    /** Remove an advocate's photo (admins) */
+    delete: operations["delete_lawyer_photo_api_v1_lawyers__lawyer_id__photo_delete"];
     options?: never;
     head?: never;
     patch?: never;
@@ -1446,6 +1611,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** AiBriefRead */
+    AiBriefRead: {
+      /**
+       * Text
+       * @default
+       */
+      text: string;
+      /** Updated At */
+      updated_at: string | null;
+    };
+    /**
+     * AiBriefUpdate
+     * @description An advocate's points for their AI advocate: what to argue, stress, correct or answer.
+     */
+    AiBriefUpdate: {
+      /** Text */
+      text: string;
+    };
     /**
      * AiDraft
      * @description Text the AI drafted for you to check and edit before you send or save it.
@@ -1544,6 +1727,11 @@ export interface components {
        */
       model_id: string;
       /**
+       * Thinking Level
+       * @description One of the model's thinking levels (Thinking ▾); omitted or unknown: the model's default
+       */
+      thinking_level?: string | null;
+      /**
        * To Name
        * @description An advocate; None: all counsel
        */
@@ -1562,6 +1750,11 @@ export interface components {
        * @description The chat model that answers for you
        */
       model_id: string;
+      /**
+       * Thinking Level
+       * @description One of the model's thinking levels (Thinking ▾); omitted or unknown: the model's default
+       */
+      thinking_level?: string | null;
     };
     /**
      * BenchItem
@@ -1702,6 +1895,14 @@ export interface components {
        * @default true
        */
       has_speakers: boolean;
+    };
+    /** Body_set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put */
+    Body_set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put: {
+      /**
+       * Photo
+       * @description JPEG, PNG or WebP, at most 2 MB
+       */
+      photo: string;
     };
     /** Body_upload_document_api_v1_cases__case_id__documents_post */
     Body_upload_document_api_v1_cases__case_id__documents_post: {
@@ -1988,8 +2189,18 @@ export interface components {
        * @enum {string}
        */
       choosable_in: "model_picker" | "rank_passages_with" | "fixed" | "not_used";
+      /**
+       * Input Audio Usd Per Million Tokens
+       * @description Live Voice only
+       */
+      input_audio_usd_per_million_tokens: number | null;
       /** Input Usd Per Million Tokens */
       input_usd_per_million_tokens: number | null;
+      /**
+       * Input Video Usd Per Million Tokens
+       * @description Live Voice only
+       */
+      input_video_usd_per_million_tokens: number | null;
       /** Is Free */
       is_free: boolean;
       /**
@@ -2005,7 +2216,13 @@ export interface components {
        * Model Type
        * @enum {string}
        */
-      model_type: "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages";
+      model_type:
+        "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages" | "live_voice";
+      /**
+       * Output Audio Usd Per Million Tokens
+       * @description Live Voice only
+       */
+      output_audio_usd_per_million_tokens: number | null;
       /** Output Usd Per Million Tokens */
       output_usd_per_million_tokens: number | null;
       /**
@@ -2029,6 +2246,11 @@ export interface components {
        * @description The chat model that argues (an enabled chat model)
        */
       model_id: string;
+      /**
+       * Thinking Level
+       * @description One of the model's thinking levels (Thinking ▾); omitted or unknown: the model's default
+       */
+      thinking_level?: string | null;
     };
     /**
      * CourtArgument
@@ -2173,6 +2395,13 @@ export interface components {
      */
     CourtRoomHearing: {
       /**
+       * Advocate Photos
+       * @description Advocates with a photo (Master -> Advocates): name -> id for GET /join/{token}/photos/{id}
+       */
+      advocate_photos: {
+        [key: string]: string;
+      };
+      /**
        * Attendance
        * @description Advocates who have joined, in the order they joined
        */
@@ -2204,6 +2433,11 @@ export interface components {
        * @description The enabled Live Transcribe model (Dictate with it, charged to the Lead Judge)
        */
       live_dictation_model_label: string | null;
+      /**
+       * Live Voice Model Label
+       * @description The enabled Live Voice model: the AI advocate's words are read aloud with it
+       */
+      live_voice_model_label: string | null;
       /**
        * My Judge Ids
        * @description The bench judges who are you (their Master -> Judges email is yours)
@@ -2751,6 +2985,52 @@ export interface components {
        */
       start_time: string;
     };
+    /** HumanPointsRead */
+    HumanPointsRead: {
+      /**
+       * Model Label
+       * @description The model of the AI's last update
+       */
+      model_label: string | null;
+      /**
+       * Previous Text
+       * @description Before the AI's last update: to undo it
+       */
+      previous_text: string | null;
+      /**
+       * Reviewed At
+       * @description When the AI last reviewed and updated them
+       */
+      reviewed_at: string | null;
+      /**
+       * Text
+       * @default
+       */
+      text: string;
+      /** Updated At */
+      updated_at: string | null;
+    };
+    /**
+     * HumanPointsReview
+     * @description Have the AI review your latest argument and add to (or tweak) your notes.
+     */
+    HumanPointsReview: {
+      /**
+       * Model Id
+       * @description The chat model that reviews
+       */
+      model_id: string;
+      /** Thinking Level */
+      thinking_level?: string | null;
+    };
+    /**
+     * HumanPointsUpdate
+     * @description An advocate's own notes for their next turn: only they see them.
+     */
+    HumanPointsUpdate: {
+      /** Text */
+      text: string;
+    };
     /** JobError */
     JobError: {
       /** Code */
@@ -2816,6 +3096,13 @@ export interface components {
      */
     JoinInfo: {
       /**
+       * Advocate Photos
+       * @description Advocates with a photo (Master -> Advocates): name -> id for GET /join/{token}/photos/{id}
+       */
+      advocate_photos: {
+        [key: string]: string;
+      };
+      /**
        * Attendance
        * @description Who joined, and when
        */
@@ -2825,6 +3112,11 @@ export interface components {
        * @description The judges on the bench, Lead Judge first
        */
       bench: string[];
+      /**
+       * Case Description
+       * @default
+       */
+      case_description: string;
       /** Case Id */
       case_id: string | null;
       /**
@@ -2852,6 +3144,8 @@ export interface components {
        * @description Names already joined
        */
       joined: string[];
+      /** Key Issues */
+      key_issues: string[];
       /**
        * Lead Judge
        * @default
@@ -2862,12 +3156,27 @@ export interface components {
        * @description The enabled Live Transcribe model (Dictate with it, charged to the Lead Judge)
        */
       live_dictation_model_label: string | null;
+      /**
+       * Live Voice Model Label
+       * @description The enabled Live Voice model: the AI advocate's words are read aloud with it
+       */
+      live_voice_model_label: string | null;
       /** @description You, as recognised by your sign-in email */
       me: components["schemas"]["Participant"];
       /** Petitioner Advocates */
       petitioner_advocates: string[];
+      /**
+       * Petitioners
+       * @default
+       */
+      petitioners: string;
       /** Respondent Advocates */
       respondent_advocates: string[];
+      /**
+       * Respondents
+       * @default
+       */
+      respondents: string;
       /** @description Your Retrieval settings: the AI answers your questions with them */
       retrieval: components["schemas"]["RetrievalSettingsRead"];
       /** Start Time */
@@ -3043,6 +3352,11 @@ export interface components {
        * @default
        */
       email: string;
+      /**
+       * Has Photo
+       * @default false
+       */
+      has_photo: boolean;
       /** Id */
       id: string;
       /**
@@ -3231,7 +3545,8 @@ export interface components {
        * @description chat: the model picker; rerank (shown as Rank): Retrieval settings -> Rank passages with
        * @enum {string}
        */
-      model_type: "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages";
+      model_type:
+        "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages" | "live_voice";
       /**
        * Pricing
        * @description Per-token lines (billing per_token)
@@ -3277,7 +3592,8 @@ export interface components {
        * Model Type
        * @enum {string}
        */
-      model_type: "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages";
+      model_type:
+        "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages" | "live_voice";
       /**
        * Pricing
        * @description Per-token lines, oldest first (billing per_token)
@@ -3356,7 +3672,8 @@ export interface components {
        * @description chat: the model picker; rerank (shown as Rank): Retrieval settings -> Rank passages with
        * @enum {string}
        */
-      model_type: "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages";
+      model_type:
+        "chat" | "embed" | "rerank" | "transcribe" | "live_transcribe" | "read_pages" | "live_voice";
       /**
        * Pricing
        * @description Per-token lines (billing per_token)
@@ -3562,12 +3879,27 @@ export interface components {
        */
       effective_date: string;
       /**
+       * Input Audio Usd Per Million Tokens
+       * @description Live Voice: audio input
+       */
+      input_audio_usd_per_million_tokens?: number | null;
+      /**
        * Input Token Limit
        * @description Most input (context) tokens per call
        */
       input_token_limit: number;
       /** Input Usd Per Million Tokens */
       input_usd_per_million_tokens: number;
+      /**
+       * Input Video Usd Per Million Tokens
+       * @description Live Voice: image/video input
+       */
+      input_video_usd_per_million_tokens?: number | null;
+      /**
+       * Output Audio Usd Per Million Tokens
+       * @description Live Voice: audio output
+       */
+      output_audio_usd_per_million_tokens?: number | null;
       /**
        * Output Token Limit
        * @description Most output tokens per call; 0 only for Embed models
@@ -3583,10 +3915,16 @@ export interface components {
        * @description YYYY-MM-DD
        */
       effective_date: string;
+      /** Input Audio Usd Per Million Tokens */
+      input_audio_usd_per_million_tokens: number | null;
       /** Input Token Limit */
       input_token_limit: number;
       /** Input Usd Per Million Tokens */
       input_usd_per_million_tokens: number;
+      /** Input Video Usd Per Million Tokens */
+      input_video_usd_per_million_tokens: number | null;
+      /** Output Audio Usd Per Million Tokens */
+      output_audio_usd_per_million_tokens: number | null;
       /** Output Token Limit */
       output_token_limit: number;
       /** Output Usd Per Million Tokens */
@@ -3806,6 +4144,92 @@ export interface components {
        * @description Saved summaries searched (summaries only)
        */
       summary_count: number | null;
+    };
+    /**
+     * RtcConfig
+     * @description How browsers find a route to each other for live audio/video (STUN, and TURN if set).
+     */
+    RtcConfig: {
+      /** Ice Servers */
+      ice_servers: components["schemas"]["RtcIceServer"][];
+      /** Max Peers */
+      max_peers: number;
+    };
+    /** RtcIceServer */
+    RtcIceServer: {
+      /** Credential */
+      credential: string | null;
+      /** Urls */
+      urls: string[];
+      /** Username */
+      username: string | null;
+    };
+    /** RtcPeer */
+    RtcPeer: {
+      /** Cam */
+      cam: boolean;
+      /** Mic */
+      mic: boolean;
+      /** Name */
+      name: string;
+      /** Peer Id */
+      peer_id: string;
+      /**
+       * Side
+       * @enum {string}
+       */
+      side: "bench" | "petitioner" | "respondent";
+    };
+    /**
+     * RtcPeerCreate
+     * @description Going on audio/video from one open hearing page (its peer id, also on its push stream).
+     */
+    RtcPeerCreate: {
+      /**
+       * Cam
+       * @default true
+       */
+      cam: boolean;
+      /**
+       * Mic
+       * @default true
+       */
+      mic: boolean;
+      /** Peer Id */
+      peer_id: string;
+    };
+    /** RtcPeerUpdate */
+    RtcPeerUpdate: {
+      /** Cam */
+      cam: boolean;
+      /** Mic */
+      mic: boolean;
+    };
+    /** RtcPeers */
+    RtcPeers: {
+      /**
+       * Peers
+       * @description The others already on audio/video: connect to each
+       */
+      peers: components["schemas"]["RtcPeer"][];
+    };
+    /**
+     * RtcSignal
+     * @description An offer or answer (description) or a network candidate, from one page to another.
+     */
+    RtcSignal: {
+      /** Candidate */
+      candidate?: {
+        [key: string]: string | number | null;
+      } | null;
+      /** Description */
+      description?: {
+        [key: string]: string;
+      } | null;
+      /** From Peer */
+      from_peer: string;
+      /** To Peer */
+      to_peer: string;
     };
     /**
      * SearchPriceRate
@@ -6504,6 +6928,72 @@ export interface operations {
       };
     };
   };
+  get_ai_brief_api_v1_join__token__brief_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AiBriefRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  save_ai_brief_api_v1_join__token__brief_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiBriefUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AiBriefRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   list_documents_api_v1_join__token__documents_get: {
     parameters: {
       query: {
@@ -6570,7 +7060,10 @@ export interface operations {
   };
   hearing_events_api_v1_join__token__events_get: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description This page's id for live audio/video */
+        peer?: string | null;
+      };
       header?: never;
       path: {
         token: string;
@@ -6617,6 +7110,107 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["FolderRead"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_human_points_api_v1_join__token__human_points_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HumanPointsRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  save_human_points_api_v1_join__token__human_points_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HumanPointsUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HumanPointsRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  review_human_points_api_v1_join__token__human_points_review_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HumanPointsReview"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HumanPointsRead"];
         };
       };
       /** @description Validation Error */
@@ -6731,6 +7325,38 @@ export interface operations {
       };
     };
   };
+  get_advocate_photo_api_v1_join__token__photos__lawyer_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        lawyer_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   save_my_retrieval_api_v1_join__token__retrieval_put: {
     parameters: {
       query?: never;
@@ -6754,6 +7380,169 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["RetrievalSettingsRead"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_rtc_config_api_v1_join__token__rtc_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RtcConfig"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  join_rtc_api_v1_join__token__rtc_peers_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RtcPeerCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RtcPeers"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  update_rtc_api_v1_join__token__rtc_peers__peer_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        peer_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RtcPeerUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  leave_rtc_api_v1_join__token__rtc_peers__peer_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        peer_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  signal_rtc_api_v1_join__token__rtc_signal_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RtcSignal"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {
@@ -7021,6 +7810,103 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_lawyer_photo_api_v1_lawyers__lawyer_id__photo_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        lawyer_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        lawyer_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LawyerRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_lawyer_photo_api_v1_lawyers__lawyer_id__photo_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        lawyer_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LawyerRead"];
+        };
       };
       /** @description Validation Error */
       422: {

@@ -24,6 +24,7 @@ type PricingScheduleProps = {
 const COLUMN_CLASSES: Record<number, string> = {
   2: "expanded:grid-cols-[repeat(3,minmax(0,1fr))_auto]",
   4: "expanded:grid-cols-[repeat(5,minmax(0,1fr))_auto]",
+  7: "expanded:grid-cols-4", // Live Voice: input line, output line + date, then remove
 };
 
 /** Dated pricing lines: one row per rate, with Add Line Item and a remove button per row. */

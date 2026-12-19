@@ -113,6 +113,8 @@ export const api = {
     parseResponse<T>(await sendRequest("DELETE", path, {}, options)),
   postForm: async <T>(path: string, form: FormData, options?: RequestOptions) =>
     parseResponse<T>(await sendRequest("POST", path, { form }, options)),
+  putForm: async <T>(path: string, form: FormData, options?: RequestOptions) =>
+    parseResponse<T>(await sendRequest("PUT", path, { form }, options)),
 };
 
 /** Path segment encoder for ids, categories ("court proceedings") and filenames. */

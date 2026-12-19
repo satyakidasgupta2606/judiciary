@@ -533,6 +533,24 @@ When the server is told to stop (Ctrl+C, a `--reload` after a code change, or Cl
 stopping it), every open stream ends within a second (`app/infra/shutdown.py`) so the server
 doesn't sit on "Waiting for connections to close"; the pages reconnect to the new server.
 
+### Live audio/video and the AI advocate's voice
+
+**Join audio and video** on a hearing page connects each browser straight to each other one
+(WebRTC, `useLiveRoom.ts`); the server only passes their connection messages along the push stream
+above (`app/services/hearing_rtc.py`, `POST /join/{token}/rtc/...`) and keeps, in memory, who is on.
+Sound and pictures never pass through the server, so they cost nothing. Anyone can turn their own
+microphone or camera off; up to 12 people per hearing (`RTC_MAX_PEERS`). Browsers find each other
+with Google's free STUN servers, which work on most networks; on networks that block that (some
+offices, courts and mobile networks) set a TURN relay with `RTC_TURN_URLS`, `RTC_TURN_USERNAME`
+and `RTC_TURN_CREDENTIAL` (see `backend/.env.example`).
+
+With a **Live Voice** model enabled (Master -> Models, e.g. `google_genai:gemini-live-1`), the AI
+advocate's words (AI arguments and AI answers to the bench) are read aloud by Gemini Live as they
+are written (`app/services/advocate_voice.py`) and pushed to everyone in half-second pieces; an AI
+argument keeps the audio as its recording. While it speaks, everyone sees the advocate's photo
+(Master -> Advocates -> Photo), gently animated with the voice and always marked "AI speaking
+for …": it is never made into a video of them. The voice is charged to the Lead Judge.
+
 **Signed-in tokens.** A Firebase ID token that has been verified is remembered for up to 5
 minutes (never past its own expiry; `VERIFIED_TOKEN_CACHE_SECONDS`), so the many requests a page
 makes don't each verify it again. That stops the harmless urllib3 warning "Connection pool is

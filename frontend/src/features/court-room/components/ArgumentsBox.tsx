@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { IconName } from "@/shared/lib/iconPaths";
 import {
   joinApi,
   joinKeys,
@@ -15,6 +16,11 @@ import { Icon } from "@/shared/components/Icon";
 import { Notice } from "@/shared/components/Notice";
 import { PassagesSourceDialog } from "@/features/assistant/components/PassagesDialog";
 import { PromptSourceDialog } from "@/features/assistant/components/PromptDialog";
+import { useChimeSetting, playChime } from "../chime";
+import { cn } from "@/shared/lib/cn";
+import { IconButton } from "@/shared/components/IconButton";
+import { AiBriefField } from "./AiBriefField";
+import { HumanPointsField } from "./HumanPointsField";
 import { CitesDialog } from "./CitesDialog";
 import { HumanAiComposer } from "./HumanAiComposer";
 
@@ -74,18 +80,26 @@ function ArgumentItem({
   token,
   item,
   onCites,
+  isFresh = false,
 }: {
   token: string;
   item: CourtArgument;
   onCites: (sources: CourtSource[]) => void;
+  isFresh?: boolean;
 }) {
   return (
-    <li className="flex flex-col gap-1">
-      <span className="flex flex-wrap items-center gap-x-2 text-label-medium text-on-surface-variant">
+    <li
+      className={cn(
+        "flex flex-col gap-1 rounded-small transition-colors duration-700 motion-reduce:transition-none",
+        isFresh && "-mx-2 bg-primary/10 px-2 py-1 ring-2 ring-primary",
+      )}
+    >
+      {isFresh ? <span className="sr-only">New argument.</span> : null}
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-title-medium font-semibold text-on-surface">
         {localTime(item.created_at)} · {item.author_name} · {SIDE_LABEL[item.author_side]}
         {item.is_ai ? (
-          <span className="inline-flex items-center gap-1 rounded-small bg-secondary-container px-1.5 py-0.5 text-on-secondary-container">
-            <Icon name="smartToy" className="size-4" />
+          <span className="inline-flex items-center gap-1 rounded-small bg-secondary-container px-2 py-0.5 text-title-small font-semibold text-on-secondary-container">
+            <Icon name="smartToy" className="size-5" />
             By AI{item.model_label ? ` · ${item.model_label}` : ""}
           </span>
         ) : null}
@@ -121,16 +135,34 @@ function ArgumentList({
   items,
   emptyText,
   onCites,
+  freshIds,
 }: {
   token: string;
   items: CourtArgument[];
   emptyText: string;
   onCites: (sources: CourtSource[]) => void;
+  /** Arguments that just arrived: highlighted for a few seconds, and scrolled into view. */
+  freshIds?: ReadonlySet<string>;
 }) {
+  const listRef = useRef<HTMLOListElement>(null);
+  const freshCount = freshIds?.size ?? 0;
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && freshCount) list.scrollTop = list.scrollHeight;
+  }, [freshCount]);
   return items.length ? (
-    <ol className="flex max-h-80 flex-col gap-3 overflow-y-auto rounded-medium border border-outline-variant p-3">
+    <ol
+      ref={listRef}
+      className="flex max-h-80 flex-col gap-3 overflow-y-auto rounded-medium border border-outline-variant p-3"
+    >
       {items.map((item) => (
-        <ArgumentItem key={item.id} token={token} item={item} onCites={onCites} />
+        <ArgumentItem
+          key={item.id}
+          token={token}
+          item={item}
+          onCites={onCites}
+          isFresh={freshIds?.has(item.id) ?? false}
+        />
       ))}
     </ol>
   ) : (
@@ -138,10 +170,108 @@ function ArgumentList({
   );
 }
 
+/** One of the advocate's two boxes: Human advocate or AI advocate. */
+function ComposerPane({
+  title,
+  icon,
+  help,
+  children,
+}: {
+  title: string;
+  icon: IconName;
+  /** How the box works, shown on hovering (or focusing) the ? beside the title. */
+  help: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="flex min-w-0 flex-col gap-2 rounded-large border border-outline-variant bg-surface-container-low p-3"
+    >
+      <h4 className="flex items-center gap-2 text-title-small text-on-surface">
+        <Icon name={icon} className="size-5 text-on-surface-variant" />
+        {title}
+        <span
+          role="img"
+          tabIndex={0}
+          aria-label={`About ${title}: ${help}`}
+          title={help}
+          className="inline-flex cursor-help rounded-full text-on-surface-variant focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          <Icon name="help" className="size-4.5" />
+        </span>
+      </h4>
+      {children}
+    </section>
+  );
+}
+
+/** A small text button (Prompt, Passages) under the AI advocate's box. */
+function ViewLink({
+  icon,
+  title,
+  disabledReason,
+  onClick,
+  children,
+}: {
+  icon: IconName;
+  title: string;
+  disabledReason: string | null;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={disabledReason ?? title}
+      aria-disabled={Boolean(disabledReason)}
+      onClick={() => {
+        if (!disabledReason) onClick();
+      }}
+      className={cn(
+        "inline-flex min-h-9 items-center gap-1 rounded-extra-small px-1 text-label-large focus-visible:outline-2 focus-visible:outline-primary",
+        disabledReason ? "cursor-not-allowed text-on-surface/38" : "text-primary hover:underline",
+      )}
+    >
+      <Icon name={icon} className="size-4" />
+      {children}
+    </button>
+  );
+}
+
+const FRESH_MS = 8_000; // how long a newly arrived argument stays highlighted
+
+/** Arguments that arrived after the list first loaded (not on the first load), each kept for
+ *  FRESH_MS; each arrival chimes. Only when `isWatching`. */
+function useFreshArguments(isWatching: boolean, items: CourtArgument[]): ReadonlySet<string> {
+  const seen = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
+  const ids = items.filter((item) => item.status !== "arguing").map((item) => item.id);
+  const key = ids.join(",");
+  useEffect(() => {
+    if (!isWatching) return;
+    if (seen.current === null) {
+      seen.current = new Set(ids); // the first load: nothing is new
+      return;
+    }
+    const arrived = ids.filter((id) => !seen.current?.has(id));
+    if (!arrived.length) return;
+    arrived.forEach((id) => seen.current?.add(id));
+    playChime();
+    setFresh((current) => new Set([...current, ...arrived]));
+    const timer = window.setTimeout(() => {
+      setFresh((current) => new Set([...current].filter((id) => !arrived.includes(id))));
+    }, FRESH_MS);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `ids`
+  }, [isWatching, key]);
+  return fresh;
+}
+
 /**
  * Arguments in the hearing. Advocates dictate (recorded) or type their arguments and save them,
- * or press AI for the AI to make their next submission at once. Judges don't argue and don't
- * get this section: they write the Order (Human, or AI drafts it for them to edit) instead. When
+ * or press AI for the AI to make their next submission at once. Judges don't argue: they see
+ * the advocates' arguments live (new ones highlighted, with a chime) and write the Order (Human, or AI drafts it for them to edit) instead. When
  * the Lead Judge ends the hearing, everything is merged, in time order, into one record in the
  * case's Court Proceedings (arguments, the bench's questions and replies, then the order).
  */
@@ -184,9 +314,15 @@ export function ArgumentsBox({
         ? null
         : "Not kept for this argument (made before this was added)";
   const endedAt = recorded.data?.ended_at ?? null;
+  const freshIds = useFreshArguments(isBench && recorded.isSuccess, pleas);
+  const chime = useChimeSetting();
   const setArguments = (data: CourtArguments) => queryClient.setQueryData(joinKeys.arguments(token), data);
+  const [reviewAfter, setReviewAfter] = useState(0); // goes up after each argument you make yourself
   const save = (text: string, audio: Blob | null) =>
-    joinApi.addArgument(token, { id: crypto.randomUUID(), text, audio }).then(setArguments);
+    joinApi.addArgument(token, { id: crypto.randomUUID(), text, audio }).then((data) => {
+      setArguments(data);
+      if (!isBench) setReviewAfter((count) => count + 1); // the AI reviews it (Points for the Human)
+    });
 
   const endedNotice = endedAt ? (
     <Notice tone="info" title={`Hearing ended at ${localTime(endedAt)}`}>
@@ -198,7 +334,32 @@ export function ArgumentsBox({
 
   return (
     <>
-      {/* Judges don't argue: they get Order instead. */}
+      {/* Judges don't argue: they follow the arguments here, live, and write the Order. */}
+      {isBench ? (
+        <section aria-label="Arguments" className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <h3 className="flex-1 text-title-small text-on-surface">Arguments</h3>
+            <IconButton
+              icon={chime.isOn ? "notificationsActive" : "notificationsOff"}
+              label={chime.isOn ? "Chime is on: turn it off" : "Chime is off: turn it on"}
+              aria-pressed={chime.isOn}
+              onClick={chime.toggle}
+            />
+          </div>
+          <ErrorNotice error={recorded.error} title="Couldn't load the arguments" />
+          <ArgumentList
+            onCites={setCites}
+            token={token}
+            items={pleas}
+            freshIds={freshIds}
+            emptyText="No arguments yet. They appear here as the advocates make them."
+          />
+          <p className="text-body-small text-on-surface-variant">
+            New arguments appear here at once, highlighted, with a chime (and one when an advocate starts
+            speaking). The bell turns the chime off in this browser.
+          </p>
+        </section>
+      ) : null}
       {isBench ? null : (
         <section aria-label="Arguments" className="flex flex-col gap-2">
           <h3 className="text-title-small text-on-surface">Arguments</h3>
@@ -216,7 +377,11 @@ export function ArgumentsBox({
               token={token}
               liveModelLabel={liveModelLabel}
               textLabel="Your argument"
-              supportingText="Human: speak with the microphone (your voice is recorded with it, and the others see your words live) or type; check the words, then save. AI: the AI makes your next submission from the case documents and the hearing so far, and adds it at once, marked By AI (charged to the Lead Judge). When the Lead Judge ends the hearing, all arguments go into the court proceedings."
+              draftStyle="bubble"
+              hasLiveControls
+              draftCaption="Type your argument, or press the microphone and speak…"
+              rows={3}
+              supportingText=""
               maxLength={ARGUMENT_MAX_CHARS}
               isRecorded
               onLiveText={(text) => void joinApi.speaking(token, text).catch(() => undefined)}
@@ -226,42 +391,72 @@ export function ArgumentsBox({
               onSubmit={save}
               ai={{
                 modelLabel: "Argue with",
-                pendingLabel: "Arguing…",
-                title: "The AI makes your next submission from the case documents and the hearing so far",
+                hasThinking: true,
+                pendingLabel: "The AI is arguing for you… (the others see its words as it writes)",
+                title: "Press AI: it argues for you from the case documents.",
                 errorTitle: "The AI couldn't argue",
-                run: async (modelId) => {
+                run: async (modelId, thinkingLevel) => {
                   const id = crypto.randomUUID();
                   const savedId = id.replaceAll("-", ""); // the server keeps the id without dashes
                   setLastAiArgumentId(savedId);
                   writeLastAiArgument(token, savedId);
-                  setArguments(await joinApi.argue(token, { id, model_id: modelId }));
+                  setArguments(
+                    await joinApi.argue(token, {
+                      id,
+                      model_id: modelId,
+                      ...(thinkingLevel ? { thinking_level: thinkingLevel } : {}),
+                    }),
+                  );
                   return null; // posted at once
                 },
               }}
-              extra={
-                <>
-                  <Button
-                    type="button"
-                    variant="text"
-                    icon="article"
-                    disabledReason={viewReason}
-                    title="The prompt your last AI argument was made with"
-                    onClick={() => setOpenView("prompt")}
+              layout={({ textBox, notices, aiBox, liveNote }) => (
+                <div className="grid gap-3 expanded:grid-cols-2">
+                  <ComposerPane
+                    title="Human advocate"
+                    icon="person"
+                    help={`Type, or press the microphone and speak (its ▾ chooses how; your voice is recorded with the argument and the others see your words live); check it, then ↵ or Enter saves it.${liveNote}`}
                   >
-                    Prompt
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="text"
-                    icon="manageSearch"
-                    disabledReason={viewReason}
-                    title="The passages the AI's search found for your last AI argument"
-                    onClick={() => setOpenView("passages")}
+                    <HumanPointsField
+                      token={token}
+                      reviewAfter={reviewAfter}
+                      between={
+                        <>
+                          <ViewLink
+                            icon="article"
+                            disabledReason={viewReason}
+                            title="The prompt your last AI argument was made with"
+                            onClick={() => setOpenView("prompt")}
+                          >
+                            Prompt
+                          </ViewLink>
+                          <ViewLink
+                            icon="manageSearch"
+                            disabledReason={viewReason}
+                            title="The passages the AI's search found for your last AI argument"
+                            onClick={() => setOpenView("passages")}
+                          >
+                            Passages
+                          </ViewLink>
+                        </>
+                      }
+                    />
+                    {textBox}
+                    {notices}
+                  </ComposerPane>
+                  <ComposerPane
+                    title="AI advocate"
+                    icon="smartToy"
+                    help="The AI makes your next submission from the case documents and the hearing so far, and adds it at once, marked By AI (charged to the Lead Judge). Its model and thinking are chosen in Retrieval settings."
                   >
-                    Passage
-                  </Button>
-                </>
-              }
+                    <AiBriefField token={token} />
+                    {aiBox}
+                  </ComposerPane>
+                  <p className="text-body-small text-on-surface-variant expanded:col-span-2">
+                    When the Lead Judge ends the hearing, all arguments go into the court proceedings.
+                  </p>
+                </div>
+              )}
             />
           )}
         </section>

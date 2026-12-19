@@ -1,6 +1,47 @@
 {
   "components": {
     "schemas": {
+      "AiBriefRead": {
+        "properties": {
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "text",
+          "updated_at"
+        ],
+        "title": "AiBriefRead",
+        "type": "object"
+      },
+      "AiBriefUpdate": {
+        "description": "An advocate's points for their AI advocate: what to argue, stress, correct or answer.",
+        "properties": {
+          "text": {
+            "maxLength": 4000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AiBriefUpdate",
+        "type": "object"
+      },
       "AiDraft": {
         "description": "Text the AI drafted for you to check and edit before you send or save it.",
         "properties": {
@@ -211,6 +252,19 @@
             "title": "Model Id",
             "type": "string"
           },
+          "thinking_level": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the model's thinking levels (Thinking \u25be); omitted or unknown: the model's default",
+            "title": "Thinking Level"
+          },
           "to_name": {
             "anyOf": [
               {
@@ -245,6 +299,19 @@
             "minLength": 1,
             "title": "Model Id",
             "type": "string"
+          },
+          "thinking_level": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the model's thinking levels (Thinking \u25be); omitted or unknown: the model's default",
+            "title": "Thinking Level"
           }
         },
         "required": [
@@ -567,6 +634,21 @@
           "audio"
         ],
         "title": "Body_create_transcription_api_v1_cases__case_id__transcriptions_post",
+        "type": "object"
+      },
+      "Body_set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put": {
+        "properties": {
+          "photo": {
+            "contentMediaType": "application/octet-stream",
+            "description": "JPEG, PNG or WebP, at most 2 MB",
+            "title": "Photo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo"
+        ],
+        "title": "Body_set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put",
         "type": "object"
       },
       "Body_upload_document_api_v1_cases__case_id__documents_post": {
@@ -1168,6 +1250,18 @@
             "title": "Choosable In",
             "type": "string"
           },
+          "input_audio_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Live Voice only",
+            "title": "Input Audio Usd Per Million Tokens"
+          },
           "input_usd_per_million_tokens": {
             "anyOf": [
               {
@@ -1178,6 +1272,18 @@
               }
             ],
             "title": "Input Usd Per Million Tokens"
+          },
+          "input_video_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Live Voice only",
+            "title": "Input Video Usd Per Million Tokens"
           },
           "is_free": {
             "title": "Is Free",
@@ -1203,10 +1309,23 @@
               "rerank",
               "transcribe",
               "live_transcribe",
-              "read_pages"
+              "read_pages",
+              "live_voice"
             ],
             "title": "Model Type",
             "type": "string"
+          },
+          "output_audio_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Live Voice only",
+            "title": "Output Audio Usd Per Million Tokens"
           },
           "output_usd_per_million_tokens": {
             "anyOf": [
@@ -1250,6 +1369,9 @@
           "billing",
           "input_usd_per_million_tokens",
           "output_usd_per_million_tokens",
+          "input_audio_usd_per_million_tokens",
+          "input_video_usd_per_million_tokens",
+          "output_audio_usd_per_million_tokens",
           "price_usd",
           "search_count",
           "is_free",
@@ -1272,6 +1394,19 @@
             "minLength": 1,
             "title": "Model Id",
             "type": "string"
+          },
+          "thinking_level": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the model's thinking levels (Thinking \u25be); omitted or unknown: the model's default",
+            "title": "Thinking Level"
           }
         },
         "required": [
@@ -1564,6 +1699,14 @@
       "CourtRoomHearing": {
         "description": "One hearing as the Lead Judge sees it in court.",
         "properties": {
+          "advocate_photos": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Advocates with a photo (Master -> Advocates): name -> id for GET /join/{token}/photos/{id}",
+            "title": "Advocate Photos",
+            "type": "object"
+          },
           "attendance": {
             "description": "Advocates who have joined, in the order they joined",
             "items": {
@@ -1631,6 +1774,18 @@
             "description": "The enabled Live Transcribe model (Dictate with it, charged to the Lead Judge)",
             "title": "Live Dictation Model Label"
           },
+          "live_voice_model_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The enabled Live Voice model: the AI advocate's words are read aloud with it",
+            "title": "Live Voice Model Label"
+          },
           "my_judge_ids": {
             "description": "The bench judges who are you (their Master -> Judges email is yours)",
             "items": {
@@ -1697,6 +1852,8 @@
           "attendance",
           "floor",
           "live_dictation_model_label",
+          "live_voice_model_label",
+          "advocate_photos",
           "retrieval"
         ],
         "title": "CourtRoomHearing",
@@ -2891,6 +3048,114 @@
         "title": "HearingUpdate",
         "type": "object"
       },
+      "HumanPointsRead": {
+        "properties": {
+          "model_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model of the AI's last update",
+            "title": "Model Label"
+          },
+          "previous_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Before the AI's last update: to undo it",
+            "title": "Previous Text"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the AI last reviewed and updated them",
+            "title": "Reviewed At"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "text",
+          "updated_at",
+          "reviewed_at",
+          "previous_text",
+          "model_label"
+        ],
+        "title": "HumanPointsRead",
+        "type": "object"
+      },
+      "HumanPointsReview": {
+        "description": "Have the AI review your latest argument and add to (or tweak) your notes.",
+        "properties": {
+          "model_id": {
+            "description": "The chat model that reviews",
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "thinking_level": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Level"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "HumanPointsReview",
+        "type": "object"
+      },
+      "HumanPointsUpdate": {
+        "description": "An advocate's own notes for their next turn: only they see them.",
+        "properties": {
+          "text": {
+            "maxLength": 6000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "HumanPointsUpdate",
+        "type": "object"
+      },
       "JobError": {
         "properties": {
           "code": {
@@ -3023,6 +3288,14 @@
       "JoinInfo": {
         "description": "The hearing page for its bench and advocates (signed in; recognised by email).",
         "properties": {
+          "advocate_photos": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Advocates with a photo (Master -> Advocates): name -> id for GET /join/{token}/photos/{id}",
+            "title": "Advocate Photos",
+            "type": "object"
+          },
           "attendance": {
             "description": "Who joined, and when",
             "items": {
@@ -3038,6 +3311,11 @@
             },
             "title": "Bench",
             "type": "array"
+          },
+          "case_description": {
+            "default": "",
+            "title": "Case Description",
+            "type": "string"
           },
           "case_id": {
             "anyOf": [
@@ -3102,6 +3380,13 @@
             "title": "Joined",
             "type": "array"
           },
+          "key_issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Key Issues",
+            "type": "array"
+          },
           "lead_judge": {
             "default": "",
             "title": "Lead Judge",
@@ -3119,6 +3404,18 @@
             "description": "The enabled Live Transcribe model (Dictate with it, charged to the Lead Judge)",
             "title": "Live Dictation Model Label"
           },
+          "live_voice_model_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The enabled Live Voice model: the AI advocate's words are read aloud with it",
+            "title": "Live Voice Model Label"
+          },
           "me": {
             "$ref": "#/components/schemas/Participant",
             "description": "You, as recognised by your sign-in email"
@@ -3130,12 +3427,22 @@
             "title": "Petitioner Advocates",
             "type": "array"
           },
+          "petitioners": {
+            "default": "",
+            "title": "Petitioners",
+            "type": "string"
+          },
           "respondent_advocates": {
             "items": {
               "type": "string"
             },
             "title": "Respondent Advocates",
             "type": "array"
+          },
+          "respondents": {
+            "default": "",
+            "title": "Respondents",
+            "type": "string"
           },
           "retrieval": {
             "$ref": "#/components/schemas/RetrievalSettingsRead",
@@ -3149,6 +3456,10 @@
         "required": [
           "case_no",
           "case_name",
+          "petitioners",
+          "respondents",
+          "key_issues",
+          "case_description",
           "court",
           "court_no",
           "hearing_date",
@@ -3164,6 +3475,8 @@
           "ended_at",
           "me",
           "live_dictation_model_label",
+          "live_voice_model_label",
+          "advocate_photos",
           "retrieval"
         ],
         "title": "JoinInfo",
@@ -3525,6 +3838,11 @@
             "title": "Email",
             "type": "string"
           },
+          "has_photo": {
+            "default": false,
+            "title": "Has Photo",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -3569,6 +3887,7 @@
           "address",
           "state",
           "pin",
+          "has_photo",
           "created_at",
           "updated_at"
         ],
@@ -3858,7 +4177,8 @@
               "rerank",
               "transcribe",
               "live_transcribe",
-              "read_pages"
+              "read_pages",
+              "live_voice"
             ],
             "title": "Model Type",
             "type": "string"
@@ -3960,7 +4280,8 @@
               "rerank",
               "transcribe",
               "live_transcribe",
-              "read_pages"
+              "read_pages",
+              "live_voice"
             ],
             "title": "Model Type",
             "type": "string"
@@ -4120,7 +4441,8 @@
               "rerank",
               "transcribe",
               "live_transcribe",
-              "read_pages"
+              "read_pages",
+              "live_voice"
             ],
             "title": "Model Type",
             "type": "string"
@@ -4625,6 +4947,20 @@
             "title": "Effective Date",
             "type": "string"
           },
+          "input_audio_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Live Voice: audio input",
+            "title": "Input Audio Usd Per Million Tokens"
+          },
           "input_token_limit": {
             "description": "Most input (context) tokens per call",
             "maximum": 100000000.0,
@@ -4637,6 +4973,34 @@
             "minimum": 0.0,
             "title": "Input Usd Per Million Tokens",
             "type": "number"
+          },
+          "input_video_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Live Voice: image/video input",
+            "title": "Input Video Usd Per Million Tokens"
+          },
+          "output_audio_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Live Voice: audio output",
+            "title": "Output Audio Usd Per Million Tokens"
           },
           "output_token_limit": {
             "description": "Most output tokens per call; 0 only for Embed models",
@@ -4669,6 +5033,17 @@
             "title": "Effective Date",
             "type": "string"
           },
+          "input_audio_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Audio Usd Per Million Tokens"
+          },
           "input_token_limit": {
             "title": "Input Token Limit",
             "type": "integer"
@@ -4676,6 +5051,28 @@
           "input_usd_per_million_tokens": {
             "title": "Input Usd Per Million Tokens",
             "type": "number"
+          },
+          "input_video_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Video Usd Per Million Tokens"
+          },
+          "output_audio_usd_per_million_tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Audio Usd Per Million Tokens"
           },
           "output_token_limit": {
             "title": "Output Token Limit",
@@ -4691,6 +5088,9 @@
           "input_token_limit",
           "output_usd_per_million_tokens",
           "output_token_limit",
+          "input_audio_usd_per_million_tokens",
+          "input_video_usd_per_million_tokens",
+          "output_audio_usd_per_million_tokens",
           "effective_date"
         ],
         "title": "PriceRateRead",
@@ -5142,6 +5542,225 @@
           "cached_tokens"
         ],
         "title": "RetrievalUsed",
+        "type": "object"
+      },
+      "RtcConfig": {
+        "description": "How browsers find a route to each other for live audio/video (STUN, and TURN if set).",
+        "properties": {
+          "ice_servers": {
+            "items": {
+              "$ref": "#/components/schemas/RtcIceServer"
+            },
+            "title": "Ice Servers",
+            "type": "array"
+          },
+          "max_peers": {
+            "title": "Max Peers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ice_servers",
+          "max_peers"
+        ],
+        "title": "RtcConfig",
+        "type": "object"
+      },
+      "RtcIceServer": {
+        "properties": {
+          "credential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential"
+          },
+          "urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Urls",
+            "type": "array"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "urls",
+          "username",
+          "credential"
+        ],
+        "title": "RtcIceServer",
+        "type": "object"
+      },
+      "RtcPeer": {
+        "properties": {
+          "cam": {
+            "title": "Cam",
+            "type": "boolean"
+          },
+          "mic": {
+            "title": "Mic",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "peer_id": {
+            "title": "Peer Id",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "bench",
+              "petitioner",
+              "respondent"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "peer_id",
+          "name",
+          "side",
+          "mic",
+          "cam"
+        ],
+        "title": "RtcPeer",
+        "type": "object"
+      },
+      "RtcPeerCreate": {
+        "description": "Going on audio/video from one open hearing page (its peer id, also on its push stream).",
+        "properties": {
+          "cam": {
+            "default": true,
+            "title": "Cam",
+            "type": "boolean"
+          },
+          "mic": {
+            "default": true,
+            "title": "Mic",
+            "type": "boolean"
+          },
+          "peer_id": {
+            "pattern": "[a-f0-9-]{8,64}",
+            "title": "Peer Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "peer_id"
+        ],
+        "title": "RtcPeerCreate",
+        "type": "object"
+      },
+      "RtcPeerUpdate": {
+        "properties": {
+          "cam": {
+            "title": "Cam",
+            "type": "boolean"
+          },
+          "mic": {
+            "title": "Mic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mic",
+          "cam"
+        ],
+        "title": "RtcPeerUpdate",
+        "type": "object"
+      },
+      "RtcPeers": {
+        "properties": {
+          "peers": {
+            "description": "The others already on audio/video: connect to each",
+            "items": {
+              "$ref": "#/components/schemas/RtcPeer"
+            },
+            "title": "Peers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "peers"
+        ],
+        "title": "RtcPeers",
+        "type": "object"
+      },
+      "RtcSignal": {
+        "description": "An offer or answer (description) or a network candidate, from one page to another.",
+        "properties": {
+          "candidate": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "from_peer": {
+            "pattern": "[a-f0-9-]{8,64}",
+            "title": "From Peer",
+            "type": "string"
+          },
+          "to_peer": {
+            "pattern": "[a-f0-9-]{8,64}",
+            "title": "To Peer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_peer",
+          "to_peer"
+        ],
+        "title": "RtcSignal",
         "type": "object"
       },
       "SearchPriceRate": {
@@ -10189,6 +10808,115 @@
         ]
       }
     },
+    "/api/v1/join/{token}/brief": {
+      "get": {
+        "operationId": "get_ai_brief_api_v1_join__token__brief_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiBriefRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your points for the AI advocate (private)",
+        "tags": [
+          "join"
+        ]
+      },
+      "put": {
+        "description": "The AI uses the latest the next time it argues or answers the bench for you.",
+        "operationId": "save_ai_brief_api_v1_join__token__brief_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiBriefUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiBriefRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save your points for the AI advocate",
+        "tags": [
+          "join"
+        ]
+      }
+    },
     "/api/v1/join/{token}/documents": {
       "get": {
         "operationId": "list_documents_api_v1_join__token__documents_get",
@@ -10317,7 +11045,7 @@
     },
     "/api/v1/join/{token}/events": {
       "get": {
-        "description": "One Server-Sent Events stream per open hearing page: who you are is checked once here,\nthen each change is pushed to everyone (no polling, no reads per refresh).",
+        "description": "One Server-Sent Events stream per open hearing page: who you are is checked once here,\nthen each change is pushed to everyone (no polling, no reads per refresh). With `peer`, the\npage's audio/video connection messages come here too, and it leaves audio/video when it closes.",
         "operationId": "hearing_events_api_v1_join__token__events_get",
         "parameters": [
           {
@@ -10330,6 +11058,25 @@
               "pattern": "^[A-Za-z0-9_-]+$",
               "title": "Token",
               "type": "string"
+            }
+          },
+          {
+            "description": "This page's id for live audio/video",
+            "in": "query",
+            "name": "peer",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "[a-f0-9-]{8,64}",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "This page's id for live audio/video",
+              "title": "Peer"
             }
           }
         ],
@@ -10411,6 +11158,174 @@
           }
         ],
         "summary": "The case's document folders",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/human-points": {
+      "get": {
+        "operationId": "get_human_points_api_v1_join__token__human_points_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HumanPointsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your own points (private)",
+        "tags": [
+          "join"
+        ]
+      },
+      "put": {
+        "operationId": "save_human_points_api_v1_join__token__human_points_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HumanPointsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HumanPointsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save your own points",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/human-points/review": {
+      "post": {
+        "operationId": "review_human_points_api_v1_join__token__human_points_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HumanPointsReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HumanPointsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The AI reviews your latest argument and adds to your points",
         "tags": [
           "join"
         ]
@@ -10588,6 +11503,61 @@
         ]
       }
     },
+    "/api/v1/join/{token}/photos/{lawyer_id}": {
+      "get": {
+        "operationId": "get_advocate_photo_api_v1_join__token__photos__lawyer_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lawyer_id",
+            "required": true,
+            "schema": {
+              "title": "Lawyer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "An advocate's photo, for the AI advocate's picture while it speaks",
+        "tags": [
+          "join"
+        ]
+      }
+    },
     "/api/v1/join/{token}/retrieval": {
       "put": {
         "operationId": "save_my_retrieval_api_v1_join__token__retrieval_put",
@@ -10643,6 +11613,283 @@
           }
         ],
         "summary": "Your own retrieval settings: the AI answers your questions in this hearing with them",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/rtc": {
+      "get": {
+        "operationId": "get_rtc_config_api_v1_join__token__rtc_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RtcConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Live audio/video: how browsers find each other",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/rtc/peers": {
+      "post": {
+        "operationId": "join_rtc_api_v1_join__token__rtc_peers_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RtcPeerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RtcPeers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Go on live audio/video; who else is on",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/rtc/peers/{peer_id}": {
+      "delete": {
+        "operationId": "leave_rtc_api_v1_join__token__rtc_peers__peer_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "peer_id",
+            "required": true,
+            "schema": {
+              "pattern": "[a-f0-9-]{8,64}",
+              "title": "Peer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Leave live audio/video",
+        "tags": [
+          "join"
+        ]
+      },
+      "put": {
+        "operationId": "update_rtc_api_v1_join__token__rtc_peers__peer_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "peer_id",
+            "required": true,
+            "schema": {
+              "pattern": "[a-f0-9-]{8,64}",
+              "title": "Peer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RtcPeerUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your microphone or camera on or off (the others see it)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/rtc/signal": {
+      "post": {
+        "operationId": "signal_rtc_api_v1_join__token__rtc_signal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RtcSignal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pass a connection message (offer, answer or network candidate) to another page",
         "tags": [
           "join"
         ]
@@ -11034,6 +12281,150 @@
           }
         ],
         "summary": "Edit an advocate (admins)",
+        "tags": [
+          "lawyers"
+        ]
+      }
+    },
+    "/api/v1/lawyers/{lawyer_id}/photo": {
+      "delete": {
+        "operationId": "delete_lawyer_photo_api_v1_lawyers__lawyer_id__photo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lawyer_id",
+            "required": true,
+            "schema": {
+              "title": "Lawyer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LawyerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove an advocate's photo (admins)",
+        "tags": [
+          "lawyers"
+        ]
+      },
+      "get": {
+        "operationId": "get_lawyer_photo_api_v1_lawyers__lawyer_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lawyer_id",
+            "required": true,
+            "schema": {
+              "title": "Lawyer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "An advocate's photo (Master -> Advocates)",
+        "tags": [
+          "lawyers"
+        ]
+      },
+      "put": {
+        "description": "Shown, gently animated and marked AI, while the AI advocate speaks for them in a hearing.",
+        "operationId": "set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lawyer_id",
+            "required": true,
+            "schema": {
+              "title": "Lawyer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LawyerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set an advocate's photo (admins)",
         "tags": [
           "lawyers"
         ]

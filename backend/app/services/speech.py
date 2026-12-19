@@ -44,6 +44,20 @@ class LiveSession(Protocol):
     def events(self) -> AsyncIterator[LiveEvent]: ...
 
 
+@dataclass(frozen=True)
+class SpokenPiece:
+    """audio: 16-bit mono PCM at LIVE_VOICE_SAMPLE_RATE; usage: tokens reported for the turn."""
+
+    audio: bytes = b""
+    usage: Usage | None = None
+
+
+class VoiceSession(Protocol):
+    """A Gemini Live session that reads text aloud, one piece (a few sentences) at a time."""
+
+    def speak(self, text: str) -> AsyncIterator[SpokenPiece]: ...
+
+
 class SpeechProvider(Protocol):
     async def transcribe_file(
         self, spec: ModelSpec, audio: bytes, content_type: str, *, vocabulary: list[str], has_speakers: bool
@@ -52,6 +66,10 @@ class SpeechProvider(Protocol):
     def open_live(
         self, spec: ModelSpec, *, vocabulary: list[str]
     ) -> contextlib.AbstractAsyncContextManager[LiveSession]: ...
+
+    def open_voice(
+        self, spec: ModelSpec, *, instruction: str
+    ) -> contextlib.AbstractAsyncContextManager[VoiceSession]: ...
 
 
 def estimate_audio_usage(text: str) -> Usage:
@@ -149,6 +167,61 @@ class _GeminiLiveSession:
                     yield LiveEvent("usage", usage=Usage(prompt, int(response or 0) + int(thoughts or 0), False))
 
 
+def _tokens_of(details: Any, modality: str) -> int:
+    """Of Gemini's per-modality token counts, those of `modality` ("AUDIO", "VIDEO", "IMAGE")."""
+    total = 0
+    for item in details or []:
+        kind = getattr(getattr(item, "modality", None), "value", getattr(item, "modality", None))
+        if str(kind).upper().endswith(modality):
+            total += int(getattr(item, "token_count", 0) or 0)
+    return total
+
+
+def read_live_usage(meta: Any) -> Usage | None:
+    """A Gemini Live turn's tokens, with the parts that were sound or pictures (priced apart);
+    thinking counts as output, as it is billed. None: no usage in this message."""
+    prompt = getattr(meta, "prompt_token_count", None)
+    if not isinstance(prompt, int) or prompt <= 0:
+        return None
+    response = int(getattr(meta, "response_token_count", None) or 0)
+    thoughts = int(getattr(meta, "thoughts_token_count", None) or 0)
+    prompt_details = getattr(meta, "prompt_tokens_details", None)
+    response_details = getattr(meta, "response_tokens_details", None)
+    return Usage(
+        prompt,
+        response + thoughts,
+        False,
+        thinking_tokens=thoughts,
+        input_audio_tokens=_tokens_of(prompt_details, "AUDIO"),
+        input_video_tokens=_tokens_of(prompt_details, "VIDEO") + _tokens_of(prompt_details, "IMAGE"),
+        output_audio_tokens=_tokens_of(response_details, "AUDIO"),
+    )
+
+
+class _GeminiVoiceSession:
+    def __init__(self, session: Any) -> None:
+        self._session = session
+
+    async def speak(self, text: str) -> AsyncIterator[SpokenPiece]:
+        from google.genai import types
+
+        await self._session.send_client_content(
+            turns=types.Content(role="user", parts=[types.Part(text=text)]), turn_complete=True
+        )
+        async for message in self._session.receive():  # ends when the turn is spoken
+            content = getattr(message, "server_content", None)
+            turn = getattr(content, "model_turn", None)
+            for part in getattr(turn, "parts", None) or []:
+                data = getattr(getattr(part, "inline_data", None), "data", None)
+                if isinstance(data, bytes) and data:
+                    yield SpokenPiece(audio=data)
+            usage = read_live_usage(getattr(message, "usage_metadata", None))
+            if usage is not None:
+                yield SpokenPiece(usage=usage)
+            if getattr(content, "turn_complete", False):
+                return
+
+
 class GeminiSpeech:
     """One google-genai client per process (API key from GOOGLE_API_KEY)."""
 
@@ -216,3 +289,24 @@ class GeminiSpeech:
         )
         async with self._get_client().aio.live.connect(model=spec.model, config=live_config) as session:
             yield _GeminiLiveSession(session)
+
+    @contextlib.asynccontextmanager
+    async def open_voice(self, spec: ModelSpec, *, instruction: str) -> AsyncIterator[VoiceSession]:
+        from google.genai import types
+
+        speech = (
+            types.SpeechConfig(
+                voice_config=types.VoiceConfig(
+                    prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=config.LIVE_VOICE_NAME)
+                )
+            )
+            if config.LIVE_VOICE_NAME
+            else None
+        )
+        live_config = types.LiveConnectConfig(
+            response_modalities=["AUDIO"],
+            speech_config=speech,
+            system_instruction=types.Content(parts=[types.Part(text=instruction)]),
+        )
+        async with self._get_client().aio.live.connect(model=spec.model, config=live_config) as session:
+            yield _GeminiVoiceSession(session)

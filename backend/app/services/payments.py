@@ -97,6 +97,9 @@ def _build_cost(spec: Any, record: dict[str, Any]) -> CostRead:
         billing=spec.billing,
         input_usd_per_million_tokens=None if is_per_search or not rate else rate["input_usd_per_million_tokens"],
         output_usd_per_million_tokens=None if is_per_search or not rate else rate["output_usd_per_million_tokens"],
+        input_audio_usd_per_million_tokens=(rate or {}).get("input_audio_usd_per_million_tokens"),
+        input_video_usd_per_million_tokens=(rate or {}).get("input_video_usd_per_million_tokens"),
+        output_audio_usd_per_million_tokens=(rate or {}).get("output_audio_usd_per_million_tokens"),
         price_usd=search_rate["price_usd"] if is_per_search and search_rate else None,
         search_count=search_rate["search_count"] if is_per_search and search_rate else None,
         is_free=is_free,
@@ -113,7 +116,15 @@ class PaymentService:
 
     async def get_summary(self) -> PaymentSummaryRead:
         balance = to_usd(await self.repo.get_balance_micro_usd(self.user.id))
-        type_order = {"chat": 0, "embed": 1, "rerank": 2, "transcribe": 3, "live_transcribe": 4, "read_pages": 5}
+        type_order = {
+            "chat": 0,
+            "embed": 1,
+            "rerank": 2,
+            "transcribe": 3,
+            "live_transcribe": 4,
+            "read_pages": 5,
+            "live_voice": 6,
+        }
         models = [
             (spec, record)
             for spec, record in await ModelRepository(self.services.db).list_with_records()

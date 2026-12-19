@@ -7,7 +7,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Path, Query, Request, UploadFile, WebSocket
+from fastapi import APIRouter, File, Form, Path, Query, Request, Response, UploadFile, WebSocket, status
 from fastapi.responses import StreamingResponse
 
 from app import config
@@ -16,6 +16,8 @@ from app.core.rate_limit import RateLimiter
 from app.deps import AppServices, SignedInUser
 from app.schemas.chat import RetrievalSettingsCreate, RetrievalSettingsRead, TurnPassagesRead, TurnPromptRead
 from app.schemas.court_room import (
+    AiBriefRead,
+    AiBriefUpdate,
     AiDraft,
     AiDraftCreate,
     BenchAiQuestionCreate,
@@ -28,13 +30,23 @@ from app.schemas.court_room import (
     CourtArguments,
     CourtMessage,
     CourtMessageCreate,
+    HumanPointsRead,
+    HumanPointsReview,
+    HumanPointsUpdate,
     JoinInfo,
+    RtcConfig,
+    RtcPeerCreate,
+    RtcPeers,
+    RtcPeerUpdate,
+    RtcSignal,
     SpeakingUpdate,
 )
 from app.schemas.documents import DocumentRead, FolderRead
 from app.services.bench import BenchService
 from app.services.court_room import CourtRoomService
 from app.services.hearing_events import hearing_hub
+from app.services.hearing_rtc import HearingRtcService
+from app.services.human_points import HumanPointsService
 from app.services.live_dictation import LiveDictation
 from app.services.transcription import get_base_content_type
 
@@ -183,13 +195,21 @@ async def get_argument_audio(
     summary="Push: the hearing's changes as they happen (messages, arguments, who joined, ended)",
 )
 async def hearing_events(
-    token: JoinToken, request: Request, services: AppServices, user: SignedInUser
+    token: JoinToken,
+    request: Request,
+    services: AppServices,
+    user: SignedInUser,
+    peer: Annotated[
+        str | None,
+        Query(pattern=config.RTC_PEER_ID_PATTERN, description="This page's id for live audio/video"),
+    ] = None,
 ) -> StreamingResponse:
     """One Server-Sent Events stream per open hearing page: who you are is checked once here,
-    then each change is pushed to everyone (no polling, no reads per refresh)."""
+    then each change is pushed to everyone (no polling, no reads per refresh). With `peer`, the
+    page's audio/video connection messages come here too, and it leaves audio/video when it closes."""
     hearing_id = await CourtRoomService(services).hearing_events(token, user)
     return StreamingResponse(
-        hearing_hub.listen(hearing_id, request.is_disconnected),
+        hearing_hub.listen(hearing_id, request.is_disconnected, peer),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
@@ -342,3 +362,98 @@ async def draft_order(token: JoinToken, body: AiDraftCreate, services: AppServic
 async def update_speaking(token: JoinToken, body: SpeakingUpdate, services: AppServices, user: SignedInUser) -> None:
     # No join rate limit: the page sends about one update a second while you speak.
     await CourtRoomService(services).speaking(token, user, body.text)
+
+
+@router.get("/{token}/rtc", response_model=RtcConfig, summary="Live audio/video: how browsers find each other")
+async def get_rtc_config(token: JoinToken, services: AppServices, user: SignedInUser) -> RtcConfig:
+    return await HearingRtcService(services).get_config(token, user)
+
+
+@router.post("/{token}/rtc/peers", response_model=RtcPeers, summary="Go on live audio/video; who else is on")
+async def join_rtc(token: JoinToken, body: RtcPeerCreate, services: AppServices, user: SignedInUser) -> RtcPeers:
+    return await HearingRtcService(services).join(token, user, body)
+
+
+@router.put(
+    "/{token}/rtc/peers/{peer_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Your microphone or camera on or off (the others see it)",
+)
+async def update_rtc(
+    token: JoinToken,
+    peer_id: Annotated[str, Path(pattern=config.RTC_PEER_ID_PATTERN)],
+    body: RtcPeerUpdate,
+    services: AppServices,
+    user: SignedInUser,
+) -> Response:
+    await HearingRtcService(services).update(token, user, peer_id, body)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{token}/rtc/peers/{peer_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Leave live audio/video")
+async def leave_rtc(
+    token: JoinToken,
+    peer_id: Annotated[str, Path(pattern=config.RTC_PEER_ID_PATTERN)],
+    services: AppServices,
+    user: SignedInUser,
+) -> Response:
+    await HearingRtcService(services).leave(token, user, peer_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{token}/rtc/signal",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Pass a connection message (offer, answer or network candidate) to another page",
+)
+async def signal_rtc(token: JoinToken, body: RtcSignal, services: AppServices, user: SignedInUser) -> Response:
+    await HearingRtcService(services).signal(token, user, body)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/{token}/photos/{lawyer_id}",
+    response_class=Response,
+    responses={200: {"content": {"image/*": {}}}},
+    summary="An advocate's photo, for the AI advocate's picture while it speaks",
+)
+async def get_advocate_photo(token: JoinToken, lawyer_id: str, services: AppServices, user: SignedInUser) -> Response:
+    data, content_type = await CourtRoomService(services).advocate_photo(token, user, lawyer_id)
+    return Response(data, media_type=content_type, headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.get("/{token}/brief", response_model=AiBriefRead, summary="Your points for the AI advocate (private)")
+async def get_ai_brief(token: JoinToken, services: AppServices, user: SignedInUser) -> AiBriefRead:
+    return await CourtRoomService(services).get_brief(token, user)
+
+
+@router.put("/{token}/brief", response_model=AiBriefRead, summary="Save your points for the AI advocate")
+async def save_ai_brief(
+    token: JoinToken, body: AiBriefUpdate, services: AppServices, user: SignedInUser
+) -> AiBriefRead:
+    """The AI uses the latest the next time it argues or answers the bench for you."""
+    return await CourtRoomService(services).save_brief(token, user, body)
+
+
+@router.get("/{token}/human-points", response_model=HumanPointsRead, summary="Your own points (private)")
+async def get_human_points(token: JoinToken, services: AppServices, user: SignedInUser) -> HumanPointsRead:
+    return await HumanPointsService(services).get(token, user)
+
+
+@router.put("/{token}/human-points", response_model=HumanPointsRead, summary="Save your own points")
+async def save_human_points(
+    token: JoinToken, body: HumanPointsUpdate, services: AppServices, user: SignedInUser
+) -> HumanPointsRead:
+    return await HumanPointsService(services).save(token, user, body)
+
+
+@router.post(
+    "/{token}/human-points/review",
+    response_model=HumanPointsRead,
+    summary="The AI reviews your latest argument and adds to your points",
+)
+async def review_human_points(
+    token: JoinToken, body: HumanPointsReview, services: AppServices, user: SignedInUser
+) -> HumanPointsRead:
+    join_rate_limiter.check(user.id)
+    return await HumanPointsService(services).review(token, user, body)

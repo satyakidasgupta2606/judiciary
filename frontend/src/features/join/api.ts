@@ -11,9 +11,23 @@ export type CourtArgument = components["schemas"]["CourtArgument"];
 export type BenchItem = components["schemas"]["BenchItem"];
 export type CourtSource = components["schemas"]["CourtSource"];
 /** An advocate dictating now: their words so far (pushed as they speak). */
-export type Speaking = { name: string; side: "petitioner" | "respondent"; text: string; at: string };
+/** Live words: an advocate dictating, or the AI writing their argument (is_ai, with its model). */
+export type Speaking = {
+  name: string;
+  side: "petitioner" | "respondent";
+  text: string;
+  at: string;
+  is_ai?: boolean;
+  model_label?: string | null;
+};
 export type BenchThread = components["schemas"]["BenchThread"];
 export type AiDraft = components["schemas"]["AiDraft"];
+export type RtcConfig = components["schemas"]["RtcConfig"];
+export type AiBrief = components["schemas"]["AiBriefRead"];
+export type HumanPoints = components["schemas"]["HumanPointsRead"];
+export type RtcPeer = components["schemas"]["RtcPeer"];
+export type RtcPeers = components["schemas"]["RtcPeers"];
+export type RtcSignal = components["schemas"]["RtcSignal"];
 /** An argument as sent: its text, and the recording if it was dictated. */
 export type CourtArgumentCreate = { id: string; text: string; audio: Blob | null };
 type RetrievalSettings = components["schemas"]["RetrievalSettingsCreate"];
@@ -33,10 +47,10 @@ const documentPath = (token: string, category: string, filename: string) =>
 export const joinApi = {
   info: (token: string, signal?: AbortSignal) => api.get<JoinInfo>(base(token), { signal }),
   /** The hearing's push stream: each change as it happens (see useHearingEvents). */
-  events: async (token: string, signal: AbortSignal) => {
+  events: async (token: string, signal: AbortSignal, peerId?: string) => {
     const response = await sendRequest(
       "GET",
-      `${base(token)}/events`,
+      `${base(token)}/events${peerId ? `?peer=${encodeURIComponent(peerId)}` : ""}`,
       {},
       {
         signal,
@@ -48,6 +62,18 @@ export const joinApi = {
     return response.body;
   },
   join: (token: string) => api.post<JoinInfo>(base(token), {}),
+  /** Live audio/video: how browsers find each other, going on/off, and connection messages. */
+  rtcConfig: (token: string, signal?: AbortSignal) => api.get<RtcConfig>(`${base(token)}/rtc`, { signal }),
+  rtcJoin: (token: string, body: { peer_id: string; mic: boolean; cam: boolean }) =>
+    api.post<RtcPeers>(`${base(token)}/rtc/peers`, body),
+  rtcUpdate: (token: string, peerId: string, body: { mic: boolean; cam: boolean }) =>
+    api.put(`${base(token)}/rtc/peers/${encodeSegment(peerId)}`, body),
+  rtcLeave: (token: string, peerId: string) =>
+    api.delete(`${base(token)}/rtc/peers/${encodeSegment(peerId)}`),
+  rtcSignal: (token: string, body: RtcSignal) => api.post(`${base(token)}/rtc/signal`, body),
+  /** An advocate's photo (Master -> Advocates), for the AI advocate's picture while it speaks. */
+  advocatePhoto: (token: string, lawyerId: string, signal?: AbortSignal) =>
+    fetchBlob(`${base(token)}/photos/${encodeSegment(lawyerId)}`, signal),
   folders: (token: string, signal?: AbortSignal) => api.get<Folder[]>(`${base(token)}/folders`, { signal }),
   documents: (token: string, category: string, signal?: AbortSignal) =>
     api.get<DocumentRead[]>(`${base(token)}/documents?category=${encodeURIComponent(category)}`, { signal }),
@@ -76,6 +102,16 @@ export const joinApi = {
   /** The bench's questions and the replies. */
   /** Your words as you dictate an argument, shown live to the others (empty: you stopped). */
   speaking: (token: string, text: string) => api.put<undefined>(`${base(token)}/speaking`, { text }),
+  /** Your own private points for your next turn; the AI can review your latest argument and add to them. */
+  humanPoints: (token: string, signal?: AbortSignal) =>
+    api.get<HumanPoints>(`${base(token)}/human-points`, { signal }),
+  saveHumanPoints: (token: string, text: string) =>
+    api.put<HumanPoints>(`${base(token)}/human-points`, { text }),
+  reviewHumanPoints: (token: string, body: { model_id: string; thinking_level?: string }) =>
+    api.post<HumanPoints>(`${base(token)}/human-points/review`, body, { timeoutMs: ASK_TIMEOUT_MS }),
+  /** Your private points for the AI advocate: used the next time it argues or answers for you. */
+  brief: (token: string, signal?: AbortSignal) => api.get<AiBrief>(`${base(token)}/brief`, { signal }),
+  saveBrief: (token: string, text: string) => api.put<AiBrief>(`${base(token)}/brief`, { text }),
   bench: (token: string, signal?: AbortSignal) => api.get<BenchThread>(`${base(token)}/bench`, { signal }),
   /** What the AI judge was given for a question: its prompt, and the passages found. */
   benchPrompt: (token: string, itemId: string, signal?: AbortSignal) =>
@@ -133,4 +169,6 @@ export const joinKeys = {
   bench: (token: string) => ["join", token, "bench"] as const,
   /** Who is dictating an argument now, and their words so far (pushed only; never fetched). */
   speaking: (token: string) => ["join", token, "speaking"] as const,
+  brief: (token: string) => ["join", token, "brief"] as const,
+  humanPoints: (token: string) => ["join", token, "human-points"] as const,
 };
