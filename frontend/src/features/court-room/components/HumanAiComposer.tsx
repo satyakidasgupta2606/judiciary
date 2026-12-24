@@ -417,7 +417,7 @@ export function HumanAiComposer({
           <p className="min-h-12 text-body-large text-on-surface-variant">{ai.title}</p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-1">
-          {hasLiveControls ? <LiveControls /> : null}
+          {hasLiveControls ? <LiveControls isVoiceOnly /> : null}
           <button
             type="button"
             aria-label="AI"

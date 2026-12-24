@@ -5,7 +5,9 @@ from typing import Any, Literal
 from app.schemas.common import ReadModel
 
 JobStatus = Literal["queued", "running", "done", "error", "cancelled"]
-JobType = Literal["embed_document", "embed_pending", "reembed_all", "analyze_judgement", "clean_document"]
+JobType = Literal[
+    "embed_document", "embed_pending", "reembed_all", "analyze_judgement", "clean_document", "draft_writ_petition"
+]
 
 
 class JobProgress(ReadModel):

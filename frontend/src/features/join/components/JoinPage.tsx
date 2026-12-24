@@ -8,6 +8,7 @@ import { CaseDetailsDialog } from "@/features/court-room/components/CaseDetailsD
 import { CaseDocuments } from "@/features/court-room/components/CaseDocuments";
 import { BenchQuestions } from "@/features/court-room/components/BenchQuestions";
 import { LiveSpeaking } from "@/features/court-room/components/LiveSpeaking";
+import { CrossExamWindow } from "@/features/court-room/components/CrossExamWindow";
 import { HearingRetrievalSettings } from "@/features/court-room/components/HearingRetrievalSettings";
 import type { Attendee } from "@/features/court-room/types";
 import { describeTimeLeft, useCountdown } from "@/features/court-room/countdown";
@@ -25,6 +26,7 @@ import { ApiError } from "@/shared/lib/apiError";
 import { joinApi, joinKeys, type JoinInfo } from "../api";
 import { HearingPromptNote } from "@/features/court-room/components/HearingPromptNote";
 import { LiveRoom, LiveRoomProvider } from "@/features/court-room/components/LiveRoom";
+import { PersonPhoto } from "@/features/court-room/components/PersonPhoto";
 
 const SIDE_LABEL: Record<JoinInfo["me"]["side"], string> = {
   bench: "on the bench",
@@ -168,6 +170,9 @@ export function JoinPage() {
   const queryClient = useQueryClient();
   const [isCaseDetailsOpen, setIsCaseDetailsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isOrderOpen, setIsOrderOpen] = useState(false);
+  // The cross-examination pop-up opens by itself when the Lead Judge starts one.
+  const [dismissedExamId, setDismissedExamId] = useState<string | null>(null);
   const info = useQuery({
     queryKey: joinKeys.info(token),
     queryFn: ({ signal }) => joinApi.info(token, signal),
@@ -197,6 +202,14 @@ export function JoinPage() {
             ) : (
               <span className="text-title-large text-primary">{data.me.name}</span>
             )
+          ) : null}
+          {data ? (
+            <PersonPhoto
+              token={token}
+              name={data.me.name}
+              judgeId={data.me.side === "bench" ? data.judge_photos[data.me.name] : undefined}
+              lawyerId={data.me.side === "bench" ? undefined : data.advocate_photos[data.me.name]}
+            />
           ) : null}
         </h1>
         {data?.floor && data.floor.name === data.me.name ? (
@@ -242,6 +255,21 @@ export function JoinPage() {
                 {data.case_id && !data.ended_at ? (
                   <Button variant="outlined" icon="tune" onClick={() => setIsSettingsOpen(true)}>
                     Settings
+                  </Button>
+                ) : null}
+                {data.cross_exam && !data.cross_exam.ended_at && !data.ended_at ? (
+                  <Button variant="outlined" icon="forum" onClick={() => setDismissedExamId(null)}>
+                    Cross Exam
+                  </Button>
+                ) : null}
+                {data.me.side === "bench" && data.case_id ? (
+                  <Button
+                    variant="outlined"
+                    icon="gavel"
+                    className="ml-auto"
+                    onClick={() => setIsOrderOpen(true)}
+                  >
+                    Order
                   </Button>
                 ) : null}
               </div>
@@ -312,6 +340,9 @@ export function JoinPage() {
               token={token}
               liveModelLabel={data.live_dictation_model_label ?? null}
               viewerSide={data.me.side}
+              viewerName={data.me.name}
+              isOrderOpen={isOrderOpen}
+              onOrderClose={() => setIsOrderOpen(false)}
             />
           ) : null}
           {isCaseDetailsOpen ? (
@@ -326,6 +357,16 @@ export function JoinPage() {
               }}
               isOpen
               onClose={() => setIsCaseDetailsOpen(false)}
+            />
+          ) : null}
+          {data.cross_exam && !data.ended_at ? (
+            <CrossExamWindow
+              token={token}
+              exam={data.cross_exam}
+              viewerName={data.me.name}
+              liveModelLabel={data.live_dictation_model_label ?? null}
+              isOpen={!data.cross_exam.ended_at && dismissedExamId !== data.cross_exam.id}
+              onClose={() => setDismissedExamId(data.cross_exam?.id ?? null)}
             />
           ) : null}
           <LiveRoom viewerName={data.me.name} viewerSide={data.me.side} photos={data.advocate_photos} />

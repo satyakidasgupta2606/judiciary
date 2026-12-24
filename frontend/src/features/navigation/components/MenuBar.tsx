@@ -2,7 +2,8 @@ import { Link, useLocation } from "react-router";
 import { MenuButton } from "@/shared/components/MenuButton";
 import { menuBarItemStyles } from "@/shared/components/menuBarItemStyles";
 import { useCurrentCaseId } from "../currentCase";
-import { isTargetActive, resolveTarget } from "../menu";
+import { cn } from "@/shared/lib/cn";
+import { isTargetActive, resolveTarget, targetDisabledReason } from "../menu";
 import { useVisibleMenu } from "../useVisibleMenu";
 
 /** Horizontal menu bar for expanded windows and wider; compact windows use the navigation drawer. */
@@ -20,6 +21,7 @@ export function MenuBar() {
             icon: item.icon,
             to: resolveTarget(item.target, caseId),
             isActive: isTargetActive(item.target, pathname, caseId),
+            disabledReason: targetDisabledReason(item.target, caseId),
           }));
           return (
             <MenuButton
@@ -31,6 +33,21 @@ export function MenuBar() {
           );
         }
         const isActive = isTargetActive(entry.target, pathname, caseId);
+        const disabledReason = targetDisabledReason(entry.target, caseId);
+        if (disabledReason) {
+          return (
+            <span
+              key={entry.label}
+              role="link"
+              aria-disabled="true"
+              tabIndex={0}
+              title={disabledReason}
+              className={cn(menuBarItemStyles(false), "cursor-not-allowed opacity-38")}
+            >
+              {entry.label}
+            </span>
+          );
+        }
         return (
           <Link
             key={entry.label}

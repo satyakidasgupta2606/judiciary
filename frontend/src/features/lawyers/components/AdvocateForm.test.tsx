@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -26,6 +26,7 @@ const PB: Lawyer = {
   created_at: null,
   updated_at: null,
   has_photo: false,
+  voice: "",
 };
 
 function renderAdvocates(sent: { method: string; body: unknown }[]) {
@@ -82,6 +83,7 @@ describe("Advocate form", () => {
         address: "",
         state: "Delhi",
         pin: "",
+        voice: "",
       },
     });
   });
@@ -123,5 +125,49 @@ describe("StatesPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete Delhi" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("1 state")).toBeInTheDocument();
+  });
+
+  it("adds an advocate with a photo (optional), sent once the advocate is added", async () => {
+    const sent: { method: string; body: unknown }[] = [];
+    const photoCalls: string[] = [];
+    renderAdvocates(sent);
+    server.use(
+      http.put(`${API}/lawyers/:id/photo`, async ({ params, request }) => {
+        const file = (await request.formData()).get("photo") as File;
+        photoCalls.push(`PUT ${String(params.id)} ${file.type}`);
+        return HttpResponse.json({ ...PB, id: String(params.id), has_photo: true });
+      }),
+    );
+    await userEvent.type(await screen.findByRole("textbox", { name: "Name" }), "Vrinda Grover");
+    const big = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "big.png", { type: "image/png" });
+    const picker = screen.getByLabelText("Choose a photo of Vrinda Grover");
+    await userEvent.upload(picker, big);
+    expect(screen.getByRole("alert")).toHaveTextContent("The photo must be at most 2 MB.");
+    await userEvent.upload(picker, new File(["png"], "vrinda.png", { type: "image/png" }));
+    // Adjusted within the circle first (drag and zoom), then used.
+    const cropper = await screen.findByRole("dialog", { name: "Adjust the photo" });
+    expect(within(cropper).getByRole("slider", { name: "Zoom" })).toBeInTheDocument();
+    await userEvent.click(within(cropper).getByRole("button", { name: "Use photo" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Adjust the photo" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("img", { name: "Photo of Vrinda Grover" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    await screen.findByText("Vrinda Grover added");
+    expect(sent).toHaveLength(1);
+    expect(photoCalls).toEqual(["PUT new image/png"]);
+  });
+
+  it("chooses the AI voice (a Gemini Live preset) the AI speaks in for the advocate", async () => {
+    const sent: { method: string; body: unknown }[] = [];
+    renderAdvocates(sent);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Prashant Bhushan" }));
+    const voice = screen.getByRole("combobox", { name: "AI voice" });
+    expect(voice).toHaveValue("");
+    expect(await screen.findByRole("option", { name: "Charon — Informative" })).toBeInTheDocument();
+    await userEvent.selectOptions(voice, "Charon");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Prashant Bhushan saved");
+    expect(sent[0]).toMatchObject({ method: "PUT", body: { name: "Prashant Bhushan", voice: "Charon" } });
   });
 });

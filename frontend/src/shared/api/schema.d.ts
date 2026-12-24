@@ -504,6 +504,78 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/cases/{case_id}/witnesses": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The case's witnesses (Court Room -> Witness) */
+    get: operations["list_witnesses_api_v1_cases__case_id__witnesses_get"];
+    put?: never;
+    /** Add a witness */
+    post: operations["add_witness_api_v1_cases__case_id__witnesses_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cases/{case_id}/witnesses/{witness_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Edit a witness */
+    put: operations["update_witness_api_v1_cases__case_id__witnesses__witness_id__put"];
+    post?: never;
+    /** Remove a witness */
+    delete: operations["delete_witness_api_v1_cases__case_id__witnesses__witness_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cases/{case_id}/writ-petitions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** This case's writ petitions, newest first; q: words that must all appear */
+    get: operations["search_writ_petitions_api_v1_cases__case_id__writ_petitions_get"];
+    put?: never;
+    /** Create Petition: scan the inputs, draft each section, save the PDF (poll the job) */
+    post: operations["create_writ_petition_api_v1_cases__case_id__writ_petitions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cases/{case_id}/writ-petitions/{petition_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One petition */
+    get: operations["get_writ_petition_api_v1_cases__case_id__writ_petitions__petition_id__get"];
+    put?: never;
+    post?: never;
+    /** Delete a petition and its PDF */
+    delete: operations["delete_writ_petition_api_v1_cases__case_id__writ_petitions__petition_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/charges": {
     parameters: {
       query?: never;
@@ -533,6 +605,40 @@ export interface paths {
     get: operations["get_hearing_api_v1_court_room_hearings__hearing_id__get"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/court-room/hearings/{hearing_id}/cross-exam": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cross Exam: start cross-examining a witness by one advocate (gives the witness's link) */
+    post: operations["start_cross_exam_api_v1_court_room_hearings__hearing_id__cross_exam_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/court-room/hearings/{hearing_id}/cross-exam/end": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cross Exam: end the running cross-examination (the witness's link stops taking answers) */
+    post: operations["end_cross_exam_api_v1_court_room_hearings__hearing_id__cross_exam_end_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -583,6 +689,23 @@ export interface paths {
     get?: never;
     /** The Lead Judge's own retrieval settings: the AI answers the Lead Judge's questions with them */
     put: operations["save_retrieval_api_v1_court_room_hearings__hearing_id__retrieval_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/court-room/previous": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Earlier hearings where you are the Lead Judge that you have not ended */
+    get: operations["get_previous_api_v1_court_room_previous_get"];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -937,6 +1060,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/join/{token}/cross-exam/questions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cross Exam: the cross-examining advocate's own question (typed, or dictated with its recording) */
+    post: operations["ask_witness_api_v1_join__token__cross_exam_questions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/cross-exam/questions/ai": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cross Exam: the AI puts the cross-examining advocate's next question (read aloud) */
+    post: operations["ask_witness_with_ai_api_v1_join__token__cross_exam_questions_ai_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/join/{token}/documents": {
     parameters: {
       query?: never;
@@ -1039,6 +1196,57 @@ export interface paths {
     put?: never;
     /** The AI reviews your latest argument and adds to your points */
     post: operations["review_human_points_api_v1_join__token__human_points_review_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/human-points/review/passages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The passages the AI's last review of your points searched out (yours alone) */
+    get: operations["get_human_points_review_passages_api_v1_join__token__human_points_review_passages_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/human-points/review/prompt": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The prompt of the AI's last review of your points (yours alone) */
+    get: operations["get_human_points_review_prompt_api_v1_join__token__human_points_review_prompt_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/join/{token}/judge-photos/{judge_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A judge's photo (Master -> Judges), shown beside their name in the hearing */
+    get: operations["get_judge_photo_api_v1_join__token__judge_photos__judge_id__get"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1231,6 +1439,25 @@ export interface paths {
     post?: never;
     /** Delete a judge (admins) */
     delete: operations["delete_judge_api_v1_judges__judge_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/judges/{judge_id}/photo": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A judge's photo (Master -> Judges) */
+    get: operations["get_judge_photo_api_v1_judges__judge_id__photo_get"];
+    /** Set a judge's photo (admins) */
+    put: operations["set_judge_photo_api_v1_judges__judge_id__photo_put"];
+    post?: never;
+    /** Remove a judge's photo (admins) */
+    delete: operations["delete_judge_photo_api_v1_judges__judge_id__photo_delete"];
     options?: never;
     head?: never;
     patch?: never;
@@ -1607,6 +1834,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/witness/{token}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The cross-examination, for the witness */
+    get: operations["get_witness_view_api_v1_witness__token__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/witness/{token}/answers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** The witness's answer, in their own words */
+    post: operations["answer_api_v1_witness__token__answers_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/witness/{token}/events": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Push: questions, answers and the AI's live words as they happen */
+    get: operations["witness_events_api_v1_witness__token__events_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/writ-petition-prompts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The default prompt of each section (Role, Task, Inputs, Strict Rules), in order */
+    get: operations["get_writ_petition_prompts_api_v1_writ_petition_prompts_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1885,6 +2180,21 @@ export interface components {
       /** Text */
       text: string;
     };
+    /** Body_ask_witness_api_v1_join__token__cross_exam_questions_post */
+    Body_ask_witness_api_v1_join__token__cross_exam_questions_post: {
+      /**
+       * Audio
+       * @description The recording made while dictating
+       */
+      audio?: string | null;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Text */
+      text: string;
+    };
     /** Body_create_transcription_api_v1_cases__case_id__transcriptions_post */
     Body_create_transcription_api_v1_cases__case_id__transcriptions_post: {
       /** Audio */
@@ -1895,6 +2205,14 @@ export interface components {
        * @default true
        */
       has_speakers: boolean;
+    };
+    /** Body_set_judge_photo_api_v1_judges__judge_id__photo_put */
+    Body_set_judge_photo_api_v1_judges__judge_id__photo_put: {
+      /**
+       * Photo
+       * @description JPEG, PNG or WebP, at most 2 MB
+       */
+      photo: string;
     };
     /** Body_set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put */
     Body_set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put: {
@@ -1953,6 +2271,11 @@ export interface components {
       court: "Supreme Court" | "High Court" | "District Court";
       /** Key Issues */
       key_issues?: string[];
+      /**
+       * Petitioner Details
+       * @description Each petitioner's details
+       */
+      petitioner_details?: components["schemas"]["CaseParty"][];
       /** Petitioner Lawyers */
       petitioner_lawyers?: components["schemas"]["CaseLawyer"][];
       /**
@@ -1960,6 +2283,11 @@ export interface components {
        * @default
        */
       petitioners: string;
+      /**
+       * Respondent Details
+       * @description Each respondent's details
+       */
+      respondent_details?: components["schemas"]["CaseParty"][];
       /** Respondent Lawyers */
       respondent_lawyers?: components["schemas"]["CaseLawyer"][];
       /**
@@ -1983,6 +2311,64 @@ export interface components {
       is_active: boolean;
       /** Name */
       name: string;
+    };
+    /**
+     * CaseParty
+     * @description One petitioner or respondent's details (New Writ Petition: for the Memo of Parties).
+     *     Only the name is required; a respondent is often an authority with a designation.
+     */
+    CaseParty: {
+      /**
+       * Address
+       * @default
+       */
+      address: string;
+      /**
+       * Age
+       * @description In years; from DoB if given
+       */
+      age?: number | null;
+      /**
+       * Date Of Birth
+       * @description YYYY-MM-DD
+       * @default
+       */
+      date_of_birth: string;
+      /**
+       * District
+       * @default
+       */
+      district: string;
+      /**
+       * Email
+       * @default
+       */
+      email: string;
+      /** Name */
+      name: string;
+      /**
+       * Parentage
+       * @description Parentage or designation
+       * @default
+       */
+      parentage: string;
+      /**
+       * Pin
+       * @description 6-digit PIN code
+       * @default
+       */
+      pin: string;
+      /**
+       * Police Station
+       * @default
+       */
+      police_station: string;
+      /**
+       * State
+       * @description From Master -> States
+       * @default
+       */
+      state: string;
     };
     /**
      * CaseRead
@@ -2010,6 +2396,8 @@ export interface components {
       id: string;
       /** Key Issues */
       key_issues: string[];
+      /** Petitioner Details */
+      petitioner_details: components["schemas"]["CaseParty"][];
       /** Petitioner Lawyers */
       petitioner_lawyers: components["schemas"]["CaseLawyer"][];
       /**
@@ -2022,6 +2410,8 @@ export interface components {
        * @default
        */
       petitioners: string;
+      /** Respondent Details */
+      respondent_details: components["schemas"]["CaseParty"][];
       /** Respondent Lawyers */
       respondent_lawyers: components["schemas"]["CaseLawyer"][];
       /** Respondent Names */
@@ -2061,6 +2451,11 @@ export interface components {
       court: "Supreme Court" | "High Court" | "District Court";
       /** Key Issues */
       key_issues?: string[];
+      /**
+       * Petitioner Details
+       * @description Each petitioner's details
+       */
+      petitioner_details?: components["schemas"]["CaseParty"][];
       /** Petitioner Lawyers */
       petitioner_lawyers?: components["schemas"]["CaseLawyer"][];
       /**
@@ -2068,6 +2463,11 @@ export interface components {
        * @default
        */
       petitioners: string;
+      /**
+       * Respondent Details
+       * @description Each respondent's details
+       */
+      respondent_details?: components["schemas"]["CaseParty"][];
       /** Respondent Lawyers */
       respondent_lawyers?: components["schemas"]["CaseLawyer"][];
       /**
@@ -2264,11 +2664,16 @@ export interface components {
        * Author Side
        * @enum {string}
        */
-      author_side: "bench" | "petitioner" | "respondent";
+      author_side: "bench" | "petitioner" | "respondent" | "witness";
       /** Created At */
       created_at: string;
       /** Error */
       error: string | null;
+      /**
+       * Exam Id
+       * @description The cross-examination a question or answer is in
+       */
+      exam_id: string | null;
       /**
        * Has Audio
        * @description A recording was saved with it (dictated)
@@ -2290,6 +2695,13 @@ export interface components {
        */
       is_ai: boolean;
       /**
+       * Kind
+       * @description argument (or order part); cross_question / cross_answer: a cross-examination's turns
+       * @default argument
+       * @enum {string}
+       */
+      kind: "argument" | "cross_question" | "cross_answer";
+      /**
        * Model Label
        * @description The model that argued (AI arguments)
        */
@@ -2309,6 +2721,11 @@ export interface components {
       status: "arguing" | "made" | "failed";
       /** Text */
       text: string;
+      /**
+       * Witness Name
+       * @description The witness cross-examined (cross-examination turns)
+       */
+      witness_name: string | null;
     };
     /** CourtArguments */
     CourtArguments: {
@@ -2416,6 +2833,8 @@ export interface components {
        * @default
        */
       case_name: string;
+      /** @description The running (or latest) cross-examination of a witness, if any */
+      cross_exam: components["schemas"]["CrossExamRead"] | null;
       /** Ended At */
       ended_at: string | null;
       /** @description The advocate the Lead Judge has called on */
@@ -2426,6 +2845,13 @@ export interface components {
        * @description For the join link: /join/<token>
        */
       join_token: string;
+      /**
+       * Judge Photos
+       * @description Judges of the bench with a photo (Master -> Judges): name -> id for GET /join/{token}/judge-photos/{id}
+       */
+      judge_photos: {
+        [key: string]: string;
+      };
       /** Key Issues */
       key_issues: string[];
       /**
@@ -2468,6 +2894,19 @@ export interface components {
       /** @description Retrieval settings for the hearing's AI (set by the Lead Judge; used for everyone's questions) */
       retrieval: components["schemas"]["RetrievalSettingsRead"];
     };
+    /** CourtRoomPrevious */
+    CourtRoomPrevious: {
+      /**
+       * Hearings
+       * @description Earlier hearings where you are the Lead Judge that you have not ended, latest first
+       */
+      hearings: components["schemas"]["HearingRead"][];
+      /**
+       * Judge Names
+       * @description The Master -> Judges entries with your email; empty if none
+       */
+      judge_names: string[];
+    };
     /** CourtRoomToday */
     CourtRoomToday: {
       /**
@@ -2494,6 +2933,47 @@ export interface components {
       citation_number: number;
       /** Filename */
       filename: string;
+    };
+    /**
+     * CrossExamRead
+     * @description The hearing's cross-examination: running (no ended_at) or the latest one.
+     */
+    CrossExamRead: {
+      /** Ended At */
+      ended_at: string | null;
+      /** Examiner Name */
+      examiner_name: string;
+      /**
+       * Examiner Side
+       * @enum {string}
+       */
+      examiner_side: "bench" | "petitioner" | "respondent";
+      /** Id */
+      id: string;
+      /** Started At */
+      started_at: string;
+      /** Witness Id */
+      witness_id: string;
+      /**
+       * Witness Link Token
+       * @description For the Lead Judge only: the witness's link is /witness/{this}
+       */
+      witness_link_token: string | null;
+      /** Witness Name */
+      witness_name: string;
+    };
+    /** CrossExamStart */
+    CrossExamStart: {
+      /**
+       * Examiner Name
+       * @description The advocate who cross-examines
+       */
+      examiner_name: string;
+      /**
+       * Witness Id
+       * @description From the case's witnesses (Court Room -> Witness)
+       */
+      witness_id: string;
     };
     /** DocumentEmbeddingRead */
     DocumentEmbeddingRead: {
@@ -2988,6 +3468,12 @@ export interface components {
     /** HumanPointsRead */
     HumanPointsRead: {
       /**
+       * Has Review Prompt
+       * @description The AI's last review kept its prompt and passages (Prompt and Passages)
+       * @default false
+       */
+      has_review_prompt: boolean;
+      /**
        * Model Label
        * @description The model of the AI's last update
        */
@@ -3086,7 +3572,13 @@ export interface components {
        * Type
        * @enum {string}
        */
-      type: "embed_document" | "embed_pending" | "reembed_all" | "analyze_judgement" | "clean_document";
+      type:
+        | "embed_document"
+        | "embed_pending"
+        | "reembed_all"
+        | "analyze_judgement"
+        | "clean_document"
+        | "draft_writ_petition";
       /** Updated At */
       updated_at: string;
     };
@@ -3133,6 +3625,8 @@ export interface components {
       court: string;
       /** Court No */
       court_no: string;
+      /** @description The running (or latest) cross-examination of a witness, if any */
+      cross_exam: components["schemas"]["CrossExamRead"] | null;
       /** Ended At */
       ended_at: string | null;
       /** @description The advocate the Lead Judge has called on */
@@ -3144,6 +3638,13 @@ export interface components {
        * @description Names already joined
        */
       joined: string[];
+      /**
+       * Judge Photos
+       * @description Judges of the bench with a photo (Master -> Judges): name -> id for GET /join/{token}/judge-photos/{id}
+       */
+      judge_photos: {
+        [key: string]: string;
+      };
       /** Key Issues */
       key_issues: string[];
       /**
@@ -3239,6 +3740,11 @@ export interface components {
        * @default
        */
       email: string;
+      /**
+       * Has Photo
+       * @default false
+       */
+      has_photo: boolean;
       /** Id */
       id: string;
       /**
@@ -3332,6 +3838,12 @@ export interface components {
        * @default
        */
       state: string;
+      /**
+       * Voice
+       * @description The Live Voice preset the AI advocate speaks in for them (Master -> Advocates); empty: default
+       * @default
+       */
+      voice: string;
     };
     /** LawyerRead */
     LawyerRead: {
@@ -3378,6 +3890,11 @@ export interface components {
       state: string;
       /** Updated At */
       updated_at: string | null;
+      /**
+       * Voice
+       * @default
+       */
+      voice: string;
     };
     /**
      * LawyerUpdate
@@ -3420,6 +3937,12 @@ export interface components {
        * @default
        */
       state: string;
+      /**
+       * Voice
+       * @description The Live Voice preset the AI advocate speaks in for them (Master -> Advocates); empty: default
+       * @default
+       */
+      voice: string;
     };
     /**
      * MaterialRead
@@ -3491,6 +4014,12 @@ export interface components {
       hearing_duration_minutes: components["schemas"]["RangeRead"];
       /** Judgement Category */
       judgement_category: string;
+      /**
+       * Live Voices
+       * @description Master -> Advocates -> AI voice: the Live Voice model's preset voices
+       * @default []
+       */
+      live_voices: components["schemas"]["VoicePresetRead"][];
       max_output_tokens: components["schemas"]["RangeRead"];
       mmr_variety: components["schemas"]["RangeRead"];
       /** Models */
@@ -4820,6 +5349,281 @@ export interface components {
       /** Error Type */
       type: string;
     };
+    /** VoicePresetRead */
+    VoicePresetRead: {
+      /**
+       * Character
+       * @description e.g. Informative
+       */
+      character: string;
+      /**
+       * Name
+       * @description e.g. Charon
+       */
+      name: string;
+    };
+    /** WitnessAnswerCreate */
+    WitnessAnswerCreate: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Made by the witness's browser; sending again with it changes nothing
+       */
+      id: string;
+      /** Text */
+      text: string;
+    };
+    /**
+     * WitnessCreate
+     * @description Only the name is required; the other fields are checked when filled in.
+     */
+    WitnessCreate: {
+      /**
+       * Address
+       * @default
+       */
+      address: string;
+      /**
+       * Age
+       * @description In years
+       */
+      age?: number | null;
+      /** Date Of Birth */
+      date_of_birth?: string | null;
+      /**
+       * Gender
+       * @description Male, Female or Other
+       * @default
+       */
+      gender: string;
+      /**
+       * Hearings
+       * @default []
+       */
+      hearings: components["schemas"]["WitnessHearing"][];
+      /** Name */
+      name: string;
+      /**
+       * Pin
+       * @description 6-digit PIN code
+       * @default
+       */
+      pin: string;
+      /**
+       * State
+       * @description From Master -> States
+       * @default
+       */
+      state: string;
+    };
+    /**
+     * WitnessHearing
+     * @description One date and time the witness is to appear.
+     */
+    WitnessHearing: {
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+      /**
+       * Time
+       * @description HH:MM, 24-hour
+       */
+      time: string;
+    };
+    /** WitnessRead */
+    WitnessRead: {
+      /**
+       * Address
+       * @default
+       */
+      address: string;
+      /** Age */
+      age: number | null;
+      /** Created At */
+      created_at: string | null;
+      /** Date Of Birth */
+      date_of_birth: string | null;
+      /**
+       * Gender
+       * @default
+       */
+      gender: string;
+      /** Hearings */
+      hearings: components["schemas"]["WitnessHearing"][];
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Pin
+       * @default
+       */
+      pin: string;
+      /**
+       * State
+       * @default
+       */
+      state: string;
+      /** Updated At */
+      updated_at: string | null;
+    };
+    /**
+     * WitnessView
+     * @description What the witness's page shows (opened from the link, no sign-in).
+     */
+    WitnessView: {
+      /** Case No */
+      case_no: string;
+      /**
+       * Court
+       * @default
+       */
+      court: string;
+      /**
+       * Court No
+       * @default
+       */
+      court_no: string;
+      /** Examiner Name */
+      examiner_name: string;
+      /**
+       * Examiner Side
+       * @enum {string}
+       */
+      examiner_side: "bench" | "petitioner" | "respondent";
+      /**
+       * Is Running
+       * @description False once the Lead Judge ends the cross-examination or the hearing
+       */
+      is_running: boolean;
+      /**
+       * Items
+       * @description The questions and answers so far, oldest first
+       */
+      items: components["schemas"]["CourtArgument"][];
+      /** Witness Name */
+      witness_name: string;
+    };
+    /** WritInput */
+    WritInput: {
+      /** Category */
+      category: string;
+      /** Filename */
+      filename: string;
+    };
+    /** WritPetitionCreate */
+    WritPetitionCreate: {
+      /** Inputs */
+      inputs: components["schemas"]["WritInput"][];
+      /**
+       * Is Scanning
+       * @description Clean input PDFs not cleaned yet before drafting
+       * @default true
+       */
+      is_scanning: boolean;
+      /** Model Id */
+      model_id: string;
+      /**
+       * Read Model Id
+       * @description Scan first: input PDFs not cleaned yet are cleaned with this Read Pages model; empty: their text is used as it is
+       */
+      read_model_id?: string | null;
+      /** Sections */
+      sections: components["schemas"]["WritSection"][];
+      /** Thinking Level */
+      thinking_level?: string | null;
+      /**
+       * Title
+       * @default
+       */
+      title: string;
+    };
+    /** WritPetitionPart */
+    WritPetitionPart: {
+      /** Key */
+      key: string;
+      /** Text */
+      text: string;
+      /** Title */
+      title: string;
+    };
+    /** WritPetitionRead */
+    WritPetitionRead: {
+      /** Created At */
+      created_at: string;
+      /**
+       * Filename
+       * @description In the case's Writ Petition folder
+       */
+      filename: string;
+      /** Id */
+      id: string;
+      /** Input Files */
+      input_files: string[];
+      /**
+       * Is Cut Off
+       * @default false
+       */
+      is_cut_off: boolean;
+      /** Model Label */
+      model_label: string;
+      /** Sections */
+      sections: components["schemas"]["WritPetitionPart"][];
+      /** Title */
+      title: string;
+      /** Warnings */
+      warnings: string[];
+    };
+    /** WritPetitionSummary */
+    WritPetitionSummary: {
+      /** Created At */
+      created_at: string;
+      /**
+       * Excerpt
+       * @description Where the search words were found (or the opening)
+       * @default
+       */
+      excerpt: string;
+      /** Filename */
+      filename: string;
+      /** Id */
+      id: string;
+      /** Input Files */
+      input_files: string[];
+      /** Model Label */
+      model_label: string;
+      /** Title */
+      title: string;
+    };
+    /**
+     * WritSection
+     * @description One section's prompt: every part can be changed on the page.
+     */
+    WritSection: {
+      /**
+       * Inputs
+       * @default
+       */
+      inputs: string;
+      /** Key */
+      key: string;
+      /**
+       * Role
+       * @default
+       */
+      role: string;
+      /**
+       * Rules
+       * @default
+       */
+      rules: string;
+      /** Task */
+      task: string;
+      /** Title */
+      title: string;
+    };
   };
   responses: never;
   parameters: never;
@@ -6045,6 +6849,270 @@ export interface operations {
       };
     };
   };
+  list_witnesses_api_v1_cases__case_id__witnesses_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WitnessRead"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_witness_api_v1_cases__case_id__witnesses_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WitnessCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WitnessRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  update_witness_api_v1_cases__case_id__witnesses__witness_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+        witness_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WitnessCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WitnessRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_witness_api_v1_cases__case_id__witnesses__witness_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+        witness_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  search_writ_petitions_api_v1_cases__case_id__writ_petitions_get: {
+    parameters: {
+      query?: {
+        q?: string;
+      };
+      header?: never;
+      path: {
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WritPetitionSummary"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  create_writ_petition_api_v1_cases__case_id__writ_petitions_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "Idempotency-Key"?: string | null;
+      };
+      path: {
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WritPetitionCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_writ_petition_api_v1_cases__case_id__writ_petitions__petition_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        petition_id: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WritPetitionRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_writ_petition_api_v1_cases__case_id__writ_petitions__petition_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        petition_id: string;
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   get_charges_api_v1_charges_get: {
     parameters: {
       query?: never;
@@ -6116,6 +7184,72 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["CourtRoomHearing"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  start_cross_exam_api_v1_court_room_hearings__hearing_id__cross_exam_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        hearing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CrossExamStart"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CrossExamRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  end_cross_exam_api_v1_court_room_hearings__hearing_id__cross_exam_end_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        hearing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CrossExamRead"] | null;
         };
       };
       /** @description Validation Error */
@@ -6226,6 +7360,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_previous_api_v1_court_room_previous_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtRoomPrevious"];
         };
       };
     };
@@ -6994,6 +8148,76 @@ export interface operations {
       };
     };
   };
+  ask_witness_api_v1_join__token__cross_exam_questions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_ask_witness_api_v1_join__token__cross_exam_questions_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtArguments"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  ask_witness_with_ai_api_v1_join__token__cross_exam_questions_ai_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CourtAiArgumentCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourtArguments"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   list_documents_api_v1_join__token__documents_get: {
     parameters: {
       query: {
@@ -7211,6 +8435,100 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HumanPointsRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_human_points_review_passages_api_v1_join__token__human_points_review_passages_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TurnPassagesRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_human_points_review_prompt_api_v1_join__token__human_points_review_prompt_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TurnPromptRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_judge_photo_api_v1_join__token__judge_photos__judge_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+        judge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": unknown;
         };
       };
       /** @description Validation Error */
@@ -7693,6 +9011,103 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_judge_photo_api_v1_judges__judge_id__photo_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        judge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_judge_photo_api_v1_judges__judge_id__photo_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        judge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_set_judge_photo_api_v1_judges__judge_id__photo_put"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JudgeRead"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_judge_photo_api_v1_judges__judge_id__photo_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        judge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JudgeRead"];
+        };
       };
       /** @description Validation Error */
       422: {
@@ -8657,6 +10072,123 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_witness_view_api_v1_witness__token__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WitnessView"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  answer_api_v1_witness__token__answers_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WitnessAnswerCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WitnessView"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  witness_events_api_v1_witness__token__events_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/event-stream": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_writ_petition_prompts_api_v1_writ_petition_prompts_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WritSection"][];
         };
       };
     };

@@ -73,9 +73,11 @@ class VoiceReader:
         name: str,
         side: str,
         role: str,
+        voice_name: str | None = None,
         on_audio: Callable[[bytes], Awaitable[None]] | None = None,
     ) -> None:
         self.speech = speech
+        self.voice_name = voice_name  # the advocate's preset (Master -> Advocates); None: the default
         self.spec = spec
         self.billing = billing
         self.hearing_id = hearing_id
@@ -154,7 +156,9 @@ class VoiceReader:
         self._publish(status="started", model_label=self.spec.label)
         try:
             instruction = config.LIVE_VOICE_INSTRUCTION.format(name=self.name, role=self.role)
-            async with self.speech.open_voice(self.spec, instruction=instruction) as session:
+            async with self.speech.open_voice(
+                self.spec, instruction=instruction, voice_name=self.voice_name
+            ) as session:
                 while (text := await self._queue.get()) is not None:
                     spoken = to_spoken_text(text)
                     if not spoken or len(audio) >= max_bytes:

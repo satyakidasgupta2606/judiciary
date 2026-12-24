@@ -4,8 +4,18 @@ from fastapi import APIRouter
 
 from app.deps import AppServices, CurrentUser
 from app.schemas.chat import RetrievalSettingsCreate, RetrievalSettingsRead
-from app.schemas.court_room import CourtArguments, CourtRoomHearing, CourtRoomToday, Floor, FloorCreate
+from app.schemas.court_room import (
+    CourtArguments,
+    CourtRoomHearing,
+    CourtRoomPrevious,
+    CourtRoomToday,
+    CrossExamRead,
+    CrossExamStart,
+    Floor,
+    FloorCreate,
+)
 from app.services.court_room import CourtRoomService
+from app.services.cross_exam import CrossExamService
 
 router = APIRouter(prefix="/court-room", tags=["court-room"])
 
@@ -13,6 +23,15 @@ router = APIRouter(prefix="/court-room", tags=["court-room"])
 @router.get("/today", response_model=CourtRoomToday, summary="Today's hearings where you are the Lead Judge")
 async def get_today(services: AppServices, user: CurrentUser) -> CourtRoomToday:
     return await CourtRoomService(services).today(user.email)
+
+
+@router.get(
+    "/previous",
+    response_model=CourtRoomPrevious,
+    summary="Earlier hearings where you are the Lead Judge that you have not ended",
+)
+async def get_previous(services: AppServices, user: CurrentUser) -> CourtRoomPrevious:
+    return await CourtRoomService(services).previous(user.email)
 
 
 @router.get(
@@ -51,3 +70,23 @@ async def call_on(hearing_id: str, body: FloorCreate, services: AppServices, use
 )
 async def end_hearing(hearing_id: str, services: AppServices, user: CurrentUser) -> CourtArguments:
     return await CourtRoomService(services).end_hearing(hearing_id, user)
+
+
+@router.post(
+    "/hearings/{hearing_id}/cross-exam",
+    response_model=CrossExamRead,
+    summary="Cross Exam: start cross-examining a witness by one advocate (gives the witness's link)",
+)
+async def start_cross_exam(
+    hearing_id: str, body: CrossExamStart, services: AppServices, user: CurrentUser
+) -> CrossExamRead:
+    return await CrossExamService(services).start(hearing_id, user, body)
+
+
+@router.post(
+    "/hearings/{hearing_id}/cross-exam/end",
+    response_model=CrossExamRead | None,
+    summary="Cross Exam: end the running cross-examination (the witness's link stops taking answers)",
+)
+async def end_cross_exam(hearing_id: str, services: AppServices, user: CurrentUser) -> CrossExamRead | None:
+    return await CrossExamService(services).end(hearing_id, user)

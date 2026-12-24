@@ -7,6 +7,7 @@ from httpx import AsyncClient
 
 from app import config
 from app.llm.models import ModelSpec, build_provider_kwargs, choose_background_level
+from app.repositories.list_cache import drop_cached
 from tests.conftest import CASE_ID, wait_job
 from tests.test_documents import upload
 
@@ -295,6 +296,7 @@ async def test_list_models_with_old_embedding_type_saves_it_as_embed(client: Asy
         "thinking": {"parameter": None, "levels": []},
     }
     await services.db.collection("models").document("gemini-embedding-001").set(old)
+    drop_cached(services.db, "models")  # written straight to the database, as by an old version
     models = {model["id"]: model for model in (await client.get("/api/v1/models")).json()}
     assert models["gemini-embedding-001"]["model_type"] == "embed"
     stored = (await services.db.collection("models").document("gemini-embedding-001").get()).to_dict()

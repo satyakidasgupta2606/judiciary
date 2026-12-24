@@ -125,8 +125,12 @@ class FakeQuery:
         prefix = self._path + "/"
         rows = [(p, d) for p, d in self._db.docs.items() if p.startswith(prefix) and "/" not in p[len(prefix) :]]
         for field, op, value in self._filters:
-            assert op == "=="
-            rows = [(p, d) for p, d in rows if d.get(field) == value]
+            assert op in ("==", "<")
+            rows = [
+                (p, d)
+                for p, d in rows
+                if (d.get(field) == value if op == "==" else d.get(field) is not None and d.get(field) < value)
+            ]
         if self._order:
             field, direction = self._order
             rows.sort(key=lambda r: r[1].get(field) or "", reverse=direction == "DESCENDING")
@@ -419,14 +423,14 @@ class FakeSpeech:
 
         return session()
 
-    def open_voice(self, spec: Any, *, instruction: str) -> Any:
+    def open_voice(self, spec: Any, *, instruction: str, voice_name: str | None = None) -> Any:
         import contextlib
 
         from app.llm.output import Usage
         from app.services.speech import SpokenPiece
 
         speech = self
-        call: dict[str, Any] = {"model": spec.model, "instruction": instruction, "texts": []}
+        call: dict[str, Any] = {"model": spec.model, "instruction": instruction, "voice": voice_name, "texts": []}
 
         class Voice:
             async def speak(self, text: str) -> Any:

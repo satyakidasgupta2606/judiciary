@@ -60,6 +60,10 @@ export const META: Meta = {
   filed_by_categories: ["writ-petition", "affidavit"],
   audio_max_bytes: 26214400,
   transcribe_model_label: null,
+  live_voices: [
+    { name: "Charon", character: "Informative" },
+    { name: "Puck", character: "Upbeat" },
+  ],
 };
 
 export const server = setupServer(

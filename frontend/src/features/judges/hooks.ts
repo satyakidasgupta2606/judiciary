@@ -1,3 +1,4 @@
+import type { PhotoChoice } from "@/shared/lib/photo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { judgesApi } from "./api";
 import type { JudgeCreate } from "./types";
@@ -22,6 +23,20 @@ export function useUpdateJudge() {
   const invalidate = useInvalidateJudges();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: JudgeCreate }) => judgesApi.update(id, body),
+    onSuccess: invalidate,
+  });
+}
+
+/** Saves the photo chosen in the form (after the judge is added or saved). */
+export function useSaveJudgePhoto() {
+  const invalidate = useInvalidateJudges();
+  return useMutation({
+    mutationFn: ({ id, choice }: { id: string; choice: PhotoChoice }) =>
+      choice.kind === "new"
+        ? judgesApi.setPhoto(id, choice.file)
+        : choice.kind === "remove"
+          ? judgesApi.deletePhoto(id)
+          : Promise.resolve(null),
     onSuccess: invalidate,
   });
 }

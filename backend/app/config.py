@@ -591,6 +591,15 @@ DATABASE_QUOTA_MESSAGE: str = (
     "(about 1:30 PM in India). Turn on billing for the Firebase project to keep working before then."
 )
 MASTER_LIST_CACHE_SECONDS: float = 300.0  # Judges/Advocates lists reused per process; saves Firestore reads
+# A hearing and its case, reused per process for this long (dropped at once when this process
+# changes them). The hearing page reads them on every request: without this, a hearing with live
+# dictation used up Firestore's free daily reads.
+DOC_CACHE_SECONDS: float = 30.0
+# The Master -> Models list: read once when the backend starts (on first use), then kept until a
+# model is added, edited or deleted in Master (which drops it at once). Edits made straight in the
+# Firebase console show after a backend restart. Set a number of seconds to re-read it that often
+# instead (needed if several backend servers run, as one doesn't see another's edits).
+MODEL_LIST_CACHE_SECONDS: float = float("inf")
 LIVE_AI_TEXT_SECONDS: float = 0.7  # an AI argument's words pushed to the others this often while it writes
 SPEAKING_CHECK_SECONDS: int = 60  # how long the hearing page's "may this person speak" check is reused
 REPLY_TURN_MAX_MINUTES: int = 10  # a turn to reply that isn't used ends by itself, so others can reply
@@ -639,6 +648,13 @@ ADVOCATE_ADDRESS_MAX_CHARS: int = 500
 ADVOCATE_MOBILE_PATTERN: str = r"^(\+91[ -]?)?[6-9]\d{9}$"  # an Indian mobile number
 ADVOCATE_EMAIL_PATTERN: str = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 PIN_CODE_PATTERN: str = r"^[1-9]\d{5}$"  # Indian PIN code
+CASE_PARTY_DETAILS_MAX_COUNT: int = 50  # per side (New Writ Petition: each party's details)
+CASE_PARTY_FIELD_MAX_CHARS: int = 200
+# Court Room -> Witness: a case's witnesses (in cases/{case_id}/witnesses).
+WITNESS_SUBCOLLECTION: str = "witnesses"
+WITNESS_GENDERS: tuple[str, ...] = ("Male", "Female", "Other")
+WITNESS_AGE_MAX: int = 130
+WITNESS_HEARINGS_MAX: int = 50  # hearing dates and times per witness
 # Master -> States: offered in an advocate's State dropdown; seeded with these once.
 STATE_NAME_MAX_CHARS: int = 100
 DEFAULT_STATES: tuple[str, ...] = (
@@ -863,6 +879,41 @@ LIVE_VOICE_CHUNK_MIN_CHARS: int = 280  # text read aloud a few sentences at a ti
 LIVE_VOICE_MAX_SECONDS: int = 8 * 60  # one AI argument read aloud for at most this long
 LIVE_VOICE_SAVE_WAIT_SECONDS: float = 120.0  # the recording waits this long for its argument to be saved
 LIVE_VOICE_NAME: str | None = os.environ.get("LIVE_VOICE_NAME") or None  # None: the model's own voice
+# The Live Voice model's preset voices (Gemini Live: name -> its character), for Master ->
+# Advocates -> "AI voice": the AI advocate speaks for that advocate in it. Not chosen: LIVE_VOICE_NAME,
+# else the model's own default voice.
+LIVE_VOICE_PRESETS: dict[str, str] = {
+    "Achernar": "Soft",
+    "Achird": "Friendly",
+    "Algenib": "Gravelly",
+    "Algieba": "Smooth",
+    "Alnilam": "Firm",
+    "Aoede": "Breezy",
+    "Autonoe": "Bright",
+    "Callirrhoe": "Easy-going",
+    "Charon": "Informative",
+    "Despina": "Smooth",
+    "Enceladus": "Breathy",
+    "Erinome": "Clear",
+    "Fenrir": "Excitable",
+    "Gacrux": "Mature",
+    "Iapetus": "Clear",
+    "Kore": "Firm",
+    "Laomedeia": "Upbeat",
+    "Leda": "Youthful",
+    "Orus": "Firm",
+    "Puck": "Upbeat",
+    "Pulcherrima": "Forward",
+    "Rasalgethi": "Informative",
+    "Sadachbia": "Lively",
+    "Sadaltager": "Knowledgeable",
+    "Schedar": "Even",
+    "Sulafat": "Warm",
+    "Umbriel": "Easy-going",
+    "Vindemiatrix": "Gentle",
+    "Zephyr": "Bright",
+    "Zubenelgenubi": "Casual",
+}
 LIVE_VOICE_INSTRUCTION: str = (
     "You are the voice of {name}, {role}, in a hearing before an Indian court. Every message you "
     "receive is text that counsel is saying to the court. Read it aloud exactly as written, word "
@@ -885,3 +936,200 @@ RTC_PEER_ID_PATTERN: str = r"[a-f0-9-]{8,64}"
 ADVOCATE_PHOTO_MAX_BYTES: int = 2 * 1024 * 1024
 ADVOCATE_PHOTO_TYPES: dict[str, str] = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 ADVOCATE_PHOTO_FOLDER: str = "advocate-photos"
+# Master -> Judges -> Photo (optional, added by an admin): same types and size limit as advocates'.
+JUDGE_PHOTO_FOLDER: str = "judge-photos"
+
+
+# ── Case -> New Writ Petition ─────────────────────────────────────────────────
+# The writ petition is drafted section by section, each from its own prompt (Role, Task,
+# Inputs, Strict Rules: all editable on the page), from the input documents and the case's
+# details, then saved as one PDF in the case's Writ Petition folder.
+COLLECTION_WRIT_PETITIONS: str = "writ_petitions"
+WRIT_PETITION_FOLDER: str = "writ-petition"
+WRIT_PETITION_TEMPERATURE: float = 0.2
+WRIT_PETITION_INPUTS_MAX: int = 30  # input documents per petition
+WRIT_PETITION_INPUT_MAX_CHARS: int = 150_000  # all input documents' text together (the rest is cut)
+WRIT_PETITION_PART_MAX_CHARS: int = 8_000  # one part (Role, Task, Inputs or Strict Rules) of a prompt
+WRIT_PETITION_TITLE_MAX_CHARS: int = 120
+WRIT_PETITION_SEARCH_MAX_CHARS: int = 200
+WRIT_PETITION_EXCERPT_CHARS: int = 300
+WRIT_PETITION_SECTIONS: tuple[dict[str, str], ...] = (
+    {
+        "key": "cause_title",
+        "title": "Cause Title",
+        "role": "You are an expert Indian constitutional litigation drafter.",
+        "task": "Draft the formal Cause Title for a Writ Petition.",
+        "inputs": (
+            "• Court Name: [e.g., IN THE HIGH COURT AT CALCUTTA / IN THE SUPREME COURT OF INDIA]\n"
+            "• Jurisdiction: [e.g., CONSTITUTIONAL WRIT JURISDICTION / APPELLATE SIDE]\n"
+            "• Article Invoked: [e.g., Article 226 / Article 32 of the Constitution of India]\n"
+            "• Nature of Writ: [e.g., Writ of Mandamus / Certiorari]\n"
+            "• Petitioner Name(s): [Insert Name(s)]\n"
+            "• Respondent Name(s): [Insert Name(s) / Authority]"
+        ),
+        "rules": (
+            "• Follow the exact typographical conventions, alignment, and phrasing standard to the specified "
+            "court's registry rules.\n"
+            "• Leave placeholders like [____] for the Writ Petition Number and Year.\n"
+            "• Output ONLY the Cause Title block without conversational filler."
+        ),
+    },
+    {
+        "key": "memo_of_parties",
+        "title": "Memo of Parties",
+        "role": "You are a meticulous legal clerk specializing in Indian High Court and Supreme Court filings.",
+        "task": "Format a Memo of Parties from the raw details provided below.",
+        "inputs": (
+            "[Paste raw details of all Petitioners and Respondents: Full Name, Age, Parentage/Designation, "
+            "Complete Postal Address, Police Station, District, State, PIN Code, and Email ID]"
+        ),
+        "rules": (
+            "• Number every Petitioner (Petitioner No. 1, 2...) and Respondent (Respondent No. 1, 2...) "
+            "sequentially.\n"
+            "• Do NOT alter, abbreviate, or infer any spelling, address, or email detail.\n"
+            "• Flag any missing mandatory fields (such as missing parentage, age, PIN code, or email ID) with "
+            "[MISSING: Specify Field] in bold so I can fill them in manually.\n"
+            "• Format cleanly in a two-column or aligned block structure standard for Indian writ petitions."
+        ),
+    },
+    {
+        "key": "synopsis",
+        "title": "Synopsis",
+        "role": "You are a Senior Advocate drafting a persuasive Synopsis for a Writ Petition.",
+        "task": (
+            "Write a concise, compelling Synopsis summarizing the dispute, the illegality of the impugned "
+            "action/inaction, and why the court should exercise its writ jurisdiction."
+        ),
+        "inputs": (
+            "• Core Grievance: [1-2 sentences on what happened]\n"
+            "• Impugned Order/Action: [Date and brief summary of the order or inaction challenged]\n"
+            "• Key Fundamental/Legal Rights Violated: [e.g., Articles 14, 19(1)(g), 21, Principles of Natural "
+            "Justice]\n"
+            "• Final Relief Sought: [What you want the court to order]"
+        ),
+        "rules": (
+            "• Keep the tone formal, objective, and persuasive—not emotional.\n"
+            "• Restrict the length to 3–4 short paragraphs (under 350 words total).\n"
+            "• Focus immediately on the threshold illegality or jurisdictional error to capture the judge's "
+            "attention on the first reading."
+        ),
+    },
+    {
+        "key": "list_of_dates",
+        "title": "List of Dates",
+        "role": "You are a legal researcher organizing a factual chronology for court submission.",
+        "task": "Convert the raw notes below into a formal List of Dates and Events table.",
+        "inputs": "[Paste raw timeline notes, dates, communications, and document names]",
+        "rules": (
+            "• Present the output as a clean two-column Markdown table: Date | Event.\n"
+            "• Sort strictly in ascending chronological order.\n"
+            "• Write each entry in formal, concise third-person legal prose.\n"
+            "• Cross-reference supporting documents at the end of relevant entries in parentheses "
+            "(e.g., (Annexure P-1)).\n"
+            "• Do NOT extrapolate or assume dates. If an exact date is missing in my notes, insert "
+            "[DATE MISSING] instead of guessing."
+        ),
+    },
+    {
+        "key": "facts",
+        "title": "Facts of the Case",
+        "role": "You are an experienced Indian litigation lawyer drafting the Facts of the Case section of a Writ "
+        "Petition.",
+        "task": "Expand the verified List of Dates below into a cohesive, detailed factual narrative.",
+        "inputs": "[Paste the finalized List of Dates and any additional factual context]",
+        "rules": (
+            '• Start each paragraph with "That " and number every paragraph sequentially (1., 2., 3....).\n'
+            '• Maintain strict third-person perspective ("the Petitioner", "Respondent No. 2").\n'
+            "• Base every single sentence strictly on the provided inputs. Do not invent, embellish, or assume any "
+            "factual detail.\n"
+            '• Embed exact Annexure references (e.g., "A copy of the order dated [Date] is annexed hereto and '
+            'marked as Annexure P-2.") wherever a document is mentioned.\n'
+            "• Include standard concluding formal paragraphs regarding: (a) absence of any alternative efficacious "
+            "remedy, (b) no prior petition filed on the same cause of action, and (c) the petition being filed bona "
+            "fide and in the interest of justice."
+        ),
+    },
+    {
+        "key": "grounds",
+        "title": "Grounds",
+        "role": "You are a constitutional lawyer drafting the Grounds section of a Writ Petition.",
+        "task": (
+            "Draft self-contained, distinct legal Grounds attacking the impugned action/order, tying the "
+            "established facts directly to constitutional and administrative law principles."
+        ),
+        "inputs": (
+            "• Summary of Impugned Action/Order: [Insert summary]\n"
+            "• Specific Legal Defects: [e.g., No show-cause notice issued; order is unreasoned/non-speaking; "
+            "authority lacked statutory jurisdiction; arbitrary discrimination]\n"
+            "• Applicable Statutes/Articles: [List specific sections and constitutional articles]"
+        ),
+        "rules": (
+            '• Label each Ground sequentially using capital letters (A., B., C....) and begin each with "BECAUSE " '
+            '(or "FOR THAT ", depending on court practice).\n'
+            "• Ensure each Ground focuses on one distinct legal argument rather than blending multiple issues "
+            "together.\n"
+            "• Anchor every legal principle back to a specific fact from the case.\n"
+            "• Zero Citation Hallucination Rule: Do NOT insert case names or citations unless I have explicitly "
+            "provided them in the inputs. Rely on settled statutory and constitutional principles instead."
+        ),
+    },
+    {
+        "key": "prayer",
+        "title": "Prayer",
+        "role": "You are a seasoned Advocate-on-Record drafting the Prayer section of a Writ Petition.",
+        "task": "Draft precise, enforceable, and legally complete Main Prayers and Interim Prayers.",
+        "inputs": (
+            "• Type of Writ(s) Needed: [e.g., Writ of Certiorari to quash + Writ of Mandamus to direct]\n"
+            "• Specific Order to Quash (with Date & Memo No.): [Insert details]\n"
+            "• Specific Action to Compel/Restrain: [Insert details]\n"
+            "• Urgent Interim Relief Needed Pending Disposal: [e.g., Stay of operation of the impugned order / "
+            "Status quo]"
+        ),
+        "rules": (
+            "• Structure the prayers sequentially (a), b), c)...), starting with the primary writ relief, followed "
+            'by consequential reliefs, costs, and the standard omnibus clause ("Pass such other or further '
+            "order(s) as this Hon'ble Court may deem fit and proper...\").\n"
+            "• Separate Interim Relief clearly from Final Relief.\n"
+            "• Ensure every order referenced in the prayer matches the exact date, authority, and Annexure number "
+            "used in the Facts section."
+        ),
+    },
+    {
+        "key": "affidavit",
+        "title": "Supporting Affidavit",
+        "role": "You are a legal drafting assistant preparing procedural court documents.",
+        "task": "Draft the Supporting Affidavit and Verification Clause to accompany the Writ Petition.",
+        "inputs": (
+            "• Court Name: [Insert Court]\n"
+            "• Deponent Details: [Full Name, Age, Parentage, Address, and relationship to Petitioner, e.g., "
+            "Petitioner in person / Authorized Signatory]\n"
+            "• Paragraph Breakdown for Verification:\n"
+            "  • Paragraphs based on personal knowledge: [e.g., Paragraphs 1 to 8]\n"
+            "  • Paragraphs based on official records/information believed to be true: [e.g., Paragraphs 9 to 14]\n"
+            "  • Paragraphs containing legal submissions/Grounds: [e.g., Paragraphs 15 to 20]"
+        ),
+        "rules": (
+            "• Follow the exact oath and verification format required under the relevant High Court Rules / "
+            "Supreme Court Rules.\n"
+            "• Clearly distinguish between statements true to personal knowledge, true based on records, and legal "
+            "advice believed to be true.\n"
+            "• Include standard signature blocks for the DEPONENT, ADVOCATE, and OATH COMMISSIONER / NOTARY."
+        ),
+    },
+    {
+        "key": "index",
+        "title": "Annexures Index & Cover Sheets",
+        "role": "You are a legal registry clerk organizing a court paper-book.",
+        "task": "Generate a formal Index for the Writ Petition paper-book and standardized Annexure Cover Sheets.",
+        "inputs": "[List all documents to be attached, with their Document Title, Date, and Page Count]",
+        "rules": (
+            "• Create a master Index Table with columns: Sl. No. | Particulars of Document | Annexure No. | "
+            "Page Nos.\n"
+            "• Place standard pleadings first (Synopsis & List of Dates, Writ Petition, Affidavit), followed "
+            "sequentially by Annexure P-1, Annexure P-2, etc.\n"
+            "• Leave page numbers as [__ to __] if page counts are not provided.\n"
+            "• Below the Index, generate individual centered cover sheet templates for each Annexure formatted "
+            "as: ANNEXURE P-[X] followed by a 1-line description of the document."
+        ),
+    },
+)

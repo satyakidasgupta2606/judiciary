@@ -1,12 +1,5 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { AiAvatar } from "./AiAvatar";
 import { joinApi } from "@/features/join/api";
 import { Button } from "@/shared/components/Button";
 import { Icon } from "@/shared/components/Icon";
@@ -72,7 +65,7 @@ function VideoTile({
           </span>
         </div>
       )}
-      <div className="from-black/70 text-white absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t to-transparent px-2 pt-6 pb-1.5">
+      <div className="from-black/70 text-white absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t to-transparent px-2 pt-6 pr-40 pb-1.5">
         {isMicOn ? null : <Icon name="micOff" className="size-4 shrink-0" />}
         <span className="truncate text-label-large">
           {name}
@@ -119,38 +112,32 @@ function AiTile({
       if (url) URL.revokeObjectURL(url);
     };
   }, [token, photoId]);
-  const level = { "--level": voice.level.toFixed(2) } as CSSProperties;
   return (
     <li
-      style={level}
       aria-label={`The AI speaking for ${voice.name}`}
       className="relative aspect-video overflow-hidden rounded-medium bg-inverse-surface text-inverse-on-surface"
     >
-      <div className="flex size-full items-center justify-center">
-        <div className="relative size-[min(70%,9rem)]">
-          {/* A glow that follows the voice. */}
-          <span
-            aria-hidden="true"
-            className="absolute -inset-2 rounded-full bg-primary opacity-[calc(0.15+var(--level)*0.85)] blur-md"
-          />
-          {photo ? (
-            <img
-              src={photo}
-              alt={`${voice.name} (photo; the AI is speaking for them)`}
-              className="relative size-full scale-[calc(1+var(--level)*0.06)] rounded-full object-cover transition-transform duration-100 motion-reduce:scale-100 motion-reduce:transition-none"
-            />
-          ) : (
-            <span className="text-display-small relative flex size-full scale-[calc(1+var(--level)*0.06)] items-center justify-center rounded-full bg-primary-container text-on-primary-container transition-transform duration-100 motion-reduce:scale-100 motion-reduce:transition-none">
-              {initials(voice.name)}
-            </span>
-          )}
+      <div className="flex size-full items-end justify-center pt-6">
+        {/* An illustrated speaker, never a likeness of the advocate: their photo is a badge. */}
+        <div className="relative aspect-[144/182] h-full">
+          <AiAvatar level={voice.level} isSpeaking={!voice.failed} />
         </div>
       </div>
+      <span className="bg-black/50 text-white absolute right-2 bottom-2 flex items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1 text-label-small">
+        {photo ? (
+          <img src={photo} alt={`${voice.name} (photo)`} className="size-7 rounded-full object-cover" />
+        ) : (
+          <span className="flex size-7 items-center justify-center rounded-full bg-primary-container text-label-small text-on-primary-container">
+            {initials(voice.name)}
+          </span>
+        )}
+        for {voice.name}
+      </span>
       <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-small bg-primary px-2 py-0.5 text-label-medium font-semibold text-on-primary">
         <Icon name="smartToy" className="size-4" />
         AI speaking for {voice.name}
       </span>
-      <div className="from-black/70 text-white absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t to-transparent px-2 pt-6 pb-1.5">
+      <div className="from-black/70 text-white absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t to-transparent px-2 pt-6 pr-40 pb-1.5">
         {isSoundOn ? null : <Icon name="volumeOff" className="size-4 shrink-0" />}
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-label-large">{voice.name}</span>
@@ -217,10 +204,11 @@ function describeLiveRoom(voiceModelLabel: string | null): string {
 
 /** The AI's voice on/off, then Join audio and video (or, once on: microphone, camera, Leave).
  *  Nothing outside a `LiveRoomProvider`. */
-export function LiveControls() {
+export function LiveControls({ isVoiceOnly = false }: { isVoiceOnly?: boolean }) {
   const live = useContext(LiveRoomContext);
   if (!live) return null;
   const { room, voice } = live;
+  // The AI's box: only the AI's voice on/off (your camera and microphone belong by your own box).
   return (
     <div className="flex flex-wrap items-center gap-1">
       <IconButton
@@ -233,7 +221,7 @@ export function LiveControls() {
         aria-pressed={!voice.isOn}
         onClick={voice.toggle}
       />
-      {room.isOn ? (
+      {isVoiceOnly ? null : room.isOn ? (
         <>
           <IconButton
             icon={room.isMicOn ? "mic" : "micOff"}

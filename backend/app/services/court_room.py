@@ -60,7 +60,9 @@ from app.schemas.court_room import (
     CourtMessage,
     CourtMessageCreate,
     CourtRoomHearing,
+    CourtRoomPrevious,
     CourtRoomToday,
+    CrossExamRead,
     Floor,
     FloorCreate,
     JoinInfo,
@@ -74,17 +76,24 @@ from app.services.cases import format_case_block
 from app.services.chat import build_passages_record, build_prompt_record
 from app.services.documents import DocumentService
 from app.services.hearing_events import hearing_hub
+from app.services.judges import JudgeService
 from app.services.lawyers import LawyerService, build_lawyer_id
 from app.services.models import ModelService
 from app.services.roster import to_hearing_read
 
 logger = logging.getLogger(__name__)
 
-SIDE_TITLES: dict[str, str] = {"bench": "Bench", "petitioner": "Petitioner", "respondent": "Respondent"}
+SIDE_TITLES: dict[str, str] = {
+    "bench": "Bench",
+    "petitioner": "Petitioner",
+    "respondent": "Respondent",
+    "witness": "Witness",
+}
 SIDE_LABELS: dict[str, str] = {
     "bench": "of the bench",
     "petitioner": "advocate for the petitioner",
     "respondent": "advocate for the respondent",
+    "witness": "witness",
 }
 
 
@@ -200,6 +209,8 @@ def render_record(
         "",
     ]
     made = [argument for argument in arguments if argument.get("status", "made") == "made"]
+    cross = [argument for argument in made if argument.get("exam_id")]
+    made = [argument for argument in made if not argument.get("exam_id")]
     orders = [argument for argument in made if argument.get("author_side") == "bench"]
     pleas = [argument for argument in made if argument.get("author_side") != "bench"]
 
@@ -213,6 +224,13 @@ def render_record(
         lines += ["ARGUMENTS", ""]
         for argument in pleas:
             lines += entry(argument)
+    exams: dict[str, list[dict[str, Any]]] = {}
+    for turn in cross:  # oldest first, as the arguments are
+        exams.setdefault(str(turn["exam_id"]), []).append(turn)
+    for turns in exams.values():
+        lines += [f"CROSS-EXAMINATION OF {str(turns[0].get('witness_name') or 'THE WITNESS').upper()}", ""]
+        for turn in turns:
+            lines += entry(turn, prefix="Q. " if turn.get("kind") == "cross_question" else "A. ")
     questions = [
         item for item in bench_items or [] if item.get("kind") == "question" and item.get("status", "made") == "made"
     ]
@@ -284,6 +302,14 @@ def format_bench_transcript(
         blocks.append(f"{label}:\n{item.get('text', '')}")
     text = "\n\n".join(blocks)[-max_chars:]
     return f"\n\nQUESTIONS FROM THE BENCH AND REPLIES (oldest first):\n{text}"
+
+
+def to_cross_exam_read(exam: dict[str, Any] | None, *, is_lead: bool = False) -> CrossExamRead | None:
+    """A hearing's cross-examination for its pages; the witness's link only for the Lead Judge."""
+    if not exam:
+        return None
+    link = exam.get("witness_link_token") if is_lead else None
+    return CrossExamRead.model_validate({**exam, "witness_link_token": link})
 
 
 def to_court_argument(item: dict[str, Any]) -> CourtArgument:
@@ -456,6 +482,32 @@ class CourtRoomService:
             date=day.isoformat(), judge_names=[str(judge.get("name", "")) for judge in mine], hearings=hearings
         )
 
+    async def previous(self, email: str | None) -> CourtRoomPrevious:
+        """Earlier hearings where you are the Lead Judge and that you have not ended, latest
+        first: you can still end them, which files their arguments in Court Proceedings."""
+        mine = await self._judges_with_email(email)
+        ids = {judge["id"] for judge in mine}
+        records = await self.roster.list_before(get_court_today().isoformat()) if ids else []
+        hearings = [
+            to_hearing_read(record)
+            for record in records
+            if record.get("status", "scheduled") == "scheduled" and not record.get("ended_at") and _leads(record) & ids
+        ]
+        return CourtRoomPrevious(judge_names=[str(judge.get("name", "")) for judge in mine], hearings=hearings)
+
+    async def _lead_record(self, hearing_id: str, user: User) -> dict[str, Any]:
+        """A hearing of today or earlier where you are the Lead Judge (for ending it)."""
+        record = await self.roster.get(hearing_id)
+        ids = {judge["id"] for judge in await self._judges_with_email(user.email)}
+        if (
+            record is None
+            or record.get("status", "scheduled") != "scheduled"
+            or str(record.get("hearing_date", "")) > get_court_today().isoformat()
+            or not _leads(record) & ids
+        ):
+            raise AppError(404, "hearing_not_found", "Not one of your hearings as Lead Judge.")
+        return record
+
     async def _advocates_and_case(self, record: dict[str, Any]) -> tuple[list[str], list[str], dict[str, Any]]:
         """Each side's active advocates on the case now (or as copied, for a typed-in case), and the case."""
         case = await self.cases.get(record["case_id"]) if record.get("case_id") else None
@@ -518,6 +570,8 @@ class CourtRoomService:
             live_dictation_model_label=await self._live_model_label(),
             live_voice_model_label=await self._live_voice_label(),
             advocate_photos=await self._advocate_photos([*petitioner_advocates, *respondent_advocates]),
+            judge_photos=await self._judge_photos(record),
+            cross_exam=to_cross_exam_read(record.get("cross_exam"), is_lead=True),
             retrieval=await self._retrieval_for(record, user.id),
         )
 
@@ -540,10 +594,9 @@ class CourtRoomService:
 
     async def _open_hearing(self, token: str) -> dict[str, Any]:
         """The hearing a link belongs to; open only on its day and while still scheduled."""
-        found = await self.roster.list_where("join_token", token)
-        if not found:
+        record = await self.roster.find_by_join_token(token)
+        if record is None:
             raise AppError(404, "join_link_unknown", "This link isn't valid. Ask the court for the link.")
-        record = found[0]
         if (
             record.get("status", "scheduled") != "scheduled"
             or record.get("hearing_date") != get_court_today().isoformat()
@@ -589,6 +642,22 @@ class CourtRoomService:
                 if lawyer_id in with_photo:
                     photos[name] = lawyer_id
         return photos
+
+    async def _judge_photos(self, record: dict[str, Any]) -> dict[str, str]:
+        """Of the bench, the judges with a photo in Master -> Judges: name -> their id."""
+        with_photo = {str(judge["id"]) for judge in await self.judges.list_all() if judge.get("photo_path")}
+        return {
+            str(judge.get("name", "")): str(judge["id"])
+            for judge in record.get("judges") or []
+            if str(judge.get("id")) in with_photo
+        }
+
+    async def judge_photo(self, token: str, user: User, judge_id: str) -> tuple[bytes, str]:
+        """A judge's photo, for those on the hearing: only a judge of this bench."""
+        record, _ = await self._participant(token, user)
+        if judge_id not in (await self._judge_photos(record)).values():
+            raise AppError(404, "photo_not_found", "No photo for that judge in this hearing.")
+        return await JudgeService(self.judges).photo(self.services.blob_store, judge_id)
 
     async def advocate_photo(self, token: str, user: User, lawyer_id: str) -> tuple[bytes, str]:
         """An advocate's photo, for those on the hearing: only an advocate of this hearing."""
@@ -642,6 +711,8 @@ class CourtRoomService:
             live_dictation_model_label=await self._live_model_label(),
             live_voice_model_label=await self._live_voice_label(),
             advocate_photos=await self._advocate_photos([*petitioner_advocates, *respondent_advocates]),
+            judge_photos=await self._judge_photos(record),
+            cross_exam=to_cross_exam_read(record.get("cross_exam"), is_lead=user_id == record.get("lead_user_id")),
             retrieval=await self._retrieval_for(record, user_id),
         )
 
@@ -955,8 +1026,19 @@ class CourtRoomService:
             name=me.name,
             side=me.side,
             role=role,
+            voice_name=await self._advocate_voice(me.name),
             on_audio=on_audio,
         )
+
+    async def _advocate_voice(self, name: str) -> str | None:
+        """The preset voice chosen for this advocate in Master -> Advocates (None: the default)."""
+        with contextlib.suppress(AppError):  # a name with no letters has no id
+            lawyer_id = build_lawyer_id(name)
+            for lawyer in await self.lawyers.list_all():
+                if str(lawyer["id"]) == lawyer_id:
+                    voice = str(lawyer.get("voice") or "")
+                    return voice if voice in config.LIVE_VOICE_PRESETS else None
+        return None
 
     async def _argue(
         self,
@@ -1173,9 +1255,9 @@ class CourtRoomService:
     async def end_hearing(self, hearing_id: str, user: User) -> CourtArguments:
         """The Lead Judge ends the hearing: every argument, in time order, is merged into one
         record in the case's Court Proceedings folder (indexed for search; charged to the Lead
-        Judge), and the Arguments box closes."""
-        await self.hearing(hearing_id, user)  # today's hearing, and you are its Lead Judge
-        record = await self.roster.get(hearing_id) or {}
+        Judge), and the Arguments box closes. Today's hearing, or an earlier one not ended
+        (Court Room -> Previous Hearing)."""
+        record = await self._lead_record(hearing_id, user)
         if record.get("ended_at"):
             raise AppError(409, "hearing_ended", "This hearing has already been ended.")
         case = await self._case_for(record)
@@ -1208,7 +1290,9 @@ class CourtRoomService:
                 },
             )
             record_filename = document.filename
-        ended = {"ended_at": get_utc_now(), "ended_by": user.id, "record_filename": record_filename}
+        ended: dict[str, Any] = {"ended_at": get_utc_now(), "ended_by": user.id, "record_filename": record_filename}
+        if record.get("cross_exam") and not record["cross_exam"].get("ended_at"):
+            ended["cross_exam"] = {**record["cross_exam"], "ended_at": ended["ended_at"]}
         await self.roster.save(hearing_id, ended)
         hearing_hub.publish(
             hearing_id, {"type": "ended", "ended_at": ended["ended_at"], "record_filename": record_filename}

@@ -20,6 +20,9 @@ from app.api.v1.routes import (
     states,
     turns,
     users,
+    witness_link,
+    witnesses,
+    writ_petitions,
 )
 
 api_router = APIRouter()
@@ -37,9 +40,12 @@ for module in (
     join,
     payments,
     cases,
+    witnesses,
+    witness_link,
     documents,
     turns,
     analyses,
+    writ_petitions,
     jobs,
 ):
     api_router.include_router(module.router)

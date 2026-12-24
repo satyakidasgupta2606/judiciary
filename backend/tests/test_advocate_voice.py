@@ -63,6 +63,21 @@ async def test_the_ai_argument_is_read_aloud_to_everyone_charged_and_kept(
     model_id = (await client.get("/api/v1/meta")).json()["default_model_id"]
     services.model_factory.reply = "My Lords, the petitioner relies on Section 21 [1]."
     await client.get(f"/api/v1/court-room/hearings/{hearing_id}")  # the Lead Judge is in court
+    # Master -> Advocates: Mr. A's AI voice is Charon (a Gemini Live preset); others are refused.
+    lawyers = {item["name"]: item for item in (await client.get("/api/v1/lawyers")).json()}
+    fields = ("name", "aor_code", "mobile", "email", "address", "state", "pin")
+    mr_a = {**{key: lawyers.get("Mr. A", {}).get(key, "") for key in fields}, "name": "Mr. A", "voice": "Charon"}
+    saved = (
+        await client.put(f"/api/v1/lawyers/{lawyers['Mr. A']['id']}", json=mr_a)
+        if "Mr. A" in lawyers
+        else await client.post("/api/v1/lawyers", json=mr_a)
+    )
+    assert saved.status_code in (200, 201), saved.text
+    assert saved.json()["voice"] == "Charon"
+    wrong = await client.put(f"/api/v1/lawyers/{saved.json()['id']}", json={**mr_a, "voice": "Robot"})
+    assert wrong.status_code == 422
+    presets = {item["name"]: item["character"] for item in (await client.get("/api/v1/meta")).json()["live_voices"]}
+    assert presets["Charon"] == "Informative" and len(presets) == 30
 
     async def never_gone() -> bool:
         return False
@@ -89,6 +104,7 @@ async def test_the_ai_argument_is_read_aloud_to_everyone_charged_and_kept(
         # Read word for word, without the citation numbers, as counsel for their side.
         call = services.speech.voice_calls[-1]
         assert call["model"] == "gemini-live-1"
+        assert call["voice"] == "Charon"  # the preset chosen for Mr. A
         assert "Mr. A, counsel for the petitioner" in call["instruction"]
         assert call["texts"] == ["My Lords, the petitioner relies on Section 21."]
 

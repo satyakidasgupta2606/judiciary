@@ -14,7 +14,7 @@ import {
 import { readSseJson } from "@/shared/lib/sse";
 import { courtRoomKeys } from "./hooks";
 import { emitLiveEvent, PAGE_PEER_ID, type LiveEvent } from "./liveBus";
-import type { Attendee, CourtRoomHearing, Floor } from "./types";
+import type { Attendee, CourtRoomHearing, CrossExam, Floor } from "./types";
 
 /** What the server pushes (app/services/hearing_events.py; not in the OpenAPI schema). */
 export type HearingEvent =
@@ -24,6 +24,7 @@ export type HearingEvent =
   | { type: "attendance"; attendance: Attendee[] }
   | { type: "ended"; ended_at: string; record_filename: string | null }
   | { type: "floor"; floor: Floor | null }
+  | { type: "cross_exam"; cross_exam: CrossExam | null }
   | { type: "bench"; item: BenchItem }
   | {
       type: "speaking";
@@ -143,6 +144,26 @@ export function useHearingEvents(
             queryClient.setQueryData<CourtRoomHearing>(courtRoomKeys.hearing(hearingId), (hearing) =>
               hearing ? { ...hearing, ended_at: event.ended_at } : hearing,
             );
+          break;
+        case "cross_exam":
+          queryClient.setQueryData<JoinInfo>(joinKeys.info(token), (info) =>
+            info ? { ...info, cross_exam: event.cross_exam } : info,
+          );
+          if (hearingId)
+            queryClient.setQueryData<CourtRoomHearing>(courtRoomKeys.hearing(hearingId), (hearing) => {
+              if (!hearing) return hearing;
+              // The push leaves out the witness's link; the Lead Judge keeps theirs.
+              const link =
+                hearing.cross_exam && hearing.cross_exam.id === event.cross_exam?.id
+                  ? hearing.cross_exam.witness_link_token
+                  : null;
+              return {
+                ...hearing,
+                cross_exam: event.cross_exam
+                  ? { ...event.cross_exam, witness_link_token: link ?? null }
+                  : null,
+              };
+            });
           break;
         case "floor":
           queryClient.setQueryData<JoinInfo>(joinKeys.info(token), (info) =>

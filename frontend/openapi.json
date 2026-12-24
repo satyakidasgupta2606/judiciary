@@ -616,6 +616,40 @@
         "title": "Body_add_argument_api_v1_join__token__arguments_post",
         "type": "object"
       },
+      "Body_ask_witness_api_v1_join__token__cross_exam_questions_post": {
+        "properties": {
+          "audio": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The recording made while dictating",
+            "title": "Audio"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "Body_ask_witness_api_v1_join__token__cross_exam_questions_post",
+        "type": "object"
+      },
       "Body_create_transcription_api_v1_cases__case_id__transcriptions_post": {
         "properties": {
           "audio": {
@@ -634,6 +668,21 @@
           "audio"
         ],
         "title": "Body_create_transcription_api_v1_cases__case_id__transcriptions_post",
+        "type": "object"
+      },
+      "Body_set_judge_photo_api_v1_judges__judge_id__photo_put": {
+        "properties": {
+          "photo": {
+            "contentMediaType": "application/octet-stream",
+            "description": "JPEG, PNG or WebP, at most 2 MB",
+            "title": "Photo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo"
+        ],
+        "title": "Body_set_judge_photo_api_v1_judges__judge_id__photo_put",
         "type": "object"
       },
       "Body_set_lawyer_photo_api_v1_lawyers__lawyer_id__photo_put": {
@@ -784,6 +833,15 @@
             "title": "Key Issues",
             "type": "array"
           },
+          "petitioner_details": {
+            "description": "Each petitioner's details",
+            "items": {
+              "$ref": "#/components/schemas/CaseParty"
+            },
+            "maxItems": 50,
+            "title": "Petitioner Details",
+            "type": "array"
+          },
           "petitioner_lawyers": {
             "items": {
               "$ref": "#/components/schemas/CaseLawyer"
@@ -797,6 +855,15 @@
             "maxLength": 5000,
             "title": "Petitioners",
             "type": "string"
+          },
+          "respondent_details": {
+            "description": "Each respondent's details",
+            "items": {
+              "$ref": "#/components/schemas/CaseParty"
+            },
+            "maxItems": 50,
+            "title": "Respondent Details",
+            "type": "array"
           },
           "respondent_lawyers": {
             "items": {
@@ -848,6 +915,86 @@
         "title": "CaseLawyer",
         "type": "object"
       },
+      "CaseParty": {
+        "description": "One petitioner or respondent's details (New Writ Petition: for the Memo of Parties).\nOnly the name is required; a respondent is often an authority with a designation.",
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Address",
+            "type": "string"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "maximum": 130.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In years; from DoB if given",
+            "title": "Age"
+          },
+          "date_of_birth": {
+            "default": "",
+            "description": "YYYY-MM-DD",
+            "title": "Date Of Birth",
+            "type": "string"
+          },
+          "district": {
+            "default": "",
+            "maxLength": 200,
+            "title": "District",
+            "type": "string"
+          },
+          "email": {
+            "default": "",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "parentage": {
+            "default": "",
+            "description": "Parentage or designation",
+            "maxLength": 200,
+            "title": "Parentage",
+            "type": "string"
+          },
+          "pin": {
+            "default": "",
+            "description": "6-digit PIN code",
+            "title": "Pin",
+            "type": "string"
+          },
+          "police_station": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Police Station",
+            "type": "string"
+          },
+          "state": {
+            "default": "",
+            "description": "From Master -> States",
+            "maxLength": 100,
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CaseParty",
+        "type": "object"
+      },
       "CaseRead": {
         "description": "Lawyers come back as rows, cases saved before rows included (see to_case_lawyers).",
         "properties": {
@@ -881,6 +1028,13 @@
             "title": "Key Issues",
             "type": "array"
           },
+          "petitioner_details": {
+            "items": {
+              "$ref": "#/components/schemas/CaseParty"
+            },
+            "title": "Petitioner Details",
+            "type": "array"
+          },
           "petitioner_lawyers": {
             "items": {
               "$ref": "#/components/schemas/CaseLawyer"
@@ -901,6 +1055,13 @@
             "default": "",
             "title": "Petitioners",
             "type": "string"
+          },
+          "respondent_details": {
+            "items": {
+              "$ref": "#/components/schemas/CaseParty"
+            },
+            "title": "Respondent Details",
+            "type": "array"
           },
           "respondent_lawyers": {
             "items": {
@@ -949,6 +1110,8 @@
           "petitioner_lawyers",
           "respondents",
           "respondent_lawyers",
+          "petitioner_details",
+          "respondent_details",
           "key_issues",
           "case_description",
           "updated_at",
@@ -990,6 +1153,15 @@
             "title": "Key Issues",
             "type": "array"
           },
+          "petitioner_details": {
+            "description": "Each petitioner's details",
+            "items": {
+              "$ref": "#/components/schemas/CaseParty"
+            },
+            "maxItems": 50,
+            "title": "Petitioner Details",
+            "type": "array"
+          },
           "petitioner_lawyers": {
             "items": {
               "$ref": "#/components/schemas/CaseLawyer"
@@ -1003,6 +1175,15 @@
             "maxLength": 5000,
             "title": "Petitioners",
             "type": "string"
+          },
+          "respondent_details": {
+            "description": "Each respondent's details",
+            "items": {
+              "$ref": "#/components/schemas/CaseParty"
+            },
+            "maxItems": 50,
+            "title": "Respondent Details",
+            "type": "array"
           },
           "respondent_lawyers": {
             "items": {
@@ -1427,7 +1608,8 @@
             "enum": [
               "bench",
               "petitioner",
-              "respondent"
+              "respondent",
+              "witness"
             ],
             "title": "Author Side",
             "type": "string"
@@ -1446,6 +1628,18 @@
               }
             ],
             "title": "Error"
+          },
+          "exam_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cross-examination a question or answer is in",
+            "title": "Exam Id"
           },
           "has_audio": {
             "default": false,
@@ -1468,6 +1662,17 @@
             "description": "Made by the AI on this person's behalf (the AI button)",
             "title": "Is Ai",
             "type": "boolean"
+          },
+          "kind": {
+            "default": "argument",
+            "description": "argument (or order part); cross_question / cross_answer: a cross-examination's turns",
+            "enum": [
+              "argument",
+              "cross_question",
+              "cross_answer"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "model_label": {
             "anyOf": [
@@ -1504,6 +1709,18 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "witness_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The witness cross-examined (cross-examination turns)",
+            "title": "Witness Name"
           }
         },
         "required": [
@@ -1512,6 +1729,9 @@
           "author_side",
           "text",
           "created_at",
+          "kind",
+          "exam_id",
+          "witness_name",
           "has_audio",
           "is_ai",
           "status",
@@ -1725,6 +1945,17 @@
             "title": "Case Name",
             "type": "string"
           },
+          "cross_exam": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrossExamRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The running (or latest) cross-examination of a witness, if any"
+          },
           "ended_at": {
             "anyOf": [
               {
@@ -1754,6 +1985,14 @@
             "description": "For the join link: /join/<token>",
             "title": "Join Token",
             "type": "string"
+          },
+          "judge_photos": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Judges of the bench with a photo (Master -> Judges): name -> id for GET /join/{token}/judge-photos/{id}",
+            "title": "Judge Photos",
+            "type": "object"
           },
           "key_issues": {
             "items": {
@@ -1854,9 +2093,37 @@
           "live_dictation_model_label",
           "live_voice_model_label",
           "advocate_photos",
+          "judge_photos",
+          "cross_exam",
           "retrieval"
         ],
         "title": "CourtRoomHearing",
+        "type": "object"
+      },
+      "CourtRoomPrevious": {
+        "properties": {
+          "hearings": {
+            "description": "Earlier hearings where you are the Lead Judge that you have not ended, latest first",
+            "items": {
+              "$ref": "#/components/schemas/HearingRead"
+            },
+            "title": "Hearings",
+            "type": "array"
+          },
+          "judge_names": {
+            "description": "The Master -> Judges entries with your email; empty if none",
+            "items": {
+              "type": "string"
+            },
+            "title": "Judge Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "judge_names",
+          "hearings"
+        ],
+        "title": "CourtRoomPrevious",
         "type": "object"
       },
       "CourtRoomToday": {
@@ -1912,6 +2179,99 @@
           "filename"
         ],
         "title": "CourtSource",
+        "type": "object"
+      },
+      "CrossExamRead": {
+        "description": "The hearing's cross-examination: running (no ended_at) or the latest one.",
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "examiner_name": {
+            "title": "Examiner Name",
+            "type": "string"
+          },
+          "examiner_side": {
+            "enum": [
+              "bench",
+              "petitioner",
+              "respondent"
+            ],
+            "title": "Examiner Side",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "witness_id": {
+            "title": "Witness Id",
+            "type": "string"
+          },
+          "witness_link_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the Lead Judge only: the witness's link is /witness/{this}",
+            "title": "Witness Link Token"
+          },
+          "witness_name": {
+            "title": "Witness Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "witness_id",
+          "witness_name",
+          "examiner_name",
+          "examiner_side",
+          "started_at",
+          "ended_at",
+          "witness_link_token"
+        ],
+        "title": "CrossExamRead",
+        "type": "object"
+      },
+      "CrossExamStart": {
+        "properties": {
+          "examiner_name": {
+            "description": "The advocate who cross-examines",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Examiner Name",
+            "type": "string"
+          },
+          "witness_id": {
+            "description": "From the case's witnesses (Court Room -> Witness)",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Witness Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "witness_id",
+          "examiner_name"
+        ],
+        "title": "CrossExamStart",
         "type": "object"
       },
       "DocumentEmbeddingRead": {
@@ -3050,6 +3410,12 @@
       },
       "HumanPointsRead": {
         "properties": {
+          "has_review_prompt": {
+            "default": false,
+            "description": "The AI's last review kept its prompt and passages (Prompt and Passages)",
+            "title": "Has Review Prompt",
+            "type": "boolean"
+          },
           "model_label": {
             "anyOf": [
               {
@@ -3108,7 +3474,8 @@
           "updated_at",
           "reviewed_at",
           "previous_text",
-          "model_label"
+          "model_label",
+          "has_review_prompt"
         ],
         "title": "HumanPointsRead",
         "type": "object"
@@ -3261,7 +3628,8 @@
               "embed_pending",
               "reembed_all",
               "analyze_judgement",
-              "clean_document"
+              "clean_document",
+              "draft_writ_petition"
             ],
             "title": "Type",
             "type": "string"
@@ -3346,6 +3714,17 @@
             "title": "Court No",
             "type": "string"
           },
+          "cross_exam": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrossExamRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The running (or latest) cross-examination of a witness, if any"
+          },
           "ended_at": {
             "anyOf": [
               {
@@ -3379,6 +3758,14 @@
             },
             "title": "Joined",
             "type": "array"
+          },
+          "judge_photos": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Judges of the bench with a photo (Master -> Judges): name -> id for GET /join/{token}/judge-photos/{id}",
+            "title": "Judge Photos",
+            "type": "object"
           },
           "key_issues": {
             "items": {
@@ -3477,6 +3864,8 @@
           "live_dictation_model_label",
           "live_voice_model_label",
           "advocate_photos",
+          "judge_photos",
+          "cross_exam",
           "retrieval"
         ],
         "title": "JoinInfo",
@@ -3622,6 +4011,11 @@
             "title": "Email",
             "type": "string"
           },
+          "has_photo": {
+            "default": false,
+            "title": "Has Photo",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -3657,6 +4051,7 @@
           "about",
           "is_chief_justice",
           "email",
+          "has_photo",
           "created_at",
           "updated_at"
         ],
@@ -3802,6 +4197,12 @@
             "maxLength": 100,
             "title": "State",
             "type": "string"
+          },
+          "voice": {
+            "default": "",
+            "description": "The Live Voice preset the AI advocate speaks in for them (Master -> Advocates); empty: default",
+            "title": "Voice",
+            "type": "string"
           }
         },
         "required": [
@@ -3876,6 +4277,11 @@
               }
             ],
             "title": "Updated At"
+          },
+          "voice": {
+            "default": "",
+            "title": "Voice",
+            "type": "string"
           }
         },
         "required": [
@@ -3887,6 +4293,7 @@
           "address",
           "state",
           "pin",
+          "voice",
           "has_photo",
           "created_at",
           "updated_at"
@@ -3939,6 +4346,12 @@
             "description": "From Master -> States",
             "maxLength": 100,
             "title": "State",
+            "type": "string"
+          },
+          "voice": {
+            "default": "",
+            "description": "The Live Voice preset the AI advocate speaks in for them (Master -> Advocates); empty: default",
+            "title": "Voice",
             "type": "string"
           }
         },
@@ -4064,6 +4477,15 @@
             "title": "Judgement Category",
             "type": "string"
           },
+          "live_voices": {
+            "default": [],
+            "description": "Master -> Advocates -> AI voice: the Live Voice model's preset voices",
+            "items": {
+              "$ref": "#/components/schemas/VoicePresetRead"
+            },
+            "title": "Live Voices",
+            "type": "array"
+          },
           "max_output_tokens": {
             "$ref": "#/components/schemas/RangeRead"
           },
@@ -4135,6 +4557,7 @@
           "causelist_types",
           "hearing_duration_minutes",
           "audio_max_bytes",
+          "live_voices",
           "transcribe_model_label"
         ],
         "title": "MetaRead",
@@ -6966,6 +7389,582 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VoicePresetRead": {
+        "properties": {
+          "character": {
+            "description": "e.g. Informative",
+            "title": "Character",
+            "type": "string"
+          },
+          "name": {
+            "description": "e.g. Charon",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "character"
+        ],
+        "title": "VoicePresetRead",
+        "type": "object"
+      },
+      "WitnessAnswerCreate": {
+        "properties": {
+          "id": {
+            "description": "Made by the witness's browser; sending again with it changes nothing",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "WitnessAnswerCreate",
+        "type": "object"
+      },
+      "WitnessCreate": {
+        "description": "Only the name is required; the other fields are checked when filled in.",
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Address",
+            "type": "string"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "maximum": 130.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In years",
+            "title": "Age"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "gender": {
+            "default": "",
+            "description": "Male, Female or Other",
+            "title": "Gender",
+            "type": "string"
+          },
+          "hearings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WitnessHearing"
+            },
+            "maxItems": 50,
+            "title": "Hearings",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pin": {
+            "default": "",
+            "description": "6-digit PIN code",
+            "title": "Pin",
+            "type": "string"
+          },
+          "state": {
+            "default": "",
+            "description": "From Master -> States",
+            "maxLength": 100,
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "WitnessCreate",
+        "type": "object"
+      },
+      "WitnessHearing": {
+        "description": "One date and time the witness is to appear.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "time": {
+            "description": "HH:MM, 24-hour",
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "time"
+        ],
+        "title": "WitnessHearing",
+        "type": "object"
+      },
+      "WitnessRead": {
+        "properties": {
+          "address": {
+            "default": "",
+            "title": "Address",
+            "type": "string"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
+          "hearings": {
+            "items": {
+              "$ref": "#/components/schemas/WitnessHearing"
+            },
+            "title": "Hearings",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pin": {
+            "default": "",
+            "title": "Pin",
+            "type": "string"
+          },
+          "state": {
+            "default": "",
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "gender",
+          "date_of_birth",
+          "age",
+          "address",
+          "state",
+          "pin",
+          "hearings",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "WitnessRead",
+        "type": "object"
+      },
+      "WitnessView": {
+        "description": "What the witness's page shows (opened from the link, no sign-in).",
+        "properties": {
+          "case_no": {
+            "title": "Case No",
+            "type": "string"
+          },
+          "court": {
+            "default": "",
+            "title": "Court",
+            "type": "string"
+          },
+          "court_no": {
+            "default": "",
+            "title": "Court No",
+            "type": "string"
+          },
+          "examiner_name": {
+            "title": "Examiner Name",
+            "type": "string"
+          },
+          "examiner_side": {
+            "enum": [
+              "bench",
+              "petitioner",
+              "respondent"
+            ],
+            "title": "Examiner Side",
+            "type": "string"
+          },
+          "is_running": {
+            "description": "False once the Lead Judge ends the cross-examination or the hearing",
+            "title": "Is Running",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The questions and answers so far, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/CourtArgument"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "witness_name": {
+            "title": "Witness Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_no",
+          "court",
+          "court_no",
+          "witness_name",
+          "examiner_name",
+          "examiner_side",
+          "is_running",
+          "items"
+        ],
+        "title": "WitnessView",
+        "type": "object"
+      },
+      "WritInput": {
+        "properties": {
+          "category": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "filename"
+        ],
+        "title": "WritInput",
+        "type": "object"
+      },
+      "WritPetitionCreate": {
+        "properties": {
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/WritInput"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Inputs",
+            "type": "array"
+          },
+          "is_scanning": {
+            "default": true,
+            "description": "Clean input PDFs not cleaned yet before drafting",
+            "title": "Is Scanning",
+            "type": "boolean"
+          },
+          "model_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "read_model_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Scan first: input PDFs not cleaned yet are cleaned with this Read Pages model; empty: their text is used as it is",
+            "title": "Read Model Id"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/WritSection"
+            },
+            "maxItems": 14,
+            "minItems": 1,
+            "title": "Sections",
+            "type": "array"
+          },
+          "thinking_level": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Level"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "inputs",
+          "sections"
+        ],
+        "title": "WritPetitionCreate",
+        "type": "object"
+      },
+      "WritPetitionPart": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "text"
+        ],
+        "title": "WritPetitionPart",
+        "type": "object"
+      },
+      "WritPetitionRead": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "filename": {
+            "description": "In the case's Writ Petition folder",
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Input Files",
+            "type": "array"
+          },
+          "is_cut_off": {
+            "default": false,
+            "title": "Is Cut Off",
+            "type": "boolean"
+          },
+          "model_label": {
+            "title": "Model Label",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/WritPetitionPart"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "filename",
+          "created_at",
+          "model_label",
+          "input_files",
+          "sections",
+          "is_cut_off",
+          "warnings"
+        ],
+        "title": "WritPetitionRead",
+        "type": "object"
+      },
+      "WritPetitionSummary": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "excerpt": {
+            "default": "",
+            "description": "Where the search words were found (or the opening)",
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Input Files",
+            "type": "array"
+          },
+          "model_label": {
+            "title": "Model Label",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "filename",
+          "created_at",
+          "model_label",
+          "input_files",
+          "excerpt"
+        ],
+        "title": "WritPetitionSummary",
+        "type": "object"
+      },
+      "WritSection": {
+        "description": "One section's prompt: every part can be changed on the page.",
+        "properties": {
+          "inputs": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Inputs",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Key",
+            "type": "string"
+          },
+          "role": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Role",
+            "type": "string"
+          },
+          "rules": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Rules",
+            "type": "string"
+          },
+          "task": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Task",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "task"
+        ],
+        "title": "WritSection",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -9324,6 +10323,477 @@
         ]
       }
     },
+    "/api/v1/cases/{case_id}/witnesses": {
+      "get": {
+        "operationId": "list_witnesses_api_v1_cases__case_id__witnesses_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WitnessRead"
+                  },
+                  "title": "Response List Witnesses Api V1 Cases  Case Id  Witnesses Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The case's witnesses (Court Room -> Witness)",
+        "tags": [
+          "witnesses"
+        ]
+      },
+      "post": {
+        "operationId": "add_witness_api_v1_cases__case_id__witnesses_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WitnessCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WitnessRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add a witness",
+        "tags": [
+          "witnesses"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/witnesses/{witness_id}": {
+      "delete": {
+        "operationId": "delete_witness_api_v1_cases__case_id__witnesses__witness_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "witness_id",
+            "required": true,
+            "schema": {
+              "title": "Witness Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove a witness",
+        "tags": [
+          "witnesses"
+        ]
+      },
+      "put": {
+        "operationId": "update_witness_api_v1_cases__case_id__witnesses__witness_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "witness_id",
+            "required": true,
+            "schema": {
+              "title": "Witness Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WitnessCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WitnessRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit a witness",
+        "tags": [
+          "witnesses"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/writ-petitions": {
+      "get": {
+        "operationId": "search_writ_petitions_api_v1_cases__case_id__writ_petitions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WritPetitionSummary"
+                  },
+                  "title": "Response Search Writ Petitions Api V1 Cases  Case Id  Writ Petitions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "This case's writ petitions, newest first; q: words that must all appear",
+        "tags": [
+          "writ-petitions"
+        ]
+      },
+      "post": {
+        "operationId": "create_writ_petition_api_v1_cases__case_id__writ_petitions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9._:-]{8,100}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WritPetitionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Petition: scan the inputs, draft each section, save the PDF (poll the job)",
+        "tags": [
+          "writ-petitions"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/writ-petitions/{petition_id}": {
+      "delete": {
+        "operationId": "delete_writ_petition_api_v1_cases__case_id__writ_petitions__petition_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "petition_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Petition Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete a petition and its PDF",
+        "tags": [
+          "writ-petitions"
+        ]
+      },
+      "get": {
+        "operationId": "get_writ_petition_api_v1_cases__case_id__writ_petitions__petition_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "petition_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Petition Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritPetitionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "One petition",
+        "tags": [
+          "writ-petitions"
+        ]
+      }
+    },
     "/api/v1/charges": {
       "get": {
         "operationId": "get_charges_api_v1_charges_get",
@@ -9436,6 +10906,118 @@
           }
         ],
         "summary": "One of today's hearings, for its Lead Judge, with the link to join",
+        "tags": [
+          "court-room"
+        ]
+      }
+    },
+    "/api/v1/court-room/hearings/{hearing_id}/cross-exam": {
+      "post": {
+        "operationId": "start_cross_exam_api_v1_court_room_hearings__hearing_id__cross_exam_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hearing_id",
+            "required": true,
+            "schema": {
+              "title": "Hearing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrossExamStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrossExamRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cross Exam: start cross-examining a witness by one advocate (gives the witness's link)",
+        "tags": [
+          "court-room"
+        ]
+      }
+    },
+    "/api/v1/court-room/hearings/{hearing_id}/cross-exam/end": {
+      "post": {
+        "operationId": "end_cross_exam_api_v1_court_room_hearings__hearing_id__cross_exam_end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hearing_id",
+            "required": true,
+            "schema": {
+              "title": "Hearing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CrossExamRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response End Cross Exam Api V1 Court Room Hearings  Hearing Id  Cross Exam End Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cross Exam: end the running cross-examination (the witness's link stops taking answers)",
         "tags": [
           "court-room"
         ]
@@ -9605,6 +11187,32 @@
           }
         ],
         "summary": "The Lead Judge's own retrieval settings: the AI answers the Lead Judge's questions with them",
+        "tags": [
+          "court-room"
+        ]
+      }
+    },
+    "/api/v1/court-room/previous": {
+      "get": {
+        "operationId": "get_previous_api_v1_court_room_previous_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourtRoomPrevious"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Earlier hearings where you are the Lead Judge that you have not ended",
         "tags": [
           "court-room"
         ]
@@ -10917,6 +12525,126 @@
         ]
       }
     },
+    "/api/v1/join/{token}/cross-exam/questions": {
+      "post": {
+        "operationId": "ask_witness_api_v1_join__token__cross_exam_questions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ask_witness_api_v1_join__token__cross_exam_questions_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourtArguments"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cross Exam: the cross-examining advocate's own question (typed, or dictated with its recording)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/cross-exam/questions/ai": {
+      "post": {
+        "operationId": "ask_witness_with_ai_api_v1_join__token__cross_exam_questions_ai_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourtAiArgumentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourtArguments"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cross Exam: the AI puts the cross-examining advocate's next question (read aloud)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
     "/api/v1/join/{token}/documents": {
       "get": {
         "operationId": "list_documents_api_v1_join__token__documents_get",
@@ -11326,6 +13054,161 @@
           }
         ],
         "summary": "The AI reviews your latest argument and adds to your points",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/human-points/review/passages": {
+      "get": {
+        "operationId": "get_human_points_review_passages_api_v1_join__token__human_points_review_passages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnPassagesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The passages the AI's last review of your points searched out (yours alone)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/human-points/review/prompt": {
+      "get": {
+        "operationId": "get_human_points_review_prompt_api_v1_join__token__human_points_review_prompt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnPromptRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The prompt of the AI's last review of your points (yours alone)",
+        "tags": [
+          "join"
+        ]
+      }
+    },
+    "/api/v1/join/{token}/judge-photos/{judge_id}": {
+      "get": {
+        "operationId": "get_judge_photo_api_v1_join__token__judge_photos__judge_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "judge_id",
+            "required": true,
+            "schema": {
+              "title": "Judge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "A judge's photo (Master -> Judges), shown beside their name in the hearing",
         "tags": [
           "join"
         ]
@@ -12112,6 +13995,149 @@
           }
         ],
         "summary": "Edit a judge (admins)",
+        "tags": [
+          "judges"
+        ]
+      }
+    },
+    "/api/v1/judges/{judge_id}/photo": {
+      "delete": {
+        "operationId": "delete_judge_photo_api_v1_judges__judge_id__photo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "judge_id",
+            "required": true,
+            "schema": {
+              "title": "Judge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove a judge's photo (admins)",
+        "tags": [
+          "judges"
+        ]
+      },
+      "get": {
+        "operationId": "get_judge_photo_api_v1_judges__judge_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "judge_id",
+            "required": true,
+            "schema": {
+              "title": "Judge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "A judge's photo (Master -> Judges)",
+        "tags": [
+          "judges"
+        ]
+      },
+      "put": {
+        "operationId": "set_judge_photo_api_v1_judges__judge_id__photo_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "judge_id",
+            "required": true,
+            "schema": {
+              "title": "Judge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_set_judge_photo_api_v1_judges__judge_id__photo_put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set a judge's photo (admins)",
         "tags": [
           "judges"
         ]
@@ -13606,6 +15632,177 @@
         "summary": "Remove a state (admins); advocates that name it keep it",
         "tags": [
           "states"
+        ]
+      }
+    },
+    "/api/v1/witness/{token}": {
+      "get": {
+        "operationId": "get_witness_view_api_v1_witness__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 130,
+              "minLength": 32,
+              "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WitnessView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The cross-examination, for the witness",
+        "tags": [
+          "witness"
+        ]
+      }
+    },
+    "/api/v1/witness/{token}/answers": {
+      "post": {
+        "operationId": "answer_api_v1_witness__token__answers_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 130,
+              "minLength": 32,
+              "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WitnessAnswerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WitnessView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The witness's answer, in their own words",
+        "tags": [
+          "witness"
+        ]
+      }
+    },
+    "/api/v1/witness/{token}/events": {
+      "get": {
+        "operationId": "witness_events_api_v1_witness__token__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 130,
+              "minLength": 32,
+              "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Push: questions, answers and the AI's live words as they happen",
+        "tags": [
+          "witness"
+        ]
+      }
+    },
+    "/api/v1/writ-petition-prompts": {
+      "get": {
+        "operationId": "get_writ_petition_prompts_api_v1_writ_petition_prompts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WritSection"
+                  },
+                  "title": "Response Get Writ Petition Prompts Api V1 Writ Petition Prompts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The default prompt of each section (Role, Task, Inputs, Strict Rules), in order",
+        "tags": [
+          "writ-petitions"
         ]
       }
     }

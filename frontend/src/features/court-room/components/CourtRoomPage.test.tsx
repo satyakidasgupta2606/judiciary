@@ -40,6 +40,7 @@ const HEARING: Hearing = {
 const DETAIL: CourtRoomHearing = {
   hearing: HEARING,
   case_name: "Association for Democratic Reforms v. Election Commission of India",
+  cross_exam: null,
   petitioners: "Association for Democratic Reforms",
   respondents: "Election Commission of India",
   key_issues: ["Validity of the special intensive revision", "Documents accepted as proof"],
@@ -54,6 +55,7 @@ const DETAIL: CourtRoomHearing = {
   live_dictation_model_label: null,
   live_voice_model_label: null,
   advocate_photos: {},
+  judge_photos: {},
   retrieval: {
     material_mode: "auto",
     chunk_count: 8,
@@ -130,18 +132,32 @@ describe("CourtRoomPage", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: /WP\(C\) 640\/2025/ }));
     const dialog = await screen.findByRole("dialog", { name: "WP(C) 640/2025" });
-    const order = await within(dialog).findByRole("region", { name: "Order" });
     const isBefore = (first: Node, second: Node) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    // A bar at the top, like the hearing page: Hearing, the Lead Judge's name (then email, Sign out).
+    const top = (await within(dialog).findByText("Surya Kant", { selector: "span.text-primary" })).closest(
+      "p",
+    );
+    expect(top).toHaveTextContent(/^Hearing\s*Surya Kant$/);
+    expect(isBefore(top as Node, within(dialog).getByRole("heading", { name: "WP(C) 640/2025" }))).toBe(true);
     const caseDetails = within(dialog).getByRole("button", { name: "Case Details" });
     const settingsButton = within(dialog).getByRole("button", { name: "Settings" });
     expect(isBefore(caseDetails, settingsButton)).toBe(true);
+    // Order, at the far right after Link, opens the order in a pop-up.
+    const orderButton = within(dialog).getByRole("button", { name: "Order" });
+    expect(isBefore(within(dialog).getByRole("button", { name: "Link" }), orderButton)).toBe(true);
+    expect(within(dialog).queryByRole("region", { name: "Order" })).not.toBeInTheDocument();
+    await userEvent.click(orderButton);
+    const orderPopup = await screen.findByRole("dialog", { name: "Order" });
+    expect(within(orderPopup).getByText("No order written yet")).toBeInTheDocument();
+    expect(within(orderPopup).getByRole("region", { name: "Human judge" })).toBeInTheDocument();
+    expect(within(orderPopup).getByRole("region", { name: "AI judge" })).toBeInTheDocument();
+    await userEvent.click(within(orderPopup).getByRole("button", { name: "Close" }));
     await userEvent.click(settingsButton);
     const popup = await screen.findByRole("dialog", { name: "Settings" });
     const settings = within(popup).getByRole("region", { name: "Retrieval settings" });
     // Judges don't argue: their Arguments section only lists the advocates' arguments.
     const argumentsSection = within(dialog).getByRole("region", { name: "Arguments" });
-    expect(isBefore(argumentsSection, order)).toBe(true);
     expect(within(argumentsSection).queryByRole("textbox")).not.toBeInTheDocument();
     expect(within(argumentsSection).getByRole("button", { name: /^Chime is/ })).toBeInTheDocument();
     expect(
@@ -159,12 +175,22 @@ describe("CourtRoomPage", () => {
     await user.click(await screen.findByRole("button", { name: /WP\(C\) 640\/2025/ }));
     const dialog = await screen.findByRole("dialog", { name: "WP(C) 640/2025" });
 
-    const link = await within(dialog).findByRole("textbox", { name: "Link to join" });
+    // Link, right of Settings, opens the join link in a pop-up.
+    const settingsButton = await within(dialog).findByRole("button", { name: "Settings" });
+    const linkButton = within(dialog).getByRole("button", { name: "Link" });
+    expect(
+      Boolean(settingsButton.compareDocumentPosition(linkButton) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(within(dialog).queryByRole("textbox", { name: "Link to join" })).not.toBeInTheDocument();
+    await user.click(linkButton);
+    const linkPopup = await screen.findByRole("dialog", { name: "Link to join" });
+    const link = within(linkPopup).getByRole("textbox", { name: "Link to join" });
     expect(link).toHaveValue(`${window.location.origin}/join/Ab3dEfGh1jKlMnOpQrStUv`);
-    await user.click(within(dialog).getByRole("button", { name: "Copy" }));
+    await user.click(within(linkPopup).getByRole("button", { name: "Copy" }));
     expect(await navigator.clipboard.readText()).toBe(
       `${window.location.origin}/join/Ab3dEfGh1jKlMnOpQrStUv`,
     );
+    await user.click(within(linkPopup).getByRole("button", { name: "Close" }));
 
     // The case name under the number; the parties are under Case Details, not here.
     expect(
@@ -295,7 +321,7 @@ describe("CourtRoomPage", () => {
     expect(
       within(dialog).getByText(/“Court Room arguments 2026-12-05 10.30 Court 1.txt”/),
     ).toBeInTheDocument();
-    expect(within(dialog).queryByRole("textbox", { name: "Link to join" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Link" })).not.toBeInTheDocument();
     expect(
       within(dialog).queryByRole("textbox", { name: "Your question or comment" }),
     ).not.toBeInTheDocument();

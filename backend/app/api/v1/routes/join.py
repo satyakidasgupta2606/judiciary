@@ -44,6 +44,7 @@ from app.schemas.court_room import (
 from app.schemas.documents import DocumentRead, FolderRead
 from app.services.bench import BenchService
 from app.services.court_room import CourtRoomService
+from app.services.cross_exam import CrossExamService
 from app.services.hearing_events import hearing_hub
 from app.services.hearing_rtc import HearingRtcService
 from app.services.human_points import HumanPointsService
@@ -161,19 +162,58 @@ async def add_argument(
     audio: Annotated[UploadFile | None, File(description="The recording made while dictating")] = None,
 ) -> CourtArguments:
     join_rate_limiter.check(user.id)
-    recording = None
-    if audio is not None:
-        content_type = get_base_content_type(audio.content_type)
-        if content_type not in config.ALLOWED_AUDIO_TYPES:
-            raise AppError(415, "unsupported_audio", "The recording's format isn't supported.")
-        data = await audio.read(config.ARGUMENT_AUDIO_MAX_BYTES + 1)
-        if len(data) > config.ARGUMENT_AUDIO_MAX_BYTES:
-            raise AppError(413, "recording_too_large", "The recording is too long: save it in shorter parts.")
-        recording = (data, content_type) if data else None
+    recording = await read_recording(audio)
     if not text.strip():
         raise AppError(422, "empty_argument", "Speak or type the argument first.")
     body = CourtArgumentCreate(id=argument_id, text=text)
     return await CourtRoomService(services).add_argument(token, user, body, recording)
+
+
+async def read_recording(audio: UploadFile | None) -> tuple[bytes, str] | None:
+    """A dictation's recording from the form, checked for type and size (None: none sent)."""
+    if audio is None:
+        return None
+    content_type = get_base_content_type(audio.content_type)
+    if content_type not in config.ALLOWED_AUDIO_TYPES:
+        raise AppError(415, "unsupported_audio", "The recording's format isn't supported.")
+    data = await audio.read(config.ARGUMENT_AUDIO_MAX_BYTES + 1)
+    if len(data) > config.ARGUMENT_AUDIO_MAX_BYTES:
+        raise AppError(413, "recording_too_large", "The recording is too long: save it in shorter parts.")
+    return (data, content_type) if data else None
+
+
+@router.post(
+    "/{token}/cross-exam/questions",
+    response_model=CourtArguments,
+    summary="Cross Exam: the cross-examining advocate's own question (typed, or dictated with its recording)",
+)
+async def ask_witness(
+    token: JoinToken,
+    services: AppServices,
+    user: SignedInUser,
+    question_id: Annotated[uuid.UUID, Form(alias="id")],
+    text: Annotated[str, Form(min_length=1, max_length=config.ARGUMENT_MAX_CHARS)],
+    audio: Annotated[UploadFile | None, File(description="The recording made while dictating")] = None,
+) -> CourtArguments:
+    join_rate_limiter.check(user.id)
+    recording = await read_recording(audio)
+    if not text.strip():
+        raise AppError(422, "empty_question", "Speak or type the question first.")
+    body = CourtArgumentCreate(id=question_id, text=text)
+    return await CrossExamService(services).ask(token, user, body, recording)
+
+
+@router.post(
+    "/{token}/cross-exam/questions/ai",
+    response_model=CourtArguments,
+    summary="Cross Exam: the AI puts the cross-examining advocate's next question (read aloud)",
+)
+async def ask_witness_with_ai(
+    token: JoinToken, body: CourtAiArgumentCreate, services: AppServices, user: SignedInUser
+) -> CourtArguments:
+    join_rate_limiter.check(user.id)
+    services.llm_rate_limiter.check(user.id)
+    return await CrossExamService(services).ask_ai(token, user, body)
 
 
 @router.get(
@@ -419,7 +459,18 @@ async def signal_rtc(token: JoinToken, body: RtcSignal, services: AppServices, u
 )
 async def get_advocate_photo(token: JoinToken, lawyer_id: str, services: AppServices, user: SignedInUser) -> Response:
     data, content_type = await CourtRoomService(services).advocate_photo(token, user, lawyer_id)
-    return Response(data, media_type=content_type, headers={"Cache-Control": "private, max-age=300"})
+    return Response(data, media_type=content_type, headers={"Cache-Control": "private, no-store"})
+
+
+@router.get(
+    "/{token}/judge-photos/{judge_id}",
+    response_class=Response,
+    responses={200: {"content": {"image/*": {}}}},
+    summary="A judge's photo (Master -> Judges), shown beside their name in the hearing",
+)
+async def get_judge_photo(token: JoinToken, judge_id: str, services: AppServices, user: SignedInUser) -> Response:
+    data, content_type = await CourtRoomService(services).judge_photo(token, user, judge_id)
+    return Response(data, media_type=content_type, headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/{token}/brief", response_model=AiBriefRead, summary="Your points for the AI advocate (private)")
@@ -457,3 +508,23 @@ async def review_human_points(
 ) -> HumanPointsRead:
     join_rate_limiter.check(user.id)
     return await HumanPointsService(services).review(token, user, body)
+
+
+@router.get(
+    "/{token}/human-points/review/prompt",
+    response_model=TurnPromptRead,
+    summary="The prompt of the AI's last review of your points (yours alone)",
+)
+async def get_human_points_review_prompt(token: JoinToken, services: AppServices, user: SignedInUser) -> TurnPromptRead:
+    return TurnPromptRead.model_validate(await HumanPointsService(services).review_material(token, user, "prompt"))
+
+
+@router.get(
+    "/{token}/human-points/review/passages",
+    response_model=TurnPassagesRead,
+    summary="The passages the AI's last review of your points searched out (yours alone)",
+)
+async def get_human_points_review_passages(
+    token: JoinToken, services: AppServices, user: SignedInUser
+) -> TurnPassagesRead:
+    return TurnPassagesRead.model_validate(await HumanPointsService(services).review_material(token, user, "passages"))

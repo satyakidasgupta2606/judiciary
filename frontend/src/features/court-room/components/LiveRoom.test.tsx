@@ -207,9 +207,14 @@ describe("LiveRoom", () => {
     const tile = await within(room).findByRole("listitem", { name: "The AI speaking for Kapil Sibal" });
     expect(within(tile).getByText("AI speaking for Kapil Sibal")).toBeInTheDocument();
     expect(within(tile).getByText(/voice by Gemini Live 1/)).toBeInTheDocument();
-    expect(
-      await within(tile).findByRole("img", { name: /Kapil Sibal \(photo; the AI is speaking for them\)/ }),
-    ).toHaveAttribute("src", "blob:photo");
+    // An illustrated speaker that moves with the voice, never the advocate's likeness: their
+    // photo is only a badge beside it.
+    expect(within(tile).getByRole("img", { name: "Animated AI speaker" })).toBeInTheDocument();
+    expect(await within(tile).findByRole("img", { name: "Kapil Sibal (photo)" })).toHaveAttribute(
+      "src",
+      "blob:photo",
+    );
+    expect(within(tile).getByText("for Kapil Sibal")).toBeInTheDocument();
 
     await userEvent.click(within(room).getByRole("button", { name: /voice is on: turn it off/ }));
     expect(within(room).getByRole("button", { name: /voice is off: turn it on/ })).toBeInTheDocument();

@@ -14,7 +14,7 @@ import json
 import logging
 import time
 from collections import defaultdict
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 from app import config
@@ -78,10 +78,17 @@ class HearingHub:
     def listener_count(self, hearing_id: str) -> int:
         return len(self._listeners.get(hearing_id, ()))
 
-    async def listen(self, hearing_id: str, is_gone: Any, peer_id: str | None = None) -> AsyncIterator[str]:
+    async def listen(
+        self,
+        hearing_id: str,
+        is_gone: Any,
+        peer_id: str | None = None,
+        keep: Callable[[dict[str, Any]], bool] | None = None,
+    ) -> AsyncIterator[str]:
         """The SSE frames for one browser: a hello, then each event, with a keep-alive comment
         when quiet (so proxies don't close the stream). Ends when `is_gone()` says it left.
-        `peer_id` names the page for live audio/video: it leaves audio/video when this ends."""
+        `peer_id` names the page for live audio/video: it leaves audio/video when this ends.
+        With `keep`, only the events it accepts are sent (a witness sees only their cross-examination)."""
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=config.HEARING_EVENTS_QUEUE_SIZE)
         self._listeners[hearing_id].add(queue)
         if peer_id:
@@ -91,7 +98,8 @@ class HearingHub:
         try:
             yield format_event({"type": "hello"})
             for event in speaking_now:  # opened mid-speech
-                yield format_event(event)
+                if keep is None or keep(event):
+                    yield format_event(event)
             quiet_seconds = 0.0
             while not self._is_closing:
                 try:
@@ -106,7 +114,8 @@ class HearingHub:
                     yield ": keep-alive\n\n"
                     continue
                 quiet_seconds = 0.0
-                yield format_event(event)
+                if keep is None or keep(event):
+                    yield format_event(event)
         finally:
             self._listeners[hearing_id].discard(queue)
             self._queue_peer.pop(queue, None)

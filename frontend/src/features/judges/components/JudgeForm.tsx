@@ -1,4 +1,4 @@
-import { useState, type SyntheticEvent } from "react";
+import { useCallback, useState, type SyntheticEvent } from "react";
 import { Button } from "@/shared/components/Button";
 import { Checkbox } from "@/shared/components/Checkbox";
 import { DateField } from "@/shared/components/DateField";
@@ -8,7 +8,10 @@ import { TextArea } from "@/shared/components/TextArea";
 import { TextField } from "@/shared/components/TextField";
 import { useMeta } from "@/shared/hooks/useMeta";
 import { useSnackbar } from "@/shared/hooks/useSnackbar";
-import { useAddJudge, useUpdateJudge } from "../hooks";
+import { PhotoField } from "@/shared/components/PhotoField";
+import { KEEP_PHOTO, type PhotoChoice } from "@/shared/lib/photo";
+import { judgesApi } from "../api";
+import { useAddJudge, useSaveJudgePhoto, useUpdateJudge } from "../hooks";
 import type { Judge, JudgeCreate } from "../types";
 import { checkJudge, JUDGE_LIMITS, type JudgeFieldErrors } from "../validation";
 
@@ -55,6 +58,16 @@ export function JudgeForm({ editing, onDone }: JudgeFormProps) {
   const showSnackbar = useSnackbar();
   const [fields, setFields] = useState<Fields>(() => toFields(editing));
   const [errors, setErrors] = useState<JudgeFieldErrors>({});
+  const [photo, setPhoto] = useState<PhotoChoice>(KEEP_PHOTO);
+  const savePhoto = useSaveJudgePhoto();
+  const editingId = editing?.id ?? null;
+  const loadPhoto = useCallback(
+    (signal: AbortSignal) =>
+      editingId
+        ? judgesApi.photo(editingId, signal).then(({ blob }) => blob)
+        : Promise.reject(new Error("none")),
+    [editingId],
+  );
   const set = <Key extends keyof Fields>(key: Key, value: Fields[Key]) =>
     setFields((current) => ({ ...current, [key]: value }));
 
@@ -74,10 +87,22 @@ export function JudgeForm({ editing, onDone }: JudgeFormProps) {
       email: fields.email.trim().toLowerCase(),
       is_chief_justice: fields.isChiefJustice,
     };
-    const finish = (saved: Judge) => {
-      showSnackbar(`${saved.name} ${editing ? "saved" : "added"}`);
+    const done = (saved: Judge, photoNote = "") => {
+      showSnackbar(`${saved.name} ${editing ? "saved" : "added"}${photoNote}`);
       setFields(toFields(null));
+      setPhoto(KEEP_PHOTO);
       onDone();
+    };
+    // The photo goes up once the judge is saved (a new one needs its id first).
+    const finish = (saved: Judge) => {
+      if (photo.kind === "keep") return done(saved);
+      savePhoto.mutate(
+        { id: saved.id, choice: photo },
+        {
+          onSuccess: () => done(saved),
+          onError: (error) => done(saved, `, but the photo couldn't be saved: ${error.message}`),
+        },
+      );
     };
     if (editing) updateJudge.mutate({ id: editing.id, body }, { onSuccess: finish });
     else addJudge.mutate(body, { onSuccess: finish });
@@ -153,6 +178,14 @@ export function JudgeForm({ editing, onDone }: JudgeFormProps) {
           supportingText="Background, notable judgements, earlier courts…"
         />
       </div>
+      <PhotoField
+        personName={fields.name || editing?.name || ""}
+        hasSaved={editing?.has_photo ?? false}
+        loadSaved={editing ? loadPhoto : null}
+        choice={photo}
+        onChange={setPhoto}
+        supportingText="Kept with the judge's details."
+      />
       <ErrorNotice
         error={mutation.error}
         title={editing ? "Couldn't save the judge" : "Couldn't add the judge"}
@@ -163,7 +196,11 @@ export function JudgeForm({ editing, onDone }: JudgeFormProps) {
             Cancel
           </Button>
         ) : null}
-        <Button type="submit" icon={editing ? "check" : "add"} isLoading={mutation.isPending}>
+        <Button
+          type="submit"
+          icon={editing ? "check" : "add"}
+          isLoading={mutation.isPending || savePhoto.isPending}
+        >
           {editing ? "Save" : "Add"}
         </Button>
       </div>

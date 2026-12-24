@@ -32,6 +32,10 @@ async def test_the_ai_reviews_the_advocates_argument_and_adds_to_their_points(
         saved = await advocate.put(path, json={"text": "- Stress Rule 21A notices."})
         assert saved.status_code == 200 and saved.json()["text"] == "- Stress Rule 21A notices."
 
+        # No review yet: nothing for Prompt and Passages.
+        assert (await advocate.get(path)).json()["has_review_prompt"] is False
+        assert (await advocate.get(f"{path}/review/prompt")).json()["code"] == "review_not_kept"
+
         # Nothing to review before an argument of their own.
         early = await advocate.post(f"{path}/review", json=review)
         assert early.status_code == 409 and early.json()["code"] == "no_argument_yet"
@@ -51,6 +55,14 @@ async def test_the_ai_reviews_the_advocates_argument_and_adds_to_their_points(
         assert body["reviewed_at"] and body["model_label"]
         assert services.model_factory.thinking_levels[-1] == "Low"
 
+        # Prompt and Passages in their box: what the review was given.
+        assert body["has_review_prompt"] is True
+        prompt = await advocate.get(f"{path}/review/prompt")
+        assert prompt.status_code == 200, prompt.text
+        assert "Aadhaar was accepted alone" in str(prompt.json())
+        passages = await advocate.get(f"{path}/review/passages")
+        assert passages.status_code == 200, passages.text
+
         # Undo: the advocate saves the earlier text back.
         undone = await advocate.put(path, json={"text": body["previous_text"]})
         assert undone.json()["text"] == "- Stress Rule 21A notices."
@@ -58,5 +70,7 @@ async def test_the_ai_reviews_the_advocates_argument_and_adds_to_their_points(
     # Private: the other side has their own (empty) points, and judges have none.
     async with signed_in(client, "b1", "b@bar.in") as other_side:
         assert (await other_side.get(path)).json()["text"] == ""
+        # The review's prompt is the first advocate's alone.
+        assert (await other_side.get(f"{path}/review/prompt")).json()["code"] == "review_not_kept"
     refused = await client.get(path)
     assert refused.status_code == 403 and refused.json()["code"] == "advocates_only"

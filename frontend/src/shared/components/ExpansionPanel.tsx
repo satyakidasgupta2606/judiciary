@@ -8,6 +8,8 @@ type ExpansionPanelProps = {
   icon?: IconName;
   isDefaultOpen?: boolean;
   className?: string;
+  /** Opened or closed (e.g. to load what it shows only once opened). */
+  onToggle?: (isOpen: boolean) => void;
   children: ReactNode;
 };
 
@@ -17,10 +19,15 @@ export function ExpansionPanel({
   icon,
   isDefaultOpen = false,
   className,
+  onToggle,
   children,
 }: ExpansionPanelProps) {
   return (
-    <details open={isDefaultOpen} className={cn("group rounded-medium bg-surface-container", className)}>
+    <details
+      open={isDefaultOpen}
+      onToggle={onToggle ? (event) => onToggle(event.currentTarget.open) : undefined}
+      className={cn("group rounded-medium bg-surface-container", className)}
+    >
       <summary
         className={cn(
           "state-layer flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-medium px-4 py-3 text-title-small",

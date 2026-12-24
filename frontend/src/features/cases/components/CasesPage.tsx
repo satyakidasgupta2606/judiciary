@@ -12,6 +12,7 @@ const NEXT_SECTIONS: Record<string, string> = {
   documents: "Documents",
   assistant: "Ask AI",
   embeddings: "Embed/Manage",
+  witnesses: "Witness",
 };
 
 export function CasesPage() {

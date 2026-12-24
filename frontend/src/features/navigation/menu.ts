@@ -13,6 +13,7 @@ export const MENU: MenuEntry[] = [
     icon: "gavel",
     items: [
       { label: "New", icon: "add", target: { kind: "page", path: "/cases/new" } },
+      { label: "New Writ Petition", icon: "description", target: { kind: "page", path: "/writ-petition" } },
       { label: "Case Details", icon: "article", target: { kind: "case", section: "" } },
       { label: "Court Proceedings", icon: "mic", target: { kind: "case", section: "proceedings" } },
       { label: "Analyze Judgement", icon: "balance", target: { kind: "case", section: "analyses" } },
@@ -21,7 +22,15 @@ export const MENU: MenuEntry[] = [
   { label: "Documents", icon: "description", target: { kind: "case", section: "documents" } },
   { label: "Ask AI", icon: "forum", target: { kind: "case", section: "assistant" } },
   { label: "Roster", icon: "calendarMonth", target: { kind: "page", path: "/roster" } },
-  { label: "Court Room", icon: "meetingRoom", target: { kind: "page", path: "/court-room" } },
+  {
+    label: "Court Room",
+    icon: "meetingRoom",
+    items: [
+      { label: "Today's Hearing", icon: "today", target: { kind: "page", path: "/court-room" } },
+      { label: "Previous Hearing", icon: "history", target: { kind: "page", path: "/court-room/previous" } },
+      { label: "Witness", icon: "person", target: { kind: "case", section: "witnesses" } },
+    ],
+  },
   { label: "Payment", icon: "payments", target: { kind: "page", path: "/payment" } },
   {
     label: "Master",
@@ -74,6 +83,13 @@ export const MENU: MenuEntry[] = [
     ],
   },
 ];
+
+/** Why a menu item can't be opened now: a case section needs a current case. Null: it can. */
+export const NO_CASE_REASON = "Choose a case first (Current case, at the top)";
+
+export function targetDisabledReason(target: MenuTarget, caseId: string | null): string | null {
+  return target.kind === "case" && !caseId ? NO_CASE_REASON : null;
+}
 
 /**
  * The address of a menu target. A case section needs a current case; without

@@ -11,7 +11,7 @@ import {
 import { formatTime } from "@/features/roster/dates";
 import { Button } from "@/shared/components/Button";
 import { ErrorNotice } from "@/shared/components/ErrorNotice";
-import { ExpansionPanel } from "@/shared/components/ExpansionPanel";
+import { Dialog } from "@/shared/components/Dialog";
 import { Icon } from "@/shared/components/Icon";
 import { Notice } from "@/shared/components/Notice";
 import { PassagesSourceDialog } from "@/features/assistant/components/PassagesDialog";
@@ -22,6 +22,7 @@ import { IconButton } from "@/shared/components/IconButton";
 import { AiBriefField } from "./AiBriefField";
 import { HumanPointsField } from "./HumanPointsField";
 import { CitesDialog } from "./CitesDialog";
+import { ComposerPane } from "./ComposerPane";
 import { HumanAiComposer } from "./HumanAiComposer";
 
 const ARGUMENT_MAX_CHARS = 20_000;
@@ -29,26 +30,8 @@ const SIDE_LABEL: Record<CourtArgument["author_side"], string> = {
   bench: "Bench",
   petitioner: "For the petitioner",
   respondent: "For the respondent",
+  witness: "Witness",
 };
-
-const lastAiArgumentKey = (token: string) => `judiciary.last_ai_argument.${token}`;
-
-/** The last AI argument made from this browser in this hearing (for Prompt and Passage). */
-function readLastAiArgument(token: string): string | null {
-  try {
-    return localStorage.getItem(lastAiArgumentKey(token));
-  } catch {
-    return null;
-  }
-}
-
-function writeLastAiArgument(token: string, argumentId: string) {
-  try {
-    localStorage.setItem(lastAiArgumentKey(token), argumentId);
-  } catch {
-    /* storage disabled */
-  }
-}
 
 const localTime = (iso: string) => formatTime(new Date(iso).toTimeString().slice(0, 5));
 
@@ -80,11 +63,14 @@ function ArgumentItem({
   token,
   item,
   onCites,
+  onMaterial,
   isFresh = false,
 }: {
   token: string;
   item: CourtArgument;
   onCites: (sources: CourtSource[]) => void;
+  /** Its Prompt and Passages (AI arguments you may see them for); absent: not offered. */
+  onMaterial?: ((argumentId: string, kind: "prompt" | "passages") => void) | undefined;
   isFresh?: boolean;
 }) {
   return (
@@ -114,15 +100,37 @@ function ArgumentItem({
       ) : (
         <p className="text-body-large whitespace-pre-wrap">{item.text}</p>
       )}
-      {item.sources.length ? (
-        <div>
-          <button
-            type="button"
-            className="rounded-extra-small px-1 text-label-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-            onClick={() => onCites(item.sources)}
-          >
-            {`Cites (${String(item.sources.length)})`}
-          </button>
+      {item.sources.length || (onMaterial && item.is_ai && item.has_prompt && item.status === "made") ? (
+        <div className="flex flex-wrap items-center gap-x-2">
+          {item.sources.length ? (
+            <button
+              type="button"
+              className="rounded-extra-small px-1 text-label-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+              onClick={() => onCites(item.sources)}
+            >
+              {`Cites (${String(item.sources.length)})`}
+            </button>
+          ) : null}
+          {onMaterial && item.is_ai && item.has_prompt && item.status === "made" ? (
+            <>
+              <ViewLink
+                icon="article"
+                disabledReason={null}
+                title="The prompt this AI argument was made with"
+                onClick={() => onMaterial(item.id, "prompt")}
+              >
+                Prompt
+              </ViewLink>
+              <ViewLink
+                icon="manageSearch"
+                disabledReason={null}
+                title="The passages the AI's search found for this argument"
+                onClick={() => onMaterial(item.id, "passages")}
+              >
+                Passages
+              </ViewLink>
+            </>
+          ) : null}
         </div>
       ) : null}
       {item.has_audio ? <Recording token={token} argumentId={item.id} /> : null}
@@ -135,12 +143,17 @@ function ArgumentList({
   items,
   emptyText,
   onCites,
+  onMaterial,
   freshIds,
 }: {
   token: string;
   items: CourtArgument[];
   emptyText: string;
   onCites: (sources: CourtSource[]) => void;
+  /** Which AI arguments offer Prompt and Passages, and opening them. */
+  onMaterial?: (
+    item: CourtArgument,
+  ) => ((argumentId: string, kind: "prompt" | "passages") => void) | undefined;
   /** Arguments that just arrived: highlighted for a few seconds, and scrolled into view. */
   freshIds?: ReadonlySet<string>;
 }) {
@@ -161,6 +174,7 @@ function ArgumentList({
           token={token}
           item={item}
           onCites={onCites}
+          onMaterial={onMaterial?.(item)}
           isFresh={freshIds?.has(item.id) ?? false}
         />
       ))}
@@ -170,43 +184,6 @@ function ArgumentList({
   );
 }
 
-/** One of the advocate's two boxes: Human advocate or AI advocate. */
-function ComposerPane({
-  title,
-  icon,
-  help,
-  children,
-}: {
-  title: string;
-  icon: IconName;
-  /** How the box works, shown on hovering (or focusing) the ? beside the title. */
-  help: string;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      aria-label={title}
-      className="flex min-w-0 flex-col gap-2 rounded-large border border-outline-variant bg-surface-container-low p-3"
-    >
-      <h4 className="flex items-center gap-2 text-title-small text-on-surface">
-        <Icon name={icon} className="size-5 text-on-surface-variant" />
-        {title}
-        <span
-          role="img"
-          tabIndex={0}
-          aria-label={`About ${title}: ${help}`}
-          title={help}
-          className="inline-flex cursor-help rounded-full text-on-surface-variant focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          <Icon name="help" className="size-4.5" />
-        </span>
-      </h4>
-      {children}
-    </section>
-  );
-}
-
-/** A small text button (Prompt, Passages) under the AI advocate's box. */
 function ViewLink({
   icon,
   title,
@@ -279,12 +256,23 @@ export function ArgumentsBox({
   token,
   liveModelLabel = null,
   viewerSide = "petitioner",
+  isOrderOpen = false,
+  onOrderClose = () => undefined,
+  viewerName = "",
+  isLead = false,
 }: {
   token: string;
   /** The Live Transcribe model in the master; null: only the browser's dictation is offered. */
   liveModelLabel?: string | null;
   /** Who is looking: a judge gets Order instead of making arguments. */
   viewerSide?: CourtArgument["author_side"];
+  /** Judges: the Order pop-up (opened by the Order button in the hearing's header). */
+  isOrderOpen?: boolean;
+  onOrderClose?: () => void;
+  /** Your name in the hearing: your own AI arguments show their Prompt and Passages. */
+  viewerName?: string;
+  /** The Lead Judge sees every AI argument's Prompt and Passages. */
+  isLead?: boolean;
 }) {
   const queryClient = useQueryClient();
   const recorded = useQuery({
@@ -293,26 +281,39 @@ export function ArgumentsBox({
     // No polling: new arguments are pushed (useHearingEvents on the page).
   });
   const isBench = viewerSide === "bench";
-  const [lastAiArgumentId, setLastAiArgumentId] = useState(() => readLastAiArgument(token));
-  const [openView, setOpenView] = useState<"prompt" | "passages" | null>(null);
+  const [openView, setOpenView] = useState<"prompt" | "passages" | "reviewPrompt" | "reviewPassages" | null>(
+    null,
+  );
+  // Prompt and Passages beside Points for the Human: the AI's last review of those points.
+  const humanPoints = useQuery({
+    queryKey: joinKeys.humanPoints(token),
+    queryFn: ({ signal }) => joinApi.humanPoints(token, signal),
+    enabled: viewerSide !== "bench",
+  });
+  const reviewedAt = humanPoints.data?.reviewed_at ?? "";
+  const reviewReason = humanPoints.data?.has_review_prompt
+    ? null
+    : "Press Review with AI first: this shows what the AI was given for its last review of your points";
   const [cites, setCites] = useState<CourtSource[] | null>(null);
   const folders = useQuery({
     queryKey: joinKeys.folders(token),
     queryFn: ({ signal }) => joinApi.folders(token, signal),
-    enabled: openView === "passages",
+    enabled: openView === "passages" || openView === "reviewPassages",
   });
   const folderLabels = new Map((folders.data ?? []).map((folder) => [folder.name, folder.label]));
   const items = recorded.data?.items ?? [];
-  const pleas = items.filter((item) => item.author_side !== "bench");
-  const orders = items.filter((item) => item.author_side === "bench");
-  const lastAiArgument = items.find((item) => item.id === lastAiArgumentId && item.is_ai);
-  const viewReason = !lastAiArgument
-    ? "Press AI first: this shows what the AI was given for your last AI argument"
-    : lastAiArgument.status === "arguing"
-      ? "The AI is still arguing…"
-      : lastAiArgument.has_prompt
-        ? null
-        : "Not kept for this argument (made before this was added)";
+  // A cross-examination's questions and answers are shown in its own pop-up (Cross Exam).
+  const pleas = items.filter((item) => !item.exam_id && item.author_side !== "bench");
+  const orders = items.filter((item) => !item.exam_id && item.author_side === "bench");
+  // An AI argument's Prompt or Passages, opened from the list.
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const viewed = items.find((item) => item.id === chosenId && item.is_ai);
+  const openMaterial = (argumentId: string, kind: "prompt" | "passages") => {
+    setChosenId(argumentId);
+    setOpenView(kind);
+  };
+  const materialFor = (item: CourtArgument) =>
+    isLead || (viewerName !== "" && item.author_name === viewerName) ? openMaterial : undefined;
   const endedAt = recorded.data?.ended_at ?? null;
   const freshIds = useFreshArguments(isBench && recorded.isSuccess, pleas);
   const chime = useChimeSetting();
@@ -349,6 +350,7 @@ export function ArgumentsBox({
           <ErrorNotice error={recorded.error} title="Couldn't load the arguments" />
           <ArgumentList
             onCites={setCites}
+            onMaterial={materialFor}
             token={token}
             items={pleas}
             freshIds={freshIds}
@@ -366,6 +368,7 @@ export function ArgumentsBox({
           <ErrorNotice error={recorded.error} title="Couldn't load the arguments" />
           <ArgumentList
             onCites={setCites}
+            onMaterial={materialFor}
             token={token}
             items={pleas}
             emptyText="No arguments yet: make the first one below."
@@ -397,9 +400,6 @@ export function ArgumentsBox({
                 errorTitle: "The AI couldn't argue",
                 run: async (modelId, thinkingLevel) => {
                   const id = crypto.randomUUID();
-                  const savedId = id.replaceAll("-", ""); // the server keeps the id without dashes
-                  setLastAiArgumentId(savedId);
-                  writeLastAiArgument(token, savedId);
                   setArguments(
                     await joinApi.argue(token, {
                       id,
@@ -424,17 +424,17 @@ export function ArgumentsBox({
                         <>
                           <ViewLink
                             icon="article"
-                            disabledReason={viewReason}
-                            title="The prompt your last AI argument was made with"
-                            onClick={() => setOpenView("prompt")}
+                            disabledReason={reviewReason}
+                            title="The prompt the AI's last review of your points was made with"
+                            onClick={() => setOpenView("reviewPrompt")}
                           >
                             Prompt
                           </ViewLink>
                           <ViewLink
                             icon="manageSearch"
-                            disabledReason={viewReason}
-                            title="The passages the AI's search found for your last AI argument"
-                            onClick={() => setOpenView("passages")}
+                            disabledReason={reviewReason}
+                            title="The passages the AI's search found for its last review of your points"
+                            onClick={() => setOpenView("reviewPassages")}
                           >
                             Passages
                           </ViewLink>
@@ -461,60 +461,110 @@ export function ArgumentsBox({
           )}
         </section>
       )}
+      {isBench && endedAt ? endedNotice : null}
       {isBench ? (
-        <section aria-label="Order" className="flex flex-col gap-2">
-          {endedAt ? endedNotice : null}
-          {/* Collapsible: closed, it keeps what is being dictated or drafted. */}
-          <ExpansionPanel
-            icon="gavel"
-            summary={
-              <span className="flex flex-wrap items-baseline gap-x-2">
-                Order
-                <span className="text-body-small text-on-surface-variant">
-                  {orders.length
-                    ? `${String(orders.length)} part${orders.length === 1 ? "" : "s"} saved`
-                    : "No order written yet"}
-                </span>
-              </span>
-            }
-          >
-            <div className="flex flex-col gap-2">
-              {orders.length ? (
-                <ArgumentList onCites={setCites} token={token} items={orders} emptyText="" />
-              ) : null}
-              {endedAt ? null : (
-                <HumanAiComposer
-                  token={token}
-                  liveModelLabel={liveModelLabel}
-                  textLabel="The order"
-                  rows={6}
-                  supportingText="Human: dictate (your voice is recorded with it) or type the order; check it, then save. AI: the AI drafts today's order from the case documents, the arguments and the bench's questions and replies, into this box for you to edit before saving (charged to the Lead Judge). Saved parts go into the court proceedings as the ORDER when the hearing ends."
-                  maxLength={ARGUMENT_MAX_CHARS}
-                  isRecorded
-                  submitLabel="Save order"
-                  submitIcon="save"
-                  submitErrorTitle="Couldn't save the order"
-                  onSubmit={save}
-                  ai={{
-                    modelLabel: "Draft with",
-                    pendingLabel: "Drafting…",
-                    title: "The AI drafts today's order into the box, for you to edit before saving",
-                    errorTitle: "The AI couldn't draft the order",
-                    run: async (modelId) => (await joinApi.draftOrder(token, { model_id: modelId })).text,
-                  }}
-                />
-              )}
-            </div>
-          </ExpansionPanel>
-        </section>
+        /* A pop-up (the Order button beside Link): closed, it keeps what is being dictated or drafted. */
+        <Dialog
+          isOpen={isOrderOpen}
+          onClose={onOrderClose}
+          title="Order"
+          subtitle={
+            orders.length
+              ? `${String(orders.length)} part${orders.length === 1 ? "" : "s"} saved`
+              : "No order written yet"
+          }
+          variant="wide"
+          actions={
+            <Button variant="text" onClick={onOrderClose}>
+              Close
+            </Button>
+          }
+        >
+          <section aria-label="Order" className="flex flex-col gap-2">
+            {orders.length ? (
+              <ArgumentList onCites={setCites} token={token} items={orders} emptyText="" />
+            ) : null}
+            {endedAt ? null : (
+              <HumanAiComposer
+                token={token}
+                liveModelLabel={liveModelLabel}
+                textLabel="The order"
+                draftStyle="bubble"
+                draftCaption="Type the order, or press the microphone and speak…"
+                rows={6}
+                supportingText=""
+                maxLength={ARGUMENT_MAX_CHARS}
+                isRecorded
+                submitLabel="Save order"
+                submitIcon="save"
+                submitErrorTitle="Couldn't save the order"
+                onSubmit={save}
+                ai={{
+                  modelLabel: "Draft with",
+                  pendingLabel: "Drafting…",
+                  title:
+                    "The AI drafts today's order into the Human judge box, for you to edit before saving",
+                  errorTitle: "The AI couldn't draft the order",
+                  run: async (modelId) => (await joinApi.draftOrder(token, { model_id: modelId })).text,
+                }}
+                layout={({ textBox, notices, aiBox, liveNote }) => (
+                  <div className="grid gap-3 expanded:grid-cols-2">
+                    <ComposerPane
+                      title="Human judge"
+                      icon="gavel"
+                      help={`Type the order, or press the microphone and speak (its ▾ chooses how; your voice is recorded with it); check it, then ↵ or Enter saves it.${liveNote}`}
+                    >
+                      {textBox}
+                      {notices}
+                    </ComposerPane>
+                    <ComposerPane
+                      title="AI judge"
+                      icon="smartToy"
+                      help="The AI drafts today's order from the case documents, the arguments and the bench's questions and replies, into the Human judge box for you to edit before saving (charged to the Lead Judge). Its model and thinking are chosen in Settings."
+                    >
+                      {aiBox}
+                    </ComposerPane>
+                    <p className="text-body-small text-on-surface-variant expanded:col-span-2">
+                      Saved parts go into the court proceedings as the ORDER when the hearing ends.
+                    </p>
+                  </div>
+                )}
+              />
+            )}
+          </section>
+        </Dialog>
       ) : null}
       <CitesDialog token={token} sources={cites} onClose={() => setCites(null)} />
       <PromptSourceDialog
         source={
-          openView === "prompt" && lastAiArgument
+          openView === "reviewPrompt"
             ? {
-                queryKey: ["join", token, "arguments", lastAiArgument.id, "prompt"],
-                load: (signal) => joinApi.argumentPrompt(token, lastAiArgument.id, signal),
+                queryKey: ["join", token, "human-points", "review", reviewedAt, "prompt"],
+                load: (signal) => joinApi.humanPointsReviewPrompt(token, signal),
+                lastPartTitle: "Case details, retrieved passages, the hearing so far and your notes",
+              }
+            : null
+        }
+        onClose={() => setOpenView(null)}
+      />
+      <PassagesSourceDialog
+        source={
+          openView === "reviewPassages"
+            ? {
+                queryKey: ["join", token, "human-points", "review", reviewedAt, "passages"],
+                load: (signal) => joinApi.humanPointsReviewPassages(token, signal),
+              }
+            : null
+        }
+        getFolderLabel={(name) => folderLabels.get(name) ?? name}
+        onClose={() => setOpenView(null)}
+      />
+      <PromptSourceDialog
+        source={
+          openView === "prompt" && viewed
+            ? {
+                queryKey: ["join", token, "arguments", viewed.id, "prompt"],
+                load: (signal) => joinApi.argumentPrompt(token, viewed.id, signal),
                 lastPartTitle: "Case details, retrieved passages and the arguments so far",
               }
             : null
@@ -523,10 +573,10 @@ export function ArgumentsBox({
       />
       <PassagesSourceDialog
         source={
-          openView === "passages" && lastAiArgument
+          openView === "passages" && viewed
             ? {
-                queryKey: ["join", token, "arguments", lastAiArgument.id, "passages"],
-                load: (signal) => joinApi.argumentPassages(token, lastAiArgument.id, signal),
+                queryKey: ["join", token, "arguments", viewed.id, "passages"],
+                load: (signal) => joinApi.argumentPassages(token, viewed.id, signal),
               }
             : null
         }

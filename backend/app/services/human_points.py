@@ -78,12 +78,31 @@ class HumanPointsService:
             run_name="court_review",
             thinking_level=body.thinking_level,
         )
+        # The review's prompt and passages, for Prompt and Passages in your box (the latest only).
+        review_id = review_material_id(user.id)
+        await self.roster.save_argument_extra(record["id"], review_id, "prompt", made.prompt)
+        await self.roster.save_argument_extra(record["id"], review_id, "passages", made.passages)
         data = {
             "text": made.text.strip()[: config.HUMAN_POINTS_MAX_CHARS],
             "updated_at": get_utc_now(),
             "reviewed_at": get_utc_now(),
             "previous_text": current,
             "model_label": made.model_label,
+            "has_review_prompt": True,
         }
         await self.roster.save_human_points(record["id"], user.id, data)
         return HumanPointsRead.model_validate(data)
+
+    async def review_material(self, token: str, user: User, kind: str) -> dict[str, Any]:
+        """The prompt (kind "prompt") or passages ("passages") of the AI's last review of your
+        points: yours alone."""
+        record = await self._advocate(token, user)
+        saved = await self.roster.get_argument_extra(record["id"], review_material_id(user.id), kind)
+        if saved is None:
+            raise AppError(404, "review_not_kept", "Press Review with AI first: this shows what the AI was given.")
+        return saved
+
+
+def review_material_id(user_id: str) -> str:
+    """Where an advocate's latest review keeps its prompt and passages (beside the AI arguments')."""
+    return f"review-{user_id}"

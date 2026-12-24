@@ -5,7 +5,14 @@ import type { IconName } from "@/shared/lib/iconPaths";
 import { Icon } from "./Icon";
 import { menuBarItemStyles } from "./menuBarItemStyles";
 
-export type MenuButtonItem = { label: string; icon: IconName; to: string; isActive: boolean };
+export type MenuButtonItem = {
+  label: string;
+  icon: IconName;
+  to: string;
+  isActive: boolean;
+  /** Shown greyed out with this reason (on hover), and not opened. */
+  disabledReason?: string | null;
+};
 
 type MenuButtonProps = { label: string; isActive: boolean; items: MenuButtonItem[] };
 
@@ -101,20 +108,33 @@ export function MenuButton({ label, isActive, items }: MenuButtonProps) {
         >
           {items.map((item) => (
             <li key={item.to + item.label} role="none">
-              <Link
-                role="menuitem"
-                to={item.to}
-                aria-current={item.isActive ? "page" : undefined}
-                onClick={() => setIsOpen(false)}
-                className={cn(
-                  "state-layer flex h-12 items-center gap-3 px-3 text-label-large whitespace-nowrap",
-                  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
-                  item.isActive ? "bg-secondary-container text-on-secondary-container" : "text-on-surface",
-                )}
-              >
-                <Icon name={item.icon} className="size-5 text-on-surface-variant" />
-                {item.label}
-              </Link>
+              {item.disabledReason ? (
+                <span
+                  role="menuitem"
+                  tabIndex={-1}
+                  aria-disabled="true"
+                  title={item.disabledReason}
+                  className="flex h-12 cursor-not-allowed items-center gap-3 px-3 text-label-large whitespace-nowrap text-on-surface/38 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                >
+                  <Icon name={item.icon} className="size-5" />
+                  {item.label}
+                </span>
+              ) : (
+                <Link
+                  role="menuitem"
+                  to={item.to}
+                  aria-current={item.isActive ? "page" : undefined}
+                  onClick={() => setIsOpen(false)}
+                  className={cn(
+                    "state-layer flex h-12 items-center gap-3 px-3 text-label-large whitespace-nowrap",
+                    "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+                    item.isActive ? "bg-secondary-container text-on-secondary-container" : "text-on-surface",
+                  )}
+                >
+                  <Icon name={item.icon} className="size-5 text-on-surface-variant" />
+                  {item.label}
+                </Link>
+              )}
             </li>
           ))}
         </ul>

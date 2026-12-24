@@ -3,9 +3,17 @@ import { useMatch } from "react-router";
 
 const CURRENT_CASE_KEY = "judiciary.current_case_id";
 
+// The current case lasts for this browser tab only (sessionStorage): a new visit, or signing in
+// again, starts with no case chosen. Earlier versions kept it in localStorage: dropped once here.
+try {
+  localStorage.removeItem(CURRENT_CASE_KEY);
+} catch {
+  /* storage disabled */
+}
+
 function readStoredCaseId(): string | null {
   try {
-    return localStorage.getItem(CURRENT_CASE_KEY);
+    return sessionStorage.getItem(CURRENT_CASE_KEY);
   } catch {
     return null;
   }
@@ -13,8 +21,8 @@ function readStoredCaseId(): string | null {
 
 export function storeCurrentCaseId(caseId: string | null) {
   try {
-    if (caseId) localStorage.setItem(CURRENT_CASE_KEY, caseId);
-    else localStorage.removeItem(CURRENT_CASE_KEY);
+    if (caseId) sessionStorage.setItem(CURRENT_CASE_KEY, caseId);
+    else sessionStorage.removeItem(CURRENT_CASE_KEY);
   } catch {
     /* storage disabled: the current case lasts for this page only */
   }
@@ -22,7 +30,7 @@ export function storeCurrentCaseId(caseId: string | null) {
 
 /**
  * The case the menu works on: the case in the address when one is open,
- * otherwise the last case opened (remembered between visits).
+ * otherwise the last case opened in this tab (none on a new visit or after signing out).
  */
 export function useCurrentCaseId(): string | null {
   const match = useMatch("/cases/:caseId/*");

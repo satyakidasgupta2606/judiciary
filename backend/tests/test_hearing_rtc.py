@@ -127,3 +127,24 @@ async def test_an_advocates_photo_is_set_in_master_and_shown_in_their_hearing(
 
     removed = await client.delete(path)
     assert removed.json()["has_photo"] is False
+
+
+async def test_a_judges_photo_is_shown_beside_their_name_in_the_hearing(
+    client: AsyncClient, hearing_link: tuple[str, str], bench: dict[str, str]
+) -> None:
+    hearing_id, token = hearing_link
+    other_id = bench["other"]  # Joymalya Bagchi, on the bench
+    saved = await client.put(f"/api/v1/judges/{other_id}/photo", files={"photo": ("j.png", tiny_png(), "image/png")})
+    assert saved.status_code == 200, saved.text
+
+    async with signed_in(client, "a1", "a@bar.in") as advocate:
+        info = (await advocate.get(f"/api/v1/join/{token}")).json()
+        assert info["judge_photos"] == {"Joymalya Bagchi": other_id}  # Surya Kant has none
+        photo = await advocate.get(f"/api/v1/join/{token}/judge-photos/{other_id}")
+        assert photo.status_code == 200 and photo.content == tiny_png()
+        # Never kept by the browser: a photo changed (or adjusted) in Master shows at once.
+        assert photo.headers["cache-control"] == "private, no-store"
+        assert (await advocate.get(f"/api/v1/join/{token}/judge-photos/{bench['me']}")).status_code == 404
+    # The Lead Judge's window has them too.
+    lead = (await client.get(f"/api/v1/court-room/hearings/{hearing_id}")).json()
+    assert lead["judge_photos"] == {"Joymalya Bagchi": other_id}

@@ -31,7 +31,7 @@ export function TopAppBar({ onOpenPanel }: { onOpenPanel: () => void }) {
       </Link>
       <MenuBar />
       <span className="flex-1" />
-      <CasePicker variant="bar" className="hidden expanded:flex" />
+      <CasePicker variant="bar" className="hidden w-96 expanded:flex" />
       <IconButton icon="tune" label="Usage and settings" className="large:hidden" onClick={onOpenPanel} />
       <NavigationDrawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} />
     </header>

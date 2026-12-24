@@ -969,3 +969,35 @@ async def test_the_ai_advocate_thinks_at_the_chosen_level_else_the_models_defaul
             made = await advocate.post(f"/api/v1/join/{token}/arguments/ai", json=body)
             assert made.status_code == 200, made.text
             assert services.model_factory.thinking_levels[-1] == used
+
+
+async def test_previous_hearings_not_ended_are_listed_and_can_be_ended(
+    client: AsyncClient, bench: dict[str, str], services: Any
+) -> None:
+    from app.repositories.roster import RosterRepository
+
+    today = get_court_today()
+    roster = RosterRepository(services.db)
+    older = await schedule(client, bench, "me", today, "10:00")
+    newer = await schedule(client, bench, "me", today, "11:00")
+    not_mine = await schedule(client, bench, "other", today, "12:00")
+    for hearing_id, days in ((older, 3), (newer, 1), (not_mine, 1)):
+        await roster.save(hearing_id, {"hearing_date": (today - dt.timedelta(days=days)).isoformat()})
+    await schedule(client, bench, "me", today)  # today's: under Today's Hearing, not here
+
+    body = (await client.get("/api/v1/court-room/previous")).json()
+    assert body["judge_names"] == ["Surya Kant"]
+    assert [hearing["id"] for hearing in body["hearings"]] == [newer, older]  # latest first
+
+    # The Lead Judge ends one: it leaves the list. Nobody else can.
+    async with signed_in(client, "j2", "bagchi@court.in") as other_judge:
+        assert (await other_judge.post(f"/api/v1/court-room/hearings/{older}/end")).status_code == 404
+    ended = await client.post(f"/api/v1/court-room/hearings/{older}/end")
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["ended_at"]
+    assert [hearing["id"] for hearing in (await client.get("/api/v1/court-room/previous")).json()["hearings"]] == [
+        newer
+    ]
+    # Not a future one.
+    future = await schedule(client, bench, "me", today + dt.timedelta(days=2))
+    assert (await client.post(f"/api/v1/court-room/hearings/{future}/end")).status_code == 404

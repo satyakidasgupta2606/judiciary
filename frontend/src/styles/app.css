@@ -355,3 +355,28 @@
     @apply border border-outline-variant px-2 py-1 text-left;
   }
 }
+
+/* Court Room: the AI speaker (AiAvatar) blinks, and nods while it speaks. */
+@keyframes ai-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes ai-nod {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  30% {
+    transform: rotate(-2deg) translateY(1px);
+  }
+  65% {
+    transform: rotate(1.5deg) translateY(-1px);
+  }
+}

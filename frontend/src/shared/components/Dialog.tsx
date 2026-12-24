@@ -29,6 +29,8 @@ type DialogProps = VariantProps<typeof dialogStyles> & {
   headerAction?: ReactNode;
   /** A line under the title, e.g. a case's name under its number. */
   subtitle?: ReactNode;
+  /** A bar above the title, e.g. who is signed in. */
+  topBar?: ReactNode;
 };
 
 /**
@@ -43,6 +45,7 @@ export function Dialog({
   actions,
   headerAction,
   subtitle,
+  topBar,
   variant,
 }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -76,6 +79,7 @@ export function Dialog({
       }}
       className={dialogStyles({ variant })}
     >
+      {topBar ? <div className="border-b border-outline-variant px-6 py-3">{topBar}</div> : null}
       <div className="flex flex-col gap-1 px-6 pt-6 pb-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h2

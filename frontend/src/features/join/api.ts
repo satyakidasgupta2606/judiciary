@@ -74,6 +74,9 @@ export const joinApi = {
   /** An advocate's photo (Master -> Advocates), for the AI advocate's picture while it speaks. */
   advocatePhoto: (token: string, lawyerId: string, signal?: AbortSignal) =>
     fetchBlob(`${base(token)}/photos/${encodeSegment(lawyerId)}`, signal),
+  /** A judge's photo (Master -> Judges), beside their name. */
+  judgePhoto: (token: string, judgeId: string, signal?: AbortSignal) =>
+    fetchBlob(`${base(token)}/judge-photos/${encodeSegment(judgeId)}`, signal),
   folders: (token: string, signal?: AbortSignal) => api.get<Folder[]>(`${base(token)}/folders`, { signal }),
   documents: (token: string, category: string, signal?: AbortSignal) =>
     api.get<DocumentRead[]>(`${base(token)}/documents?category=${encodeURIComponent(category)}`, { signal }),
@@ -109,6 +112,11 @@ export const joinApi = {
     api.put<HumanPoints>(`${base(token)}/human-points`, { text }),
   reviewHumanPoints: (token: string, body: { model_id: string; thinking_level?: string }) =>
     api.post<HumanPoints>(`${base(token)}/human-points/review`, body, { timeoutMs: ASK_TIMEOUT_MS }),
+  /** The prompt and passages of the AI's last review of your points (yours alone). */
+  humanPointsReviewPrompt: (token: string, signal?: AbortSignal) =>
+    api.get<TurnPrompt>(`${base(token)}/human-points/review/prompt`, { signal }),
+  humanPointsReviewPassages: (token: string, signal?: AbortSignal) =>
+    api.get<TurnPassages>(`${base(token)}/human-points/review/passages`, { signal }),
   /** Your private points for the AI advocate: used the next time it argues or answers for you. */
   brief: (token: string, signal?: AbortSignal) => api.get<AiBrief>(`${base(token)}/brief`, { signal }),
   saveBrief: (token: string, text: string) => api.put<AiBrief>(`${base(token)}/brief`, { text }),
@@ -146,6 +154,19 @@ export const joinApi = {
       },
     ),
   /** The AI makes your next submission (your side, or the bench's questions), with that model. */
+  /** Cross Exam: the cross-examining advocate's own question (with its recording if dictated). */
+  askWitness: (token: string, { id, text, audio }: CourtArgumentCreate) => {
+    const form = new FormData();
+    form.append("id", id);
+    form.append("text", text);
+    if (audio) form.append("audio", audio, `question.${audio.type.includes("mp4") ? "m4a" : "webm"}`);
+    return api.postForm<CourtArguments>(`${base(token)}/cross-exam/questions`, form, {
+      timeoutMs: ASK_TIMEOUT_MS,
+    });
+  },
+  /** Cross Exam: the AI puts the advocate's next question (read aloud to everyone). */
+  askWitnessWithAi: (token: string, body: { id: string; model_id: string; thinking_level?: string }) =>
+    api.post<CourtArguments>(`${base(token)}/cross-exam/questions/ai`, body, { timeoutMs: ASK_TIMEOUT_MS }),
   argue: (token: string, body: { id: string; model_id: string }) =>
     api.post<CourtArguments>(`${base(token)}/arguments/ai`, body, { timeoutMs: ASK_TIMEOUT_MS }),
   /** An argument's recording, to play. */

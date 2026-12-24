@@ -1,3 +1,4 @@
+import type { PhotoChoice } from "@/shared/lib/photo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lawyersApi } from "./api";
 import type { LawyerCreate } from "./types";
@@ -34,11 +35,16 @@ export function useDeleteLawyer() {
 }
 
 /** Set (a File) or remove (null) an advocate's photo. */
-export function useLawyerPhoto(lawyerId: string) {
+/** Saves the photo chosen in the form (after the advocate is added or saved). */
+export function useSaveLawyerPhoto() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (photo: File | null) =>
-      photo ? lawyersApi.setPhoto(lawyerId, photo) : lawyersApi.deletePhoto(lawyerId),
+    mutationFn: ({ id, choice }: { id: string; choice: PhotoChoice }) =>
+      choice.kind === "new"
+        ? lawyersApi.setPhoto(id, choice.file)
+        : choice.kind === "remove"
+          ? lawyersApi.deletePhoto(id)
+          : Promise.resolve(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: lawyerKeys.all }),
   });
 }

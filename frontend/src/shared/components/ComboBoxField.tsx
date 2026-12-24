@@ -14,7 +14,8 @@ type ComboBoxFieldProps = {
   /** The chosen option's label, or null when nothing is chosen. */
   selectedLabel: string | null;
   onSelect: (value: string) => void;
-  onClear: () => void;
+  /** Absent: no clear (×) button. */
+  onClear?: (() => void) | undefined;
   isLoading?: boolean;
   /** Shown under the list, e.g. "Keep typing to narrow the list". */
   footer?: string | undefined;
@@ -23,6 +24,10 @@ type ComboBoxFieldProps = {
   required?: boolean;
   placeholder?: string;
   className?: string;
+  /** `bar`: a compact rounded box for the top app bar, its label for screen readers only. */
+  variant?: "filled" | "bar";
+  /** Shown in the open list while nothing is typed and there is nothing to choose. */
+  emptyText?: string;
 };
 
 /**
@@ -45,7 +50,10 @@ export function ComboBoxField({
   required,
   placeholder = "Search…",
   className,
+  variant = "filled",
+  emptyText = "Nothing to choose yet.",
 }: ComboBoxFieldProps) {
+  const isBar = variant === "bar";
   const id = useId();
   const inputId = `${id}-input`;
   const listId = `${id}-list`;
@@ -120,7 +128,12 @@ export function ComboBoxField({
       <div className="relative">
         {/* M3 filled field, like SelectField: the label rests inside and floats up on focus or once chosen. */}
         <div
-          className="group/field relative flex h-14 cursor-text items-center rounded-t-extra-small bg-surface-container-highest pr-1"
+          className={cn(
+            "group/field relative flex cursor-text items-center pr-1",
+            isBar
+              ? "h-10 rounded-full border border-outline bg-surface focus-within:outline-2 focus-within:outline-primary"
+              : "h-14 rounded-t-extra-small bg-surface-container-highest",
+          )}
           onClick={() => {
             inputRef.current?.focus();
             setIsOpen(true);
@@ -141,7 +154,12 @@ export function ComboBoxField({
             autoComplete="off"
             value={shown}
             placeholder={isOpen && selectedLabel ? selectedLabel : placeholder}
-            className="h-full min-w-0 flex-1 bg-transparent pt-6 pb-2 pl-4 text-body-large text-on-surface outline-none placeholder:text-transparent focus:placeholder:text-on-surface-variant"
+            className={cn(
+              "h-full min-w-0 flex-1 truncate bg-transparent pl-4 text-on-surface outline-none",
+              isBar
+                ? "text-label-large placeholder:text-on-surface-variant"
+                : "pt-6 pb-2 text-body-large placeholder:text-transparent focus:placeholder:text-on-surface-variant",
+            )}
             onChange={(event) => {
               onQueryChange(event.target.value);
               setActiveIndex(0);
@@ -154,6 +172,7 @@ export function ComboBoxField({
             id={labelId}
             htmlFor={inputId}
             className={cn(
+              isBar && "sr-only",
               "pointer-events-none absolute top-4 left-4 max-w-[calc(100%-6rem)] origin-top-left truncate",
               "text-body-large text-on-surface-variant transition-transform duration-150 ease-standard motion-reduce:transition-none",
               "group-focus-within/field:text-primary group-has-[[aria-invalid=true]]/field:text-error",
@@ -166,7 +185,7 @@ export function ComboBoxField({
             {required ? <span aria-hidden="true"> *</span> : null}
           </label>
           {isLoading && isOpen ? <CircularProgress className="mr-2 size-5 shrink-0 text-primary" /> : null}
-          {selectedLabel ? (
+          {selectedLabel && onClear ? (
             <button
               type="button"
               aria-label={`Clear ${label}`}
@@ -202,14 +221,17 @@ export function ComboBoxField({
           </button>
           {/* Hover state layer, then the resting and focused active indicators. */}
           <span
+            hidden={isBar}
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 rounded-t-extra-small bg-on-surface opacity-0 transition-opacity duration-150 group-hover/field:opacity-8 motion-reduce:transition-none"
           />
           <span
+            hidden={isBar}
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-on-surface-variant group-has-[[aria-invalid=true]]/field:bg-error"
           />
           <span
+            hidden={isBar}
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 scale-x-0 bg-primary transition-transform duration-150 ease-standard group-focus-within/field:scale-x-100 group-has-[[aria-invalid=true]]/field:bg-error motion-reduce:transition-none"
           />
@@ -219,7 +241,10 @@ export function ComboBoxField({
           role="listbox"
           aria-labelledby={labelId}
           hidden={!isOpen}
-          className="absolute inset-x-0 top-full z-app-bar mt-1 max-h-80 overflow-y-auto rounded-extra-small bg-surface-container py-2 shadow-elevation-2"
+          className={cn(
+            "absolute top-full z-app-bar mt-1 max-h-80 overflow-y-auto rounded-extra-small bg-surface-container py-2 shadow-elevation-2",
+            isBar ? "right-0 w-96 max-w-[90vw]" : "inset-x-0",
+          )}
         >
           {options.map((option, index) => (
             <li
@@ -243,11 +268,7 @@ export function ComboBoxField({
           ))}
           {!options.length ? (
             <li role="presentation" className="px-4 py-3 text-body-medium text-on-surface-variant">
-              {isLoading
-                ? "Searching…"
-                : query.trim()
-                  ? `Nothing matches “${query.trim()}”.`
-                  : "Nothing to choose yet."}
+              {isLoading ? "Searching…" : query.trim() ? `Nothing matches “${query.trim()}”.` : emptyText}
             </li>
           ) : null}
           {footer && options.length ? (

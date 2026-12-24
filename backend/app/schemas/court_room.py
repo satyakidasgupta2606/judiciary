@@ -13,12 +13,22 @@ from app.schemas.common import ReadModel
 from app.schemas.roster import HearingRead
 
 Side = Literal["bench", "petitioner", "respondent"]
+# Who made an entry in the hearing's record: a witness answers in a cross-examination.
+ArgumentSide = Literal["bench", "petitioner", "respondent", "witness"]
+ArgumentKind = Literal["argument", "cross_question", "cross_answer"]
 
 
 class CourtRoomToday(ReadModel):
     date: str = Field(description="Today in court time (YYYY-MM-DD)")
     judge_names: list[str] = Field(description="The Master -> Judges entries with your email; empty if none")
     hearings: list[HearingRead] = Field(description="Today's hearings where you are the Lead Judge, by time")
+
+
+class CourtRoomPrevious(ReadModel):
+    judge_names: list[str] = Field(description="The Master -> Judges entries with your email; empty if none")
+    hearings: list[HearingRead] = Field(
+        description="Earlier hearings where you are the Lead Judge that you have not ended, latest first"
+    )
 
 
 class Attendee(ReadModel):
@@ -82,6 +92,14 @@ class CourtRoomHearing(ReadModel):
         default_factory=dict,
         description="Advocates with a photo (Master -> Advocates): name -> id for GET /join/{token}/photos/{id}",
     )
+    judge_photos: dict[str, str] = Field(
+        default_factory=dict,
+        description="Judges of the bench with a photo (Master -> Judges): name -> id for "
+        "GET /join/{token}/judge-photos/{id}",
+    )
+    cross_exam: CrossExamRead | None = Field(
+        default=None, description="The running (or latest) cross-examination of a witness, if any"
+    )
     retrieval: RetrievalSettingsRead = Field(
         default_factory=RetrievalSettingsRead,
         description="Retrieval settings for the hearing's AI (set by the Lead Judge; used for everyone's questions)",
@@ -129,6 +147,14 @@ class JoinInfo(ReadModel):
         default_factory=dict,
         description="Advocates with a photo (Master -> Advocates): name -> id for GET /join/{token}/photos/{id}",
     )
+    judge_photos: dict[str, str] = Field(
+        default_factory=dict,
+        description="Judges of the bench with a photo (Master -> Judges): name -> id for "
+        "GET /join/{token}/judge-photos/{id}",
+    )
+    cross_exam: CrossExamRead | None = Field(
+        default=None, description="The running (or latest) cross-examination of a witness, if any"
+    )
     retrieval: RetrievalSettingsRead = Field(
         default_factory=RetrievalSettingsRead,
         description="Your Retrieval settings: the AI answers your questions with them",
@@ -165,9 +191,15 @@ class CourtArgument(ReadModel):
 
     id: str
     author_name: str
-    author_side: Side
+    author_side: ArgumentSide
     text: str
     created_at: str
+    kind: ArgumentKind = Field(
+        default="argument",
+        description="argument (or order part); cross_question / cross_answer: a cross-examination's turns",
+    )
+    exam_id: str | None = Field(default=None, description="The cross-examination a question or answer is in")
+    witness_name: str | None = Field(default=None, description="The witness cross-examined (cross-examination turns)")
     has_audio: bool = Field(default=False, description="A recording was saved with it (dictated)")
     is_ai: bool = Field(default=False, description="Made by the AI on this person's behalf (the AI button)")
     status: Literal["arguing", "made", "failed"] = Field(
@@ -373,3 +405,51 @@ class HumanPointsRead(ReadModel):
     reviewed_at: str | None = Field(default=None, description="When the AI last reviewed and updated them")
     previous_text: str | None = Field(default=None, description="Before the AI's last update: to undo it")
     model_label: str | None = Field(default=None, description="The model of the AI's last update")
+    has_review_prompt: bool = Field(
+        default=False, description="The AI's last review kept its prompt and passages (Prompt and Passages)"
+    )
+
+
+# ---- Court Room -> Cross Exam ---------------------------------------------------------------
+
+
+class CrossExamStart(BaseModel):
+    witness_id: str = Field(
+        min_length=1, max_length=64, description="From the case's witnesses (Court Room -> Witness)"
+    )
+    examiner_name: str = Field(
+        min_length=1, max_length=config.LAWYER_NAME_MAX_CHARS, description="The advocate who cross-examines"
+    )
+
+
+class CrossExamRead(ReadModel):
+    """The hearing's cross-examination: running (no ended_at) or the latest one."""
+
+    id: str
+    witness_id: str
+    witness_name: str
+    examiner_name: str
+    examiner_side: Side
+    started_at: str
+    ended_at: str | None = None
+    witness_link_token: str | None = Field(
+        default=None, description="For the Lead Judge only: the witness's link is /witness/{this}"
+    )
+
+
+class WitnessView(ReadModel):
+    """What the witness's page shows (opened from the link, no sign-in)."""
+
+    case_no: str
+    court: str = ""
+    court_no: str = ""
+    witness_name: str
+    examiner_name: str
+    examiner_side: Side
+    is_running: bool = Field(description="False once the Lead Judge ends the cross-examination or the hearing")
+    items: list[CourtArgument] = Field(description="The questions and answers so far, oldest first")
+
+
+class WitnessAnswerCreate(BaseModel):
+    id: uuid.UUID = Field(description="Made by the witness's browser; sending again with it changes nothing")
+    text: str = Field(min_length=1, max_length=config.ARGUMENT_MAX_CHARS)

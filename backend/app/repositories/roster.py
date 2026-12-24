@@ -3,8 +3,11 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+from google.cloud.firestore_v1 import FieldFilter
+
 from app import config
 from app.repositories.base import Repository, build_eq_filter
+from app.repositories.list_cache import drop_cached_docs, get_cached_doc, put_cached_doc
 
 
 class RosterRepository(Repository):
@@ -12,6 +15,22 @@ class RosterRepository(Repository):
 
     def _collection(self) -> Any:
         return self.db.collection(config.COLLECTION_ROSTER)
+
+    async def find_by_join_token(self, token: str) -> dict[str, Any] | None:
+        """The hearing a join link belongs to (kept briefly: asked on every hearing-page request)."""
+        is_found, record = get_cached_doc(self.db, config.COLLECTION_ROSTER, f"token:{token}")
+        if is_found:
+            return record
+        found = await self.list_where("join_token", token)
+        record = found[0] if found else None
+        put_cached_doc(self.db, config.COLLECTION_ROSTER, f"token:{token}", record)
+        return record
+
+    async def list_before(self, day: str) -> list[dict[str, Any]]:
+        """Hearings dated before `day` (YYYY-MM-DD), by date and time."""
+        query = self._collection().where(filter=FieldFilter("hearing_date", "<", day))
+        records = [{**(snapshot.to_dict() or {}), "id": snapshot.id} async for snapshot in query.stream()]
+        return sorted(records, key=lambda r: (r.get("hearing_date", ""), r.get("start_time", "")), reverse=True)
 
     async def list_where(self, field: str, value: str) -> list[dict[str, Any]]:
         query = self._collection().where(filter=build_eq_filter(field, value))
@@ -21,19 +40,27 @@ class RosterRepository(Repository):
         )
 
     async def get(self, hearing_id: str) -> dict[str, Any] | None:
+        is_found, record = get_cached_doc(self.db, config.COLLECTION_ROSTER, f"id:{hearing_id}")
+        if is_found:
+            return record
         snapshot = await self._collection().document(hearing_id).get()
-        return {**(snapshot.to_dict() or {}), "id": snapshot.id} if snapshot.exists else None
+        record = {**(snapshot.to_dict() or {}), "id": snapshot.id} if snapshot.exists else None
+        put_cached_doc(self.db, config.COLLECTION_ROSTER, f"id:{hearing_id}", record)
+        return record
 
     async def add(self, data: dict[str, Any]) -> str:
         hearing_id = uuid.uuid4().hex
         await self._collection().document(hearing_id).set(data)
+        drop_cached_docs(self.db, config.COLLECTION_ROSTER)
         return hearing_id
 
     async def save(self, hearing_id: str, data: dict[str, Any]) -> None:
         await self._collection().document(hearing_id).set(data, merge=True)
+        drop_cached_docs(self.db, config.COLLECTION_ROSTER)
 
     async def delete(self, hearing_id: str) -> None:
         await self._collection().document(hearing_id).delete()
+        drop_cached_docs(self.db, config.COLLECTION_ROSTER)
 
     def _retrieval(self, hearing_id: str) -> Any:
         return self._collection().document(hearing_id).collection(config.COLLECTION_HEARING_RETRIEVAL)

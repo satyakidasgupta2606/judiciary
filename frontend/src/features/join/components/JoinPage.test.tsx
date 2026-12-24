@@ -13,6 +13,7 @@ const TOKEN = "Ab3dEfGh1jKlMnOpQrStUv";
 const INFO: JoinInfo = {
   case_no: "WP(C) 640/2025",
   case_name: "Association for Democratic Reforms v. Election Commission of India",
+  cross_exam: null,
   petitioners: "Association for Democratic Reforms",
   respondents: "Election Commission of India",
   key_issues: ["Validity of the special intensive revision"],
@@ -34,6 +35,7 @@ const INFO: JoinInfo = {
   live_dictation_model_label: null,
   live_voice_model_label: null,
   advocate_photos: {},
+  judge_photos: {},
   retrieval: {
     material_mode: "auto",
     chunk_count: 8,
@@ -584,12 +586,11 @@ describe("JoinPage", () => {
     );
     renderJoin();
     // Judges don't argue: they write the Order, in a panel that starts closed.
-    const orderSection = await screen.findByRole("region", { name: "Order" });
-    const orderPanel = orderSection.querySelector("details");
-    expect(orderPanel).not.toHaveAttribute("open");
-    expect(within(orderSection).getByText("No order written yet")).toBeInTheDocument();
-    await userEvent.click(within(orderSection).getByText("Order"));
-    expect(orderPanel).toHaveAttribute("open");
+    // The order is in a pop-up, opened by Order (right of Settings).
+    expect(screen.queryByRole("region", { name: "Order" })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Order" }));
+    const orderPopup = await screen.findByRole("dialog", { name: "Order" });
+    expect(within(orderPopup).getByText("No order written yet")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Your argument" })).not.toBeInTheDocument();
     expect(
       within(screen.getByRole("region", { name: "Arguments" })).queryByRole("textbox"),
@@ -629,15 +630,14 @@ describe("JoinPage", () => {
     expect(within(askForm).queryByRole("combobox", { name: "Ask with" })).not.toBeInTheDocument();
     expect(within(ai).queryByText(/\(Retrieval settings\)/)).not.toBeInTheDocument();
     // The AI's voice and Join audio and video: left of AI, and left of the microphone.
-    for (const [box, button] of [
-      [ai, aiButton],
-      [human, mic],
-    ] as const) {
-      const join = within(box).getByRole("button", { name: "Join audio and video" });
-      expect(join).toHaveAttribute("title", expect.stringMatching(/^See and hear the bench/) as string);
-      expect(follows(join, button)).toBe(true);
-      expect(follows(within(box).getByRole("button", { name: /AI advocate's voice/ }), join)).toBe(true);
-    }
+    // Join audio and video (your camera and microphone): only in your own box, left of the
+    // microphone. The AI's box keeps just the AI's voice on/off, left of AI.
+    const join = within(human).getByRole("button", { name: "Join audio and video" });
+    expect(join).toHaveAttribute("title", expect.stringMatching(/^See and hear the bench/) as string);
+    expect(follows(join, mic)).toBe(true);
+    expect(follows(within(human).getByRole("button", { name: /AI advocate's voice/ }), join)).toBe(true);
+    expect(within(ai).queryByRole("button", { name: "Join audio and video" })).not.toBeInTheDocument();
+    expect(follows(within(ai).getByRole("button", { name: /AI advocate's voice/ }), aiButton)).toBe(true);
     expect(follows(ai, aiButton)).toBe(true);
     expect(
       within(askForm).getByText(/^Type in the box, or press the microphone and speak/),
@@ -669,6 +669,13 @@ describe("JoinPage", () => {
     const order = screen.getByRole("textbox", { name: "The order" });
     const orderForm = order.closest("form");
     if (!orderForm) throw new Error("The order box should be in a form");
+    // The order in two windows: Human judge (type or dictate, ↵ saves) and AI judge (drafts).
+    const humanOrder = within(orderForm).getByRole("region", { name: "Human judge" });
+    expect(humanOrder).toContainElement(order);
+    expect(within(humanOrder).getByRole("button", { name: "Save order" })).toBeDisabled();
+    expect(within(orderForm).getByRole("region", { name: "AI judge" })).toContainElement(
+      within(orderForm).getByRole("button", { name: "AI" }),
+    );
     await userEvent.click(within(orderForm).getByRole("button", { name: "AI" }));
     await waitFor(() => expect(order).toHaveValue("1. Heard counsel. 2. List on [date]."));
   });
@@ -831,4 +838,25 @@ it("advocates and the other judges open Case Details beside the case number", as
   expect(
     within(dialog).getByText("Challenge to the revision of electoral rolls in Bihar."),
   ).toBeInTheDocument();
+});
+
+it("shows your photo, small, to the right of your name at the top", async () => {
+  useHearing([], []);
+  server.use(
+    http.get(`${API}/join/${TOKEN}`, () =>
+      HttpResponse.json({ ...INFO, advocate_photos: { [INFO.me.name]: "rakesh-dwivedi" } }),
+    ),
+    http.get(`${API}/join/${TOKEN}/photos/rakesh-dwivedi`, () =>
+      HttpResponse.arrayBuffer(new Uint8Array([0xff, 0xd8, 0xff]).buffer, {
+        headers: { "Content-Type": "image/jpeg" },
+      }),
+    ),
+  );
+  renderJoin();
+  const heading = await screen.findByRole("heading", { level: 1 });
+  const photo = await within(heading).findByRole("img", { name: `Photo of ${INFO.me.name}` });
+  expect(heading).toHaveTextContent(new RegExp(`^Hearing\\s*${INFO.me.name}$`));
+  expect(within(heading).getByText(INFO.me.name).compareDocumentPosition(photo)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
 });

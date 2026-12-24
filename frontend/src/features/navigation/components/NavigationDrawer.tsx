@@ -3,7 +3,7 @@ import { Dialog } from "@/shared/components/Dialog";
 import { Icon } from "@/shared/components/Icon";
 import { cn } from "@/shared/lib/cn";
 import { useCurrentCaseId } from "../currentCase";
-import { isTargetActive, resolveTarget, type MenuLink } from "../menu";
+import { isTargetActive, resolveTarget, targetDisabledReason, type MenuLink } from "../menu";
 import { CasePicker } from "./CasePicker";
 import { useVisibleMenu } from "../useVisibleMenu";
 
@@ -17,6 +17,27 @@ export function NavigationDrawer({ isOpen, onClose }: NavigationDrawerProps) {
 
   const renderLink = (item: Pick<MenuLink, "label" | "icon" | "target">, isNested: boolean) => {
     const isActive = isTargetActive(item.target, pathname, caseId);
+    const disabledReason = targetDisabledReason(item.target, caseId);
+    if (disabledReason) {
+      return (
+        <li key={item.label}>
+          <span
+            role="link"
+            aria-disabled="true"
+            tabIndex={0}
+            title={disabledReason}
+            className={cn(
+              "flex h-14 cursor-not-allowed items-center gap-3 rounded-full px-4 text-label-large text-on-surface/38",
+              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+              isNested && "pl-8",
+            )}
+          >
+            <Icon name={item.icon} className="size-6" />
+            {item.label}
+          </span>
+        </li>
+      );
+    }
     return (
       <li key={item.label}>
         <Link

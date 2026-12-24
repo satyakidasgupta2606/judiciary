@@ -86,6 +86,7 @@ describe("AdvocatesPage", () => {
       created_at: null,
       updated_at: null,
       has_photo: false,
+      voice: "",
     };
     let lawyers: Lawyer[] = [{ ...blank, id: "kapil-sibal", name: "Kapil Sibal" }];
     server.use(

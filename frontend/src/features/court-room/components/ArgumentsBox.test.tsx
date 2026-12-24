@@ -88,6 +88,9 @@ function useArguments(state: CourtArguments, sent: Sent[]) {
         text: item.text,
         created_at: "2026-12-05T05:12:00Z",
         has_audio: item.audio !== null,
+        kind: "argument",
+        exam_id: null,
+        witness_name: null,
         ...MADE,
       });
       return HttpResponse.json(state);
@@ -127,6 +130,9 @@ describe("ArgumentsBox", () => {
           text: "My Lords, Section 21 requires a summary revision [1].",
           created_at: "2026-12-05T05:12:00Z",
           has_audio: false,
+          kind: "argument",
+          exam_id: null,
+          witness_name: null,
           is_ai: true,
           has_prompt: true,
           status: "made",
@@ -174,7 +180,7 @@ describe("ArgumentsBox", () => {
     );
     localStorage.clear();
     localStorage.setItem("judiciary.court_thinking", "Medium"); // chosen under Retrieval settings
-    renderWithClient(<ArgumentsBox token={TOKEN} />);
+    renderWithClient(<ArgumentsBox token={TOKEN} viewerName="Prashant Bhushan" />);
     // Two boxes: Human advocate and AI advocate.
     expect(screen.getByRole("region", { name: "Human advocate" })).toBeInTheDocument();
     const aiAdvocate = screen.getByRole("region", { name: "AI advocate" });
@@ -191,8 +197,14 @@ describe("ArgumentsBox", () => {
     // Its model and thinking are chosen under Retrieval settings (here: Medium, from before): no
     // caption in the box.
     expect(within(aiAdvocate).queryByText(/\(Retrieval settings\)/)).not.toBeInTheDocument();
-    // Prompt and Passages wait for an AI argument made here.
-    expect(screen.getByRole("button", { name: "Prompt" })).toHaveAttribute("aria-disabled", "true");
+    // No Prompt or Passages in the AI box: each AI argument has its own, in the list. Those in the
+    // Human box are for the AI's review of Points for the Human.
+    expect(within(aiAdvocate).queryByRole("button", { name: "Prompt" })).not.toBeInTheDocument();
+    const humanBox = screen.getByRole("region", { name: "Human advocate" });
+    expect(within(humanBox).getByRole("button", { name: "Prompt" })).toHaveAttribute(
+      "title",
+      expect.stringMatching(/^Press Review with AI first/) as string,
+    );
     expect(screen.getByRole("button", { name: "Dictate" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "AI" }));
     expect(
@@ -208,7 +220,11 @@ describe("ArgumentsBox", () => {
     await userEvent.click(within(cites).getByRole("button", { name: "Close" }));
 
     // What the AI was given for it: the prompt…
-    await userEvent.click(screen.getByRole("button", { name: "Prompt" }));
+    const made = (await screen.findByText("My Lords, Section 21 requires a summary revision [1].")).closest(
+      "li",
+    );
+    if (!made) throw new Error("The argument should be a list item");
+    await userEvent.click(within(made).getByRole("button", { name: "Prompt" }));
     const prompt = await screen.findByRole("dialog", { name: "Prompt sent to the model" });
     expect(await within(prompt).findByText(/speaking for Prashant Bhushan/)).toBeInTheDocument();
     expect(
@@ -216,10 +232,36 @@ describe("ArgumentsBox", () => {
     ).toBeInTheDocument();
     await userEvent.click(within(prompt).getByRole("button", { name: "Close" }));
     // …and the passages found.
-    await userEvent.click(screen.getByRole("button", { name: "Passages" }));
+    await userEvent.click(within(made).getByRole("button", { name: "Passages" }));
     const passages = await screen.findByRole("dialog", { name: "Passages found" });
     expect(await within(passages).findByText("Acts — RP Act.pdf")).toBeInTheDocument();
     localStorage.clear();
+  });
+
+  it("shows the prompt of the AI's last review of Points for the Human in the Human box", async () => {
+    server.use(
+      http.get(`${API}/join/${TOKEN}/arguments`, () => HttpResponse.json({ items: [], ended_at: null })),
+      http.get(`${API}/join/${TOKEN}/human-points`, () =>
+        HttpResponse.json({
+          text: "- (AI) Cite the 24 June order.",
+          has_review_prompt: true,
+          reviewed_at: "x",
+        }),
+      ),
+      http.get(`${API}/join/${TOKEN}/human-points/review/prompt`, () =>
+        HttpResponse.json({
+          messages: [{ role: "system", content: "You are junior counsel reviewing notes." }],
+          is_truncated: false,
+        }),
+      ),
+    );
+    renderWithClient(<ArgumentsBox token={TOKEN} />);
+    const humanBox = await screen.findByRole("region", { name: "Human advocate" });
+    const prompt = within(humanBox).getByRole("button", { name: "Prompt" });
+    await waitFor(() => expect(prompt).toHaveAttribute("aria-disabled", "false"));
+    await userEvent.click(prompt);
+    const dialog = await screen.findByRole("dialog", { name: "Prompt sent to the model" });
+    expect(await within(dialog).findByText(/junior counsel reviewing notes/)).toBeInTheDocument();
   });
 
   it("shows everyone that the AI is arguing, and when it couldn't", async () => {
@@ -229,6 +271,9 @@ describe("ArgumentsBox", () => {
       text: "",
       created_at: "2026-12-05T05:12:00Z",
       has_audio: false,
+      kind: "argument",
+      exam_id: null,
+      witness_name: null,
       is_ai: true,
       has_prompt: true,
       model_label: "Gemini 2.5 Flash Lite",
@@ -250,6 +295,57 @@ describe("ArgumentsBox", () => {
     expect(
       screen.getByText("The AI couldn’t argue: The model returned nothing. Try again."),
     ).toBeInTheDocument();
+  });
+
+  it("offers Prompt and Passages on each of your own earlier AI arguments (not on others')", async () => {
+    const base: Omit<CourtArgument, "id" | "author_name" | "text"> = {
+      author_side: "petitioner",
+      created_at: "2026-12-05T05:12:00Z",
+      has_audio: false,
+      kind: "argument",
+      exam_id: null,
+      witness_name: null,
+      is_ai: true,
+      has_prompt: true,
+      status: "made",
+      error: null,
+      model_label: "Gemini 2.5 Flash Lite",
+      sources: [],
+    };
+    useArguments(
+      {
+        items: [
+          { ...base, id: "first", author_name: "Prashant Bhushan", text: "My first AI argument." },
+          { ...base, id: "theirs", author_name: "Gopal Sankaranarayanan", text: "Their AI argument." },
+          { ...base, id: "second", author_name: "Prashant Bhushan", text: "My second AI argument." },
+        ],
+        ended_at: null,
+        record_filename: null,
+      },
+      [],
+    );
+    let asked = "";
+    server.use(
+      http.get(`${API}/join/${TOKEN}/arguments/:id/prompt`, ({ params }) => {
+        asked = String(params.id);
+        return HttpResponse.json({
+          messages: [{ role: "system", content: "The first prompt." }],
+          is_truncated: false,
+        });
+      }),
+    );
+    renderWithClient(<ArgumentsBox token={TOKEN} viewerName="Prashant Bhushan" />);
+    const list = (await screen.findByText("My first AI argument.")).closest("ol");
+    if (!list) throw new Error("The arguments should be a list");
+    const [first, theirs, second] = within(list).getAllByRole("listitem");
+    if (!first || !theirs || !second) throw new Error("Three arguments should be listed");
+    expect(within(first).getByRole("button", { name: "Prompt" })).toBeInTheDocument();
+    expect(within(theirs).queryByRole("button", { name: "Prompt" })).not.toBeInTheDocument();
+    expect(within(second).getByRole("button", { name: "Passages" })).toBeInTheDocument();
+    await userEvent.click(within(first).getByRole("button", { name: "Prompt" }));
+    const dialog = await screen.findByRole("dialog", { name: "Prompt sent to the model" });
+    expect(await within(dialog).findByText(/The first prompt/)).toBeInTheDocument();
+    expect(asked).toBe("first");
   });
 
   it("types what is dictated, records the voice, and keeps the argument with its recording", async () => {
@@ -401,6 +497,9 @@ describe("ArgumentsBox", () => {
             text: "Heard.",
             created_at: "2026-12-05T05:12:00Z",
             has_audio: false,
+            kind: "argument",
+            exam_id: null,
+            witness_name: null,
             ...MADE,
           },
         ],
@@ -426,6 +525,9 @@ describe("ArgumentsBox for a judge", () => {
       text: "My Lords, we open.",
       created_at: "2026-12-05T05:10:00Z",
       has_audio: false,
+      kind: "argument",
+      exam_id: null,
+      witness_name: null,
       ...MADE,
     };
     useArguments({ items: [first], ended_at: null, record_filename: null }, []);

@@ -40,7 +40,36 @@ def format_case_block(record: dict[str, Any] | None) -> str:
         f"Lawyers (Petitioners): {describe_lawyers(record.get('petitioner_lawyers'))}\n"
         f"Respondents: {value_of('respondents')}\n"
         f"Lawyers (Respondents): {describe_lawyers(record.get('respondent_lawyers'))}"
+        + describe_party_details("Petitioner", record.get("petitioner_details"))
+        + describe_party_details("Respondent", record.get("respondent_details"))
     )
+
+
+PARTY_DETAIL_LABELS = (
+    ("date_of_birth", "Date of Birth"),
+    ("age", "Age"),
+    ("parentage", "Parentage/Designation"),
+    ("address", "Address"),
+    ("police_station", "Police Station"),
+    ("district", "District"),
+    ("state", "State"),
+    ("pin", "PIN Code"),
+    ("email", "Email ID"),
+)
+
+
+def describe_party_details(side: str, value: Any) -> str:
+    """Each party's details, numbered ('Petitioner No. 1: …'); blank fields are named as
+    not given, so the Memo of Parties can flag them. Empty when none were entered."""
+    parties = [item for item in value or [] if isinstance(item, dict) and item.get("name")]
+    lines = []
+    for number, party in enumerate(parties, start=1):
+        details = "; ".join(
+            f"{label}: {party.get(key)}" if party.get(key) not in (None, "") else f"{label}: [not given]"
+            for key, label in PARTY_DETAIL_LABELS
+        )
+        lines.append(f"{side} No. {number}: {party['name']}; {details}")
+    return ("\n" + "\n".join(lines)) if lines else ""
 
 
 def describe_lawyers(value: Any) -> str:

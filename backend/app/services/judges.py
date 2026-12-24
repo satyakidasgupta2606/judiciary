@@ -7,9 +7,13 @@ from typing import Any
 from app import config
 from app.core.errors import AppError
 from app.domain.paths import build_slug
+from app.infra.blob_store import BlobStore
 from app.repositories.base import get_utc_now
 from app.repositories.judges import JudgeRepository
 from app.schemas.judges import JudgeCreate, JudgeRead, JudgeUpdate
+from app.services.lawyers import check_photo
+
+_PHOTO_KEYS = ("photo_path", "photo_content_type", "photo_updated_at")
 
 
 def build_judge_key(name: str, court: str) -> str:
@@ -26,7 +30,8 @@ def to_record(body: JudgeCreate) -> dict[str, Any]:
 
 
 def to_judge_read(record: dict[str, Any]) -> JudgeRead:
-    return JudgeRead.model_validate({key: value for key, value in record.items() if value is not None})
+    fields = {key: value for key, value in record.items() if value is not None and key not in _PHOTO_KEYS}
+    return JudgeRead.model_validate({**fields, "has_photo": bool(record.get("photo_path"))})
 
 
 class JudgeService:
@@ -58,6 +63,53 @@ class JudgeService:
         assert saved is not None
         return to_judge_read(saved)
 
-    async def delete_judge(self, judge_id: str) -> None:
+    async def delete_judge(self, judge_id: str, blobs: BlobStore | None = None) -> None:
+        record = await self.repo.get(judge_id)
         if not await self.repo.delete(judge_id):
             raise AppError(404, "judge_not_found", "Judge not found.")
+        if blobs is not None and record and record.get("photo_path"):
+            await blobs.delete(str(record["photo_path"]))
+
+    async def set_photo(
+        self, blobs: BlobStore, judge_id: str, data: bytes, content_type: str, updated_by: str | None
+    ) -> JudgeRead:
+        """The judge's photo (optional): replaces any earlier one."""
+        record = await self.repo.get(judge_id)
+        if record is None:
+            raise AppError(404, "judge_not_found", "Judge not found.")
+        extension = check_photo(data, content_type)
+        path = f"{config.JUDGE_PHOTO_FOLDER}/{judge_id}.{extension}"
+        old = record.get("photo_path")
+        await blobs.put(path, data, content_type)
+        if old and old != path:
+            await blobs.delete(str(old))
+        await self.repo.save(
+            judge_id,
+            {
+                "photo_path": path,
+                "photo_content_type": content_type,
+                "photo_updated_at": get_utc_now(),
+                "updated_by": updated_by,
+            },
+        )
+        saved = await self.repo.get(judge_id)
+        assert saved is not None
+        return to_judge_read(saved)
+
+    async def delete_photo(self, blobs: BlobStore, judge_id: str) -> JudgeRead:
+        record = await self.repo.get(judge_id)
+        if record is None:
+            raise AppError(404, "judge_not_found", "Judge not found.")
+        if record.get("photo_path"):
+            await blobs.delete(str(record["photo_path"]))
+        await self.repo.save(judge_id, {"photo_path": None, "photo_content_type": None, "photo_updated_at": None})
+        saved = await self.repo.get(judge_id)
+        assert saved is not None
+        return to_judge_read(saved)
+
+    async def photo(self, blobs: BlobStore, judge_id: str) -> tuple[bytes, str]:
+        record = await self.repo.get(judge_id)
+        data = await blobs.get(str(record["photo_path"])) if record and record.get("photo_path") else None
+        if record is None or data is None:
+            raise AppError(404, "photo_not_found", "No photo for this judge.")
+        return data, str(record.get("photo_content_type") or "image/jpeg")

@@ -8,6 +8,7 @@ import pytest
 from httpx import AsyncClient
 
 from app import config
+from app.repositories.list_cache import drop_cached_docs
 from app.services.cases import format_case_block
 from tests.conftest import CASE, CASE_ID
 
@@ -79,6 +80,7 @@ async def test_lawyers_already_on_a_case_stay_allowed_when_it_is_edited(
         .document(CASE_ID)
         .set({"petitioner_lawyers": "Gopal Sankaranarayanan; Vrinda Grover", "respondent_lawyers": "Mr. B"}, merge=True)
     )
+    drop_cached_docs(services.db, "cases")  # written straight to the database, as by an old version
     shown = (await client.get(f"/api/v1/cases/{CASE_ID}")).json()
     assert shown["petitioner_lawyers"] == [
         {"name": "Gopal Sankaranarayanan", "is_active": True},

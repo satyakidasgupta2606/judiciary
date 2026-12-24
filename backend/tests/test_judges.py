@@ -81,3 +81,36 @@ async def test_delete_and_admins_only(client: AsyncClient, monkeypatch: pytest.M
     assert (await client.post("/api/v1/judges", json=JUDGE)).status_code == 403
     assert (await client.put("/api/v1/judges/x", json=JUDGE)).status_code == 403
     assert (await client.get("/api/v1/judges")).status_code == 200
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+
+async def test_a_judges_photo_is_optional_and_can_be_set_changed_and_removed(client: AsyncClient) -> None:
+    judge = (await client.post("/api/v1/judges", json=JUDGE)).json()
+    assert judge["has_photo"] is False  # not required
+    path = f"/api/v1/judges/{judge['id']}/photo"
+    assert (await client.get(path)).status_code == 404
+
+    wrong = await client.put(path, files={"photo": ("a.png", b"not an image", "image/png")})
+    assert wrong.status_code == 415 and wrong.json()["code"] == "photo_type"
+    too_big = b"\x89PNG\r\n\x1a\n" + b"\x00" * config.ADVOCATE_PHOTO_MAX_BYTES
+    assert (await client.put(path, files={"photo": ("a.png", too_big, "image/png")})).status_code == 413
+
+    saved = await client.put(path, files={"photo": ("a.png", PNG, "image/png")})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["has_photo"] is True
+    shown = await client.get(path)
+    assert shown.status_code == 200 and shown.content == PNG and shown.headers["content-type"] == "image/png"
+
+    # Editing the judge's details keeps the photo; a new one replaces it.
+    await client.put(f"/api/v1/judges/{judge['id']}", json={**JUDGE, "about": "Edited."})
+    [listed] = (await client.get("/api/v1/judges")).json()
+    assert listed["has_photo"] is True and "photo_path" not in listed
+    jpeg = b"\xff\xd8\xff" + b"\x00" * 16
+    await client.put(path, files={"photo": ("b.jpg", jpeg, "image/jpeg")})
+    assert (await client.get(path)).content == jpeg
+
+    removed = await client.delete(path)
+    assert removed.status_code == 200 and removed.json()["has_photo"] is False
+    assert (await client.get(path)).status_code == 404

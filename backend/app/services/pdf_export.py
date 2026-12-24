@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from io import BytesIO
+from typing import Any
 from xml.sax.saxutils import escape
 
 from reportlab.lib.pagesizes import letter
@@ -76,3 +77,89 @@ def render_analysis_pdf(*, judgement_filename: str, model_label: str, created_at
         f"Generated: {escape(created_at or '—')} &nbsp;|&nbsp; Model: {escape(model_label or '—')}"
     )
     return _build_pdf([("", text)], "Judgement Analysis", subtitle)
+
+
+def _table_rows(lines: list[str]) -> list[list[str]]:
+    rows = []
+    for line in lines:
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", cell) for cell in cells if cell):
+            continue  # the |---|---| line under the header
+        rows.append(cells)
+    return rows
+
+
+def _section_flowables(text: str, styles: Any) -> list[object]:
+    """A section's markdown: paragraphs, headings, bullets, and pipe tables as real tables."""
+    from reportlab.lib import colors
+    from reportlab.platypus import Table, TableStyle
+
+    body = styles["WritBody"]
+    flowables: list[object] = []
+    lines = (text or "").split("\n")
+    index = 0
+    while index < len(lines):
+        line = lines[index].rstrip()
+        if line.strip().startswith("|"):
+            block = []
+            while index < len(lines) and lines[index].strip().startswith("|"):
+                block.append(lines[index])
+                index += 1
+            rows = _table_rows(block)
+            width = max(len(row) for row in rows)
+            data = [[Paragraph(_format_inline(cell), body) for cell in row + [""] * (width - len(row))] for row in rows]
+            table = Table(data, repeatRows=1, hAlign="LEFT")
+            table.setStyle(
+                TableStyle(
+                    [
+                        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eeeeee")),
+                    ]
+                )
+            )
+            flowables += [table, Spacer(1, 8)]
+            continue
+        stripped = line.strip()
+        if not stripped:
+            index += 1
+            continue
+        if m := _HEADING_RE.match(stripped):
+            flowables.append(Paragraph(f"<b>{_format_inline(m.group(2))}</b>", body))
+        elif m := _BULLET_RE.match(stripped):
+            flowables.append(Paragraph(f"•&nbsp;&nbsp;{_format_inline(m.group(1))}", body))
+        else:
+            flowables.append(Paragraph(_format_inline(stripped), body))
+        flowables.append(Spacer(1, 6))
+        index += 1
+    return flowables
+
+
+def render_writ_petition_pdf(title: str, sections: list[tuple[str, str]]) -> bytes:
+    """The writ petition: each section on its own page(s), headed, in a court-style serif type."""
+    from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import PageBreak
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4, topMargin=72, bottomMargin=72, leftMargin=90, rightMargin=72, title=title
+    )
+    styles = getSampleStyleSheet()
+    styles.add(
+        ParagraphStyle(
+            "WritBody", parent=styles["Normal"], fontName="Times-Roman", fontSize=12, leading=18, alignment=TA_JUSTIFY
+        )
+    )
+    heading = ParagraphStyle(
+        "WritHeading", parent=styles["Heading2"], fontName="Times-Bold", fontSize=13, alignment=TA_CENTER, spaceAfter=12
+    )
+    story: list[object] = []
+    for number, (section_title, text) in enumerate(sections):
+        if number:
+            story.append(PageBreak())
+        story.append(Paragraph(escape(section_title.upper()), heading))
+        story.extend(_section_flowables(text, styles))
+    doc.build(story)
+    return buffer.getvalue()

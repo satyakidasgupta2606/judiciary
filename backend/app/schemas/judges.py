@@ -66,5 +66,6 @@ class JudgeRead(ReadModel):
     about: str = ""
     is_chief_justice: bool = False
     email: str = ""
+    has_photo: bool = False  # Master -> Judges -> Photo (optional)
     created_at: str | None = None
     updated_at: str | None = None

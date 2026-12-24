@@ -32,6 +32,14 @@ const router = createBrowserRouter([
     },
   },
   {
+    // A witness's page in a cross-examination: opened from the link the Lead Judge sent, with
+    // no sign-in (the link is the key; it works only while that cross-examination runs).
+    path: "/witness/:token",
+    lazy: async () => ({
+      Component: (await import("@/features/witness-link/components/WitnessPage")).WitnessPage,
+    }),
+  },
+  {
     element: (
       <RequireAuth>
         <AppShell />
@@ -40,6 +48,14 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <CasesPage /> },
       { path: "cases/new", element: <NewCasePage /> },
+      {
+        // Case -> New Writ Petition: by default for a new case (Create Petition saves it).
+        path: "writ-petition",
+        lazy: async () => ({
+          Component: (await import("@/features/writ-petitions/components/WritPetitionPage"))
+            .NewWritPetitionPage,
+        }),
+      },
       {
         path: "cases/:caseId",
         element: <CaseLayout />,
@@ -73,6 +89,19 @@ const router = createBrowserRouter([
             path: "analyses",
             lazy: async () => ({
               Component: (await import("@/features/analyses/components/AnalysesPage")).AnalysesPage,
+            }),
+          },
+          {
+            path: "witnesses",
+            lazy: async () => ({
+              Component: (await import("@/features/witnesses/components/WitnessesPage")).WitnessesPage,
+            }),
+          },
+          {
+            path: "writ-petitions",
+            lazy: async () => ({
+              Component: (await import("@/features/writ-petitions/components/WritPetitionPage"))
+                .CaseWritPetitionPage,
             }),
           },
         ],
@@ -117,6 +146,13 @@ const router = createBrowserRouter([
         path: "court-room",
         lazy: async () => ({
           Component: (await import("@/features/court-room/components/CourtRoomPage")).CourtRoomPage,
+        }),
+      },
+      {
+        path: "court-room/previous",
+        lazy: async () => ({
+          Component: (await import("@/features/court-room/components/PreviousHearingsPage"))
+            .PreviousHearingsPage,
         }),
       },
       {

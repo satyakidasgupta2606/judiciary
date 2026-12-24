@@ -68,7 +68,7 @@ class SpeechProvider(Protocol):
     ) -> contextlib.AbstractAsyncContextManager[LiveSession]: ...
 
     def open_voice(
-        self, spec: ModelSpec, *, instruction: str
+        self, spec: ModelSpec, *, instruction: str, voice_name: str | None = None
     ) -> contextlib.AbstractAsyncContextManager[VoiceSession]: ...
 
 
@@ -291,16 +291,19 @@ class GeminiSpeech:
             yield _GeminiLiveSession(session)
 
     @contextlib.asynccontextmanager
-    async def open_voice(self, spec: ModelSpec, *, instruction: str) -> AsyncIterator[VoiceSession]:
+    async def open_voice(
+        self, spec: ModelSpec, *, instruction: str, voice_name: str | None = None
+    ) -> AsyncIterator[VoiceSession]:
+        """`voice_name`: a preset (Master -> Advocates -> AI voice); None: LIVE_VOICE_NAME, else the
+        model's own voice."""
         from google.genai import types
 
+        voice = voice_name or config.LIVE_VOICE_NAME
         speech = (
             types.SpeechConfig(
-                voice_config=types.VoiceConfig(
-                    prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=config.LIVE_VOICE_NAME)
-                )
+                voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice))
             )
-            if config.LIVE_VOICE_NAME
+            if voice
             else None
         )
         live_config = types.LiveConnectConfig(

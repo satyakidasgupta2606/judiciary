@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { signOut } from "firebase/auth";
 import { useState } from "react";
+import { useAuth } from "@/features/auth/hooks";
 import { joinKeys } from "@/features/join/api";
 import { formatShortDate, formatTime, getEndTime } from "@/features/roster/dates";
 import { Button } from "@/shared/components/Button";
@@ -10,6 +12,7 @@ import { Icon } from "@/shared/components/Icon";
 import { LoadingState } from "@/shared/components/LoadingState";
 import { TextField } from "@/shared/components/TextField";
 import { cn } from "@/shared/lib/cn";
+import { auth } from "@/shared/lib/firebase";
 import { courtRoomApi } from "../api";
 import { courtRoomKeys, useCourtRoomHearing } from "../hooks";
 import { buildJoinLink } from "../joinLink";
@@ -22,9 +25,12 @@ import { CaseDocuments } from "./CaseDocuments";
 import { BenchQuestions } from "./BenchQuestions";
 import { LiveSpeaking } from "./LiveSpeaking";
 import { useHearingEvents } from "../useHearingEvents";
+import { CrossExamStartDialog } from "./CrossExamStartDialog";
+import { CrossExamWindow } from "./CrossExamWindow";
 import { HearingRetrievalSettings } from "./HearingRetrievalSettings";
 import { HearingPromptNote } from "./HearingPromptNote";
 import { LiveRoom, LiveRoomProvider } from "./LiveRoom";
+import { PersonPhoto } from "./PersonPhoto";
 
 /** Someone expected at the hearing: `name` as they join, `label` as shown (e.g. "Surya Kant (Lead)"). */
 type Person = { name: string; label: string; isYou?: boolean };
@@ -171,6 +177,11 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
   const [isCopied, setIsCopied] = useState(false);
   const [isCaseDetailsOpen, setIsCaseDetailsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isLinkOpen, setIsLinkOpen] = useState(false);
+  const [isOrderOpen, setIsOrderOpen] = useState(false);
+  const [isCrossStartOpen, setIsCrossStartOpen] = useState(false);
+  // The cross-examination pop-up opens by itself when one starts; closed, it stays closed.
+  const [dismissedExamId, setDismissedExamId] = useState<string | null>(null);
   const [isEndOpen, setIsEndOpen] = useState(false);
   const queryClient = useQueryClient();
   const end = useMutation({
@@ -193,6 +204,8 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
   });
   const [copyError, setCopyError] = useState<unknown>(null);
   const data = detail.data;
+  const { user } = useAuth();
+  const leadName = data?.hearing.judges.find((judge) => judge.is_lead)?.name ?? "";
   // Everything in the hearing is pushed here as it happens (no checking every few seconds).
   useHearingEvents(data?.join_token ?? null, { hearingId, isEnded: Boolean(data?.ended_at) });
   const link = data ? buildJoinLink(data.join_token) : "";
@@ -232,6 +245,27 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
           onClose();
         }}
         title={data?.hearing.case_no ?? "Hearing"}
+        topBar={
+          // Like the hearing page of advocates and the other judges: Hearing, you, Sign out.
+          <div className="flex items-center gap-3">
+            <Icon name="balance" className="size-7 text-primary" />
+            <p className="flex flex-1 flex-wrap items-baseline gap-x-3 text-headline-small text-on-surface">
+              Hearing
+              {leadName ? <span className="text-title-large text-primary">{leadName}</span> : null}
+              {data && leadName ? (
+                <PersonPhoto token={data.join_token} name={leadName} judgeId={data.judge_photos[leadName]} />
+              ) : null}
+            </p>
+            {user ? (
+              <span className="flex items-center gap-2 text-body-small text-on-surface-variant">
+                {user.email}
+                <Button variant="text" onClick={() => void signOut(auth)}>
+                  Sign out
+                </Button>
+              </span>
+            ) : null}
+          </div>
+        }
         subtitle={
           data ? (
             <>
@@ -242,13 +276,33 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
         }
         headerAction={
           data ? (
-            <span className="flex flex-wrap items-center gap-2">
+            <span className="flex grow-[999] flex-wrap items-center gap-2">
               <Button variant="outlined" icon="article" onClick={() => setIsCaseDetailsOpen(true)}>
                 Case Details
               </Button>
               {data.hearing.case_id && !data.ended_at ? (
                 <Button variant="outlined" icon="tune" onClick={() => setIsSettingsOpen(true)}>
                   Settings
+                </Button>
+              ) : null}
+              {data.ended_at ? null : (
+                <Button variant="outlined" icon="link" onClick={() => setIsLinkOpen(true)}>
+                  Link
+                </Button>
+              )}
+              {data.hearing.case_id && !data.ended_at ? (
+                <Button variant="outlined" icon="forum" onClick={() => setIsCrossStartOpen(true)}>
+                  Cross Exam
+                </Button>
+              ) : null}
+              {data.hearing.case_id ? (
+                <Button
+                  variant="outlined"
+                  icon="gavel"
+                  className="ml-auto"
+                  onClick={() => setIsOrderOpen(true)}
+                >
+                  Order
                 </Button>
               ) : null}
             </span>
@@ -278,29 +332,6 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
             isEnded={Boolean(data.ended_at)}
           >
             <div className="flex flex-col gap-5">
-              {data.ended_at ? null : (
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-start gap-2">
-                    <TextField
-                      label="Link to join"
-                      className="flex-1"
-                      value={link}
-                      readOnly
-                      onFocus={(event) => event.target.select()}
-                      supportingText="Send this to the judges and advocates. It works today only; they sign in with the email the court has for them."
-                    />
-                    <Button
-                      variant="tonal"
-                      icon={isCopied ? "check" : "contentCopy"}
-                      className="mt-2"
-                      onClick={() => void copyLink()}
-                    >
-                      {isCopied ? "Copied" : "Copy"}
-                    </Button>
-                  </div>
-                  <ErrorNotice error={copyError} title="Couldn't copy: select the link and copy it instead" />
-                </div>
-              )}
               <p className="text-label-large text-on-surface-variant" aria-live="polite">
                 Bench: {countJoined(bench, onSide("bench"))} · Advocates:{" "}
                 {countJoined(
@@ -362,6 +393,9 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
                   token={data.join_token}
                   liveModelLabel={data.live_dictation_model_label ?? null}
                   viewerSide="bench"
+                  isLead
+                  isOrderOpen={isOrderOpen}
+                  onOrderClose={() => setIsOrderOpen(false)}
                 />
               ) : null}
               <LiveRoom
@@ -386,6 +420,26 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
                 isEnded={Boolean(data.ended_at)}
               />
               {data.hearing.case_id ? <CaseDocuments token={data.join_token} /> : null}
+              {data.cross_exam && !data.ended_at ? (
+                <CrossExamWindow
+                  token={data.join_token}
+                  exam={data.cross_exam}
+                  viewerName={leadName}
+                  liveModelLabel={data.live_dictation_model_label ?? null}
+                  isOpen={!data.cross_exam.ended_at && dismissedExamId !== data.cross_exam.id}
+                  onClose={() => setDismissedExamId(data.cross_exam?.id ?? null)}
+                />
+              ) : null}
+              {isCrossStartOpen && !data.ended_at ? (
+                <CrossExamStartDialog
+                  hearing={data}
+                  onClose={() => setIsCrossStartOpen(false)}
+                  onOpenWindow={() => {
+                    setIsCrossStartOpen(false);
+                    setDismissedExamId(null);
+                  }}
+                />
+              ) : null}
               <HearingPromptNote />
             </div>
           </LiveRoomProvider>
@@ -405,6 +459,41 @@ export function CourtHearingDialog({ hearingId, onClose }: CourtHearingDialogPro
         arguments can be made. This can't be undone.
       </ConfirmDialog>
       {/* Beside the hearing dialog (not inside it), and only while open. */}
+      {data && isLinkOpen && !data.ended_at ? (
+        <Dialog
+          isOpen
+          onClose={() => setIsLinkOpen(false)}
+          title="Link to join"
+          variant="wide"
+          actions={
+            <Button variant="text" onClick={() => setIsLinkOpen(false)}>
+              Close
+            </Button>
+          }
+        >
+          <div className="flex flex-col gap-1">
+            <div className="flex items-start gap-2">
+              <TextField
+                label="Link to join"
+                className="flex-1"
+                value={link}
+                readOnly
+                onFocus={(event) => event.target.select()}
+                supportingText="Send this to the judges and advocates. It works today only; they sign in with the email the court has for them."
+              />
+              <Button
+                variant="tonal"
+                icon={isCopied ? "check" : "contentCopy"}
+                className="mt-2"
+                onClick={() => void copyLink()}
+              >
+                {isCopied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+            <ErrorNotice error={copyError} title="Couldn't copy: select the link and copy it instead" />
+          </div>
+        </Dialog>
+      ) : null}
       {data && isCaseDetailsOpen ? (
         <CaseDetailsDialog
           detail={{

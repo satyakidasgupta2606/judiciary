@@ -10,7 +10,7 @@ from app.infra.container import Services
 from app.repositories.models import ModelRepository
 from app.repositories.usage import UsageRepository
 from app.repositories.users import UserRepository
-from app.schemas.meta import MetaRead, RangeRead
+from app.schemas.meta import MetaRead, RangeRead, VoicePresetRead
 from app.schemas.users import UsageCallRead, UsageSummaryRead, UserRead
 from app.services.billing import BillingService
 from app.services.charges import ChargesService
@@ -51,6 +51,9 @@ async def build_meta(services: Services) -> MetaRead:
         analysis_passage_count=config.ANALYSIS_PASSAGE_COUNT,
         filed_by_categories=list(config.FILED_BY_CATEGORIES),
         audio_max_bytes=config.AUDIO_MAX_BYTES,
+        live_voices=[
+            VoicePresetRead(name=name, character=character) for name, character in config.LIVE_VOICE_PRESETS.items()
+        ],
         transcribe_model_label=getattr(
             await ModelRepository(services.db).get_single_enabled_spec("transcribe"), "label", None
         ),

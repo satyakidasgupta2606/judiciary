@@ -39,6 +39,7 @@ export const formatSeconds = (seconds: number) => `${seconds.toFixed(2)}s`;
 const STEP_NAMES: Record<string, string> = {
   chat: "Answer",
   analysis: "Judgement analysis",
+  writ_petition: "Writ petition",
   rerank: "Rank passages",
   query_embedding: "Query embedding",
   summary: "Summary",

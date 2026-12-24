@@ -24,6 +24,11 @@ class RangeRead(ReadModel):
     default: int
 
 
+class VoicePresetRead(ReadModel):
+    name: str = Field(description="e.g. Charon")
+    character: str = Field(description="e.g. Informative")
+
+
 class MetaRead(ReadModel):
     court_proceedings_category: str
     judgement_category: str
@@ -46,6 +51,9 @@ class MetaRead(ReadModel):
     causelist_types: list[str] = Field(description="Roster: the cause list a hearing is on")
     hearing_duration_minutes: RangeRead = Field(description="Roster: how long a hearing is set down for")
     audio_max_bytes: int
+    live_voices: list[VoicePresetRead] = Field(
+        default=[], description="Master -> Advocates -> AI voice: the Live Voice model's preset voices"
+    )
     transcribe_model_label: str | None = Field(
         default=None, description="The enabled Transcribe model; None: recordings go to OpenAI Whisper"
     )

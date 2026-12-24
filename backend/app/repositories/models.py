@@ -13,6 +13,7 @@ from app import config
 from app.core.errors import AppError
 from app.llm.models import ModelSpec, parse_provider_model_id
 from app.repositories.base import Repository, get_utc_now
+from app.repositories.list_cache import drop_cached, get_cached, put_cached
 
 
 def upgrade_record(model_id: str, record: dict[str, Any]) -> dict[str, Any] | None:
@@ -107,7 +108,21 @@ class ModelRepository(Repository):
         return seeded
 
     async def list_with_records(self) -> list[tuple[ModelSpec, dict[str, Any]]]:
-        """Every model with its stored record, ordered by label."""
+        """Every model with its stored record, ordered by label (kept per process for a while:
+        nearly every request asks which models are enabled)."""
+        cached = get_cached(self.db, config.COLLECTION_MODELS)
+        if cached is not None:
+            return [(to_spec(str(item["id"]), item["record"]), item["record"]) for item in cached]
+        found = await self._read_all()
+        put_cached(
+            self.db,
+            config.COLLECTION_MODELS,
+            [{"id": spec.id, "record": record} for spec, record in found],
+            seconds=config.MODEL_LIST_CACHE_SECONDS,
+        )
+        return found
+
+    async def _read_all(self) -> list[tuple[ModelSpec, dict[str, Any]]]:
         found = []
         async for snapshot in self._collection().stream():
             record = snapshot.to_dict() or {}
@@ -162,9 +177,12 @@ class ModelRepository(Repository):
 
     async def save(self, model_id: str, record: dict[str, Any]) -> None:
         await self._collection().document(model_id).set(record)
+        drop_cached(self.db, config.COLLECTION_MODELS)
 
     async def save_thinking(self, model_id: str, thinking: dict[str, Any]) -> None:
         await self._collection().document(model_id).set({"thinking": thinking}, merge=True)
+        drop_cached(self.db, config.COLLECTION_MODELS)
 
     async def delete(self, model_id: str) -> None:
         await self._collection().document(model_id).delete()
+        drop_cached(self.db, config.COLLECTION_MODELS)
